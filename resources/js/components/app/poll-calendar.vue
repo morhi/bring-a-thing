@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight } from '@lucide/vue';
 import { useElementSize, useMediaQuery } from '@vueuse/core';
 import { computed, ref, useTemplateRef } from 'vue';
 import AnswerDot from '@/components/app/poll/answer-dot.vue';
 import CalendarDayPanel from '@/components/app/poll/calendar-day-panel.vue';
 import CalendarOption from '@/components/app/poll/calendar-option.vue';
+import CalendarShell from '@/components/app/poll/calendar-shell.vue';
 import NoteButton from '@/components/app/poll/note-button.vue';
+import type { NoteGroup } from '@/components/app/poll/note-tooltip';
+import { markerNotesFor } from '@/components/app/poll/note-tooltip';
 import {
     HOUR_END,
     HOUR_HEIGHT,
@@ -31,7 +33,6 @@ import type {
     PollOptionNote,
     PollOptionTotals,
 } from '@/components/app/poll/types';
-import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/use-i18n';
 import { cn } from '@/lib/utils';
 
@@ -75,9 +76,12 @@ const { t, locale } = useI18n();
 // Tall enough for the time line and the answer row of a block
 const BLOCK_MIN_HEIGHT = 48;
 
-// The small answer selector plus the padding of a month cell or a week block
-const MONTH_CELL_MIN_WIDTH = 96;
-const BLOCK_MIN_WIDTH = 100;
+// The small answer selector with its note button (four 24px buttons, gaps and padding: 108px)
+// plus the padding of a month cell or the padding and border of a week block
+const MONTH_CELL_MIN_WIDTH = 120;
+const BLOCK_MIN_WIDTH = 122;
+// Room on each side of a block for the 2px focus outline with its 2px offset, so the card edge never clips it
+const BLOCK_INSET = 5;
 const MONTH_GAP = 1;
 const HOUR_AXIS_WIDTH = 52;
 
@@ -91,7 +95,15 @@ const { width } = useElementSize(root);
 
 // Opens where the poll starts; a poll without options falls back to the current month
 const todayIso = toIso(new Date());
-const anchor = fromIso(props.options[0]?.date ?? todayIso);
+// ISO dates sort like strings, so the smallest one is the earliest option
+const firstOptionDate = computed(() =>
+    props.options.reduce<string | null>(
+        (first, option) =>
+            first === null || option.date < first ? option.date : first,
+        null,
+    ),
+);
+const anchor = fromIso(firstOptionDate.value ?? todayIso);
 const monthCursor = ref(new Date(anchor.getFullYear(), anchor.getMonth(), 1));
 const weekAnchor = ref(anchor);
 
@@ -165,6 +177,11 @@ const weekdayLabels = computed(() => {
     );
 });
 
+// The desktop month heading sets the month bold and the year regular, like a desk calendar
+const monthName = computed(() =>
+    monthCursor.value.toLocaleDateString(localeTag.value, { month: 'long' }),
+);
+
 const monthLabel = computed(() =>
     monthCursor.value.toLocaleDateString(localeTag.value, {
         month: 'long',
@@ -220,11 +237,45 @@ function cellLabel(cell: { entries: Entry[] }): string {
         .join('; ');
 }
 
+// The border takes the own answer colour like the selected answer pill; the selected day adds an outer ring
+const answerRings: Record<PollAnswer, string> = {
+    yes: 'inset-ring-2 inset-ring-primary hover:inset-ring-primary',
+    maybe: 'inset-ring-2 inset-ring-warning hover:inset-ring-warning',
+    no: 'inset-ring-2 inset-ring-danger hover:inset-ring-danger',
+};
+
 function cellAnswer(cell: { entries: Entry[] }): PollAnswer | null {
     // Several options on one day show the first open one, so nothing unanswered hides
     const open = cell.entries.find((entry) => !entry.answer);
 
     return open ? null : (cell.entries[0]?.answer ?? null);
+}
+
+/**
+ * Gather the notes of every option on a day for the one badge of its month cell.
+ *
+ * Headings name the options only when more than one of them has notes.
+ */
+function cellNoteGroups(cell: { entries: Entry[] }): NoteGroup[] {
+    const groups = cell.entries
+        .map((entry) => ({
+            heading:
+                entry.option.start && entry.option.end
+                    ? `${entry.option.start}–${entry.option.end}`
+                    : entry.option.label ||
+                      describeOption(entry.option, locale.value),
+            notes: markerNotesFor(
+                entry.otherNotes,
+                entry.note,
+                props.showAnswers && props.closed,
+                t('group.member.you'),
+            ),
+        }))
+        .filter((group) => group.notes.length);
+
+    return groups.length > 1
+        ? groups
+        : groups.map((group) => ({ ...group, heading: null }));
 }
 
 function cellYes(cell: { entries: Entry[] }): number {
@@ -234,6 +285,9 @@ function cellYes(cell: { entries: Entry[] }): number {
 // The number always sits in a circle of one size, so today and the selection change no layout
 const dayNumberClass =
     'grid size-6 flex-none place-items-center rounded-full text-xs leading-none font-semibold tabular-nums';
+// The desktop month shows the day number larger and in full text colour, top right like a desk calendar
+const monthDayClass =
+    'text-fg grid size-7 flex-none place-items-center rounded-full text-[17px] leading-none font-medium tabular-nums';
 const todayClass = 'bg-primary text-primary-fg font-semibold';
 
 const legend: (PollAnswer | null)[] = ['yes', 'maybe', 'no', null];
@@ -267,7 +321,7 @@ const timed = computed(() =>
     entries.value.filter((entry) => entry.option.start && entry.option.end),
 );
 
-// The axis covers 07:00–23:00 and grows when an option lies outside, so every block stays visible
+// Without slots in the shown week the axis covers 07:00–23:00 and grows when an option lies outside
 const hourStart = computed(() =>
     Math.min(
         HOUR_START,
@@ -283,15 +337,8 @@ const hourEnd = computed(() =>
     ),
 );
 
-const hours = computed(() =>
-    Array.from(
-        { length: hourEnd.value - hourStart.value },
-        (_, index) => hourStart.value + index,
-    ),
-);
-const gridHeight = computed(
-    () => (hourEnd.value - hourStart.value) * HOUR_HEIGHT,
-);
+// A week with slots shows a few hours at least, so one short slot still reads as a time grid
+const MIN_VISIBLE_HOURS = 5;
 
 type PlacedEntry = Entry & { lane: number; lanes: number };
 
@@ -356,6 +403,74 @@ const visibleDays = computed(() =>
     }),
 );
 
+/**
+ * Limit the hour axis to the shown week's slots, one hour before the earliest to one hour after the latest.
+ *
+ * The poll-wide range would put evening slots far below empty morning hours; a week without slots keeps it.
+ */
+const weekHours = computed(() => {
+    const slots = visibleDays.value.flatMap((day) => day.entries);
+
+    if (!slots.length) {
+        return { start: hourStart.value, end: hourEnd.value };
+    }
+
+    const first = Math.min(
+        ...slots.map((entry) => toMinutes(entry.option.start as string)),
+    );
+    const last = Math.max(...slots.map((entry) => endMinutes(entry.option)));
+    const start = Math.max(0, Math.floor(first / 60) - 1);
+    const end = Math.min(
+        24,
+        Math.max(Math.ceil(last / 60) + 1, start + MIN_VISIBLE_HOURS),
+    );
+
+    return {
+        start: Math.max(0, Math.min(start, end - MIN_VISIBLE_HOURS)),
+        end,
+    };
+});
+
+const hours = computed(() =>
+    Array.from(
+        { length: weekHours.value.end - weekHours.value.start },
+        (_, index) => weekHours.value.start + index,
+    ),
+);
+const gridHeight = computed(
+    () => (weekHours.value.end - weekHours.value.start) * HOUR_HEIGHT,
+);
+
+// The week title like the month title: the range bold, the year of its last day regular
+const weekRange = computed(() => {
+    const days = visibleDays.value;
+
+    return new Intl.DateTimeFormat(localeTag.value, {
+        day: 'numeric',
+        month: 'long',
+    }).formatRange(
+        fromIso(days[0].value),
+        fromIso(days[days.length - 1].value),
+    );
+});
+const weekYear = computed(() =>
+    fromIso(
+        visibleDays.value[visibleDays.value.length - 1].value,
+    ).getFullYear(),
+);
+
+// Month columns name the weekdays; week columns add the date below the name
+const headerDays = computed(() =>
+    props.mode === 'day'
+        ? weekdayLabels.value.map((label) => ({ key: label, label }))
+        : visibleDays.value.map((day) => ({
+              key: day.value,
+              label: day.weekday,
+              day: day.day,
+              today: day.today,
+          })),
+);
+
 const weekLabel = computed(() => {
     const days = visibleDays.value;
     const from = fromIso(days[0].value).toLocaleDateString(localeTag.value, {
@@ -377,7 +492,7 @@ function isTight(entry: PlacedEntry): boolean {
 
     const column = (width.value - 2 - HOUR_AXIS_WIDTH) / visibleDayCount.value;
 
-    return column / entry.lanes - 6 < BLOCK_MIN_WIDTH;
+    return column / entry.lanes - BLOCK_INSET * 2 < BLOCK_MIN_WIDTH;
 }
 
 const anyTight = computed(() =>
@@ -428,6 +543,32 @@ function shiftWeek(delta: number): void {
     weekAnchor.value = addDays(weekStart.value, delta * visibleDayCount.value);
 }
 
+// Jumps to the period with the earliest option; month and week reuse their own cursors
+function goToFirstOption(): void {
+    if (!firstOptionDate.value) {
+        return;
+    }
+
+    const first = fromIso(firstOptionDate.value);
+
+    monthCursor.value = new Date(first.getFullYear(), first.getMonth(), 1);
+    weekAnchor.value = first;
+}
+
+const firstShown = computed(() => {
+    const first = firstOptionDate.value;
+
+    if (!first) {
+        return true;
+    }
+
+    if (props.mode === 'day') {
+        return first.slice(0, 7) === toIso(monthCursor.value).slice(0, 7);
+    }
+
+    return visibleDays.value.some((day) => day.value === first);
+});
+
 function blockStyle(entry: PlacedEntry): Record<string, string> {
     const start = entry.option.start as string;
 
@@ -435,11 +576,11 @@ function blockStyle(entry: PlacedEntry): Record<string, string> {
         ...slotStyle(
             start,
             toTime(endMinutes(entry.option)),
-            hourStart.value,
+            weekHours.value.start,
             BLOCK_MIN_HEIGHT,
         ),
-        left: `calc(${(entry.lane / entry.lanes) * 100}% + 3px)`,
-        width: `calc(${100 / entry.lanes}% - 6px)`,
+        left: `calc(${(entry.lane / entry.lanes) * 100}% + ${BLOCK_INSET}px)`,
+        width: `calc(${100 / entry.lanes}% - ${BLOCK_INSET * 2}px)`,
     };
 }
 
@@ -449,312 +590,279 @@ function name(entry: Entry): string {
 </script>
 
 <template>
-    <div
-        ref="root"
-        class="flex w-full min-w-0 flex-col gap-2"
-        data-feature="F-06"
+    <CalendarShell
+        :label="mode === 'day' ? monthLabel : weekLabel"
+        :title="mode === 'day' ? monthName : weekRange"
+        :year="mode === 'day' ? monthCursor.getFullYear() : weekYear"
+        :days="headerDays"
+        :axis="mode !== 'day'"
+        :centered="mode === 'day' && compactMonth"
+        :first-shown="firstShown"
+        @prev="mode === 'day' ? shiftMonth(-1) : shiftWeek(-1)"
+        @first="goToFirstOption"
+        @next="mode === 'day' ? shiftMonth(1) : shiftWeek(1)"
     >
-        <div class="flex items-center justify-between gap-2">
-            <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                :aria-label="t('cal.prev')"
-                @click="mode === 'day' ? shiftMonth(-1) : shiftWeek(-1)"
+        <!-- Measured, because the card around the calendar can be narrower than the viewport suggests -->
+        <div ref="root" class="flex w-full min-w-0 flex-col gap-2">
+            <div
+                v-if="mode === 'day'"
+                role="group"
+                :aria-label="monthLabel"
+                class="flex flex-col gap-1"
             >
-                <ChevronLeft />
-            </Button>
-            <span
-                class="font-display flex-1 text-center text-base font-[640]"
-                aria-live="polite"
-                >{{ mode === 'day' ? monthLabel : weekLabel }}</span
-            >
-            <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                :aria-label="t('cal.next')"
-                @click="mode === 'day' ? shiftMonth(1) : shiftWeek(1)"
-            >
-                <ChevronRight />
-            </Button>
-        </div>
-
-        <div
-            v-if="mode === 'day'"
-            role="group"
-            :aria-label="monthLabel"
-            class="flex flex-col gap-1"
-        >
-            <div class="grid grid-cols-7" aria-hidden="true">
-                <span
-                    v-for="label in weekdayLabels"
-                    :key="label"
-                    class="text-fg-soft py-1.5 text-center text-xs font-semibold"
-                    >{{ label }}</span
-                >
-            </div>
-            <template v-if="compactMonth">
-                <div
-                    v-for="(week, row) in weeks"
-                    :key="row"
-                    class="grid grid-cols-7 gap-1"
-                >
-                    <template v-for="cell in week" :key="cell.value">
-                        <button
-                            v-if="cell.entries.length"
-                            type="button"
-                            :aria-label="cellLabel(cell)"
-                            :aria-pressed="selectedDay === cell.value"
-                            :aria-controls="panelId"
+                <template v-if="compactMonth">
+                    <div
+                        v-for="(week, row) in weeks"
+                        :key="row"
+                        class="grid grid-cols-7 gap-1"
+                    >
+                        <template v-for="cell in week" :key="cell.value">
+                            <button
+                                v-if="cell.entries.length"
+                                type="button"
+                                :aria-label="cellLabel(cell)"
+                                :aria-pressed="selectedDay === cell.value"
+                                :aria-controls="panelId"
+                                :class="
+                                    cn(
+                                        'group bg-depth-2 text-fg hover:inset-ring-fg-soft focus-visible:outline-focus-ring inset-ring-calendar-line flex min-h-14 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl p-0.5 text-xs inset-ring focus-visible:outline-2 focus-visible:outline-offset-2',
+                                        cell.entries.some(
+                                            (entry) => entry.option.fixed,
+                                        ) &&
+                                            'bg-primary-soft inset-ring-primary hover:inset-ring-primary inset-ring-2',
+                                        showAnswers &&
+                                            cellAnswer(cell) &&
+                                            answerRings[cellAnswer(cell)!],
+                                        selectedDay === cell.value &&
+                                            'ring-fg ring-2 ring-offset-1 ring-offset-(--box-bg)',
+                                    )
+                                "
+                                @click="selectDay(cell.value)"
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    :class="
+                                        cn(
+                                            dayNumberClass,
+                                            cell.today && todayClass,
+                                            selectedDay === cell.value &&
+                                                'bg-fg text-fg-inverted',
+                                        )
+                                    "
+                                    >{{ cell.day }}</span
+                                >
+                                <span
+                                    aria-hidden="true"
+                                    class="text-fg-muted inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums"
+                                >
+                                    <AnswerDot
+                                        v-if="showAnswers"
+                                        :answer="cellAnswer(cell)"
+                                    />
+                                    {{ cellYes(cell) }}
+                                </span>
+                            </button>
+                            <span
+                                v-else
+                                aria-hidden="true"
+                                class="flex min-h-14 flex-col items-center justify-center gap-0.5 p-0.5 text-xs"
+                            >
+                                <span
+                                    :class="
+                                        cn(
+                                            dayNumberClass,
+                                            'text-fg-muted font-medium',
+                                            cell.outside && 'text-fg-soft/50',
+                                            cell.today && todayClass,
+                                        )
+                                    "
+                                    >{{ cell.day }}</span
+                                >
+                                <!-- Keeps the number on the same line as in the days with options -->
+                                <span class="invisible text-[11px]">0</span>
+                            </span>
+                        </template>
+                    </div>
+                </template>
+                <!-- One sheet with hairlines: the gaps show the border color behind the cells -->
+                <div v-else class="bg-calendar-line flex flex-col gap-px">
+                    <div
+                        v-for="(week, row) in weeks"
+                        :key="row"
+                        class="grid grid-cols-7 gap-px"
+                    >
+                        <div
+                            v-for="cell in week"
+                            :key="cell.value"
                             :class="
                                 cn(
-                                    'group bg-depth-2 text-fg hover:inset-ring-fg-soft focus-visible:outline-focus-ring inset-ring-calendar-line flex min-h-14 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl p-0.5 text-xs inset-ring focus-visible:outline-2 focus-visible:outline-offset-2',
+                                    'text-fg flex min-h-16 min-w-0 flex-col gap-1 bg-(--box-bg) p-1.5 sm:min-h-24',
+                                    cell.outside && 'bg-depth-2',
                                     cell.entries.some(
                                         (entry) => entry.option.fixed,
                                     ) &&
-                                        'bg-primary-soft inset-ring-primary hover:inset-ring-primary inset-ring-2',
+                                        'bg-primary-soft inset-ring-primary inset-ring-2',
                                 )
                             "
-                            @click="selectDay(cell.value)"
                         >
                             <span
+                                v-if="!cell.entries.length"
                                 aria-hidden="true"
                                 :class="
                                     cn(
-                                        dayNumberClass,
-                                        cell.today && todayClass,
-                                        selectedDay === cell.value &&
-                                            'bg-fg text-fg-inverted',
-                                    )
-                                "
-                                >{{ cell.day }}</span
-                            >
-                            <span
-                                aria-hidden="true"
-                                class="text-fg-muted inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums"
-                            >
-                                <AnswerDot
-                                    v-if="showAnswers"
-                                    :answer="cellAnswer(cell)"
-                                />
-                                {{ cellYes(cell) }}
-                            </span>
-                        </button>
-                        <span
-                            v-else
-                            aria-hidden="true"
-                            class="flex min-h-14 flex-col items-center justify-center gap-0.5 p-0.5 text-xs"
-                        >
-                            <span
-                                :class="
-                                    cn(
-                                        dayNumberClass,
-                                        'text-fg-muted font-medium',
+                                        monthDayClass,
+                                        'self-end',
                                         cell.outside && 'text-fg-soft/50',
                                         cell.today && todayClass,
                                     )
                                 "
                                 >{{ cell.day }}</span
                             >
-                            <!-- Keeps the number on the same line as in the days with options -->
-                            <span class="invisible text-[11px]">0</span>
-                        </span>
-                    </template>
+                            <CalendarOption
+                                v-for="(entry, index) in cell.entries"
+                                :key="entry.key"
+                                variant="day"
+                                :day="index === 0 ? cell.day : null"
+                                :today="cell.today"
+                                :option="entry.option"
+                                :answer="entry.answer"
+                                :yes="entry.yes"
+                                :show-answer="showAnswers"
+                                :editable="showAnswers && !closed"
+                                :closed="closed"
+                                :busy="busy"
+                                :name="name(entry)"
+                                :note="entry.note"
+                                :other-notes="entry.otherNotes"
+                                :note-groups="
+                                    index === 0 ? cellNoteGroups(cell) : []
+                                "
+                                @answer="answer(entry, $event)"
+                                @edit-note="emit('editNote', entry.option.id)"
+                            />
+                        </div>
+                    </div>
                 </div>
-                <ul
-                    v-if="showAnswers"
-                    class="text-fg-muted flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs"
-                >
-                    <li
-                        v-for="item in legend"
-                        :key="item ?? 'none'"
-                        class="inline-flex items-center gap-1"
-                    >
-                        <AnswerDot :answer="item" />
-                        {{ t(`poll.answer.${item ?? 'none'}`) }}
-                    </li>
-                </ul>
-            </template>
-            <!-- One sheet with hairlines: the gaps show the border color behind the cells -->
+            </div>
+
             <div
                 v-else
-                class="border-calendar-line bg-calendar-line flex flex-col gap-px overflow-hidden rounded-xl border"
+                role="group"
+                :aria-label="weekLabel"
+                class="flex flex-col"
+                :style="{ '--days': visibleDays.length }"
             >
+                <!-- Scrolls on its own so the day header stays visible; the top padding keeps the first hour label clear of the header border -->
                 <div
-                    v-for="(week, row) in weeks"
-                    :key="row"
-                    class="grid grid-cols-7 gap-px"
+                    class="max-h-[70vh] [scrollbar-gutter:stable] overflow-y-auto pt-2"
                 >
                     <div
-                        v-for="cell in week"
-                        :key="cell.value"
-                        :class="
-                            cn(
-                                'text-fg flex min-h-16 min-w-0 flex-col gap-1 bg-(--box-bg) p-1.5 sm:min-h-24',
-                                cell.outside && 'bg-depth-2',
-                                cell.entries.some(
-                                    (entry) => entry.option.fixed,
-                                ) &&
-                                    'bg-primary-soft inset-ring-primary inset-ring-2',
-                            )
-                        "
+                        class="relative grid grid-cols-[52px_repeat(var(--days),minmax(0,1fr))]"
+                        :style="{ height: `${gridHeight}px` }"
                     >
-                        <span
-                            v-if="!cell.entries.length"
+                        <div
+                            class="border-calendar-line flex flex-col border-r"
                             aria-hidden="true"
-                            :class="
-                                cn(
-                                    dayNumberClass,
-                                    'text-fg-muted font-medium',
-                                    cell.outside && 'text-fg-soft/50',
-                                    cell.today && todayClass,
-                                )
-                            "
-                            >{{ cell.day }}</span
                         >
-                        <CalendarOption
-                            v-for="(entry, index) in cell.entries"
-                            :key="entry.key"
-                            variant="day"
-                            :day="index === 0 ? cell.day : null"
-                            :today="cell.today"
-                            :option="entry.option"
-                            :answer="entry.answer"
-                            :yes="entry.yes"
-                            :show-answer="showAnswers"
-                            :editable="showAnswers && !closed"
-                            :closed="closed"
-                            :busy="busy"
-                            :name="name(entry)"
-                            :note="entry.note"
-                            :other-notes="entry.otherNotes"
-                            @answer="answer(entry, $event)"
-                            @edit-note="emit('editNote', entry.option.id)"
-                        />
+                            <span
+                                v-for="hour in hours"
+                                :key="hour"
+                                class="text-fg-soft -translate-y-[7px] pt-0.5 pr-1.5 text-right text-[11px] tabular-nums"
+                                :style="{ height: `${HOUR_HEIGHT}px` }"
+                            >
+                                {{ hourLabel(hour) }}
+                            </span>
+                        </div>
+                        <div
+                            v-for="day in visibleDays"
+                            :key="day.value"
+                            class="border-calendar-line bg-surface-sunken relative border-r bg-[linear-gradient(to_bottom,var(--border)_0_1px,transparent_1px_100%)] bg-repeat-y last:border-r-0"
+                            :style="{ backgroundSize: `100% ${HOUR_HEIGHT}px` }"
+                        >
+                            <CalendarOption
+                                v-for="entry in day.entries"
+                                :key="entry.key"
+                                :option="entry.option"
+                                :answer="entry.answer"
+                                :yes="entry.yes"
+                                :show-answer="showAnswers"
+                                :editable="showAnswers && !closed"
+                                :closed="closed"
+                                :busy="busy"
+                                :name="name(entry)"
+                                :compact="isTight(entry)"
+                                :selected="
+                                    isTight(entry) && selectedDay === day.value
+                                "
+                                class="absolute z-1 shadow-sm focus-within:z-2 hover:z-2"
+                                :style="blockStyle(entry)"
+                                :note="entry.note"
+                                :other-notes="entry.otherNotes"
+                                @answer="answer(entry, $event)"
+                                @select="selectDay(day.value)"
+                                @edit-note="emit('editNote', entry.option.id)"
+                            />
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <div
-            v-else
-            role="group"
-            :aria-label="weekLabel"
-            class="border-calendar-line flex flex-col overflow-hidden rounded-xl border bg-(--box-bg)"
-            :style="{ '--days': visibleDays.length }"
-        >
-            <div
-                class="border-calendar-line grid grid-cols-[52px_repeat(var(--days),minmax(0,1fr))] border-b"
-                aria-hidden="true"
+        <template #footer>
+            <ul
+                v-if="mode === 'day' && compactMonth && showAnswers"
+                class="text-fg-muted flex flex-wrap gap-x-3 gap-y-1 text-xs"
             >
-                <span />
-                <span
-                    v-for="day in visibleDays"
-                    :key="day.value"
-                    class="text-fg-muted flex flex-col items-center gap-0.5 px-1 py-2 text-xs"
+                <li
+                    v-for="item in legend"
+                    :key="item ?? 'none'"
+                    class="inline-flex items-center gap-1"
                 >
-                    <span>{{ day.weekday }}</span>
-                    <span
-                        :class="
-                            cn(
-                                'font-display text-fg grid size-7 place-items-center rounded-full text-[17px] leading-none font-bold',
-                                day.today && 'bg-primary text-primary-fg',
-                            )
-                        "
-                    >
-                        {{ day.day }}
-                    </span>
-                </span>
-            </div>
-            <div
-                class="relative grid grid-cols-[52px_repeat(var(--days),minmax(0,1fr))]"
-                :style="{ height: `${gridHeight}px` }"
+                    <AnswerDot :answer="item" />
+                    {{ t(`poll.answer.${item ?? 'none'}`) }}
+                </li>
+            </ul>
+            <CalendarDayPanel
+                v-if="usesPanel && selectedEntries.length"
+                :id="panelId"
+                :day="selectedDay"
+                :entries="selectedEntries"
+                :show-answers="showAnswers"
+                :closed="closed"
+                :busy="busy"
+                :id-prefix="idPrefix"
+                @answer="(optionId, value) => emit('answer', optionId, value)"
             >
-                <div
-                    class="border-calendar-line flex flex-col border-r"
-                    aria-hidden="true"
-                >
-                    <span
-                        v-for="hour in hours"
-                        :key="hour"
-                        class="text-fg-soft -translate-y-[7px] pt-0.5 pr-1.5 text-right text-[11px] tabular-nums"
-                        :style="{ height: `${HOUR_HEIGHT}px` }"
-                    >
-                        {{ hourLabel(hour) }}
-                    </span>
-                </div>
-                <div
-                    v-for="day in visibleDays"
-                    :key="day.value"
-                    class="border-calendar-line relative border-r bg-[linear-gradient(to_bottom,var(--border)_0_1px,transparent_1px_100%)] bg-repeat-y last:border-r-0"
-                    :style="{ backgroundSize: `100% ${HOUR_HEIGHT}px` }"
-                >
-                    <CalendarOption
-                        v-for="entry in day.entries"
-                        :key="entry.key"
-                        :option="entry.option"
-                        :answer="entry.answer"
-                        :yes="entry.yes"
-                        :show-answer="showAnswers"
-                        :editable="showAnswers && !closed"
-                        :closed="closed"
-                        :busy="busy"
-                        :name="name(entry)"
-                        :compact="isTight(entry)"
-                        :selected="isTight(entry) && selectedDay === day.value"
-                        class="absolute z-1 shadow-sm focus-within:z-2 hover:z-2"
-                        :style="blockStyle(entry)"
-                        :note="entry.note"
-                        :other-notes="entry.otherNotes"
-                        @answer="answer(entry, $event)"
-                        @select="selectDay(day.value)"
-                        @edit-note="emit('editNote', entry.option.id)"
+                <template #note="{ option }">
+                    <!-- Always open; without an answer the dialog explains that a note needs one (F-06) -->
+                    <NoteButton
+                        v-if="showAnswers && !closed"
+                        :note="noteOf(option.id)"
+                        :option-label="describeOption(option, locale)"
+                        @open="emit('editNote', option.id)"
                     />
-                </div>
-            </div>
-        </div>
-
-        <CalendarDayPanel
-            v-if="usesPanel && selectedEntries.length"
-            :id="panelId"
-            :day="selectedDay"
-            :entries="selectedEntries"
-            :show-answers="showAnswers"
-            :closed="closed"
-            :busy="busy"
-            :id-prefix="idPrefix"
-            @answer="(optionId, value) => emit('answer', optionId, value)"
-        >
-            <template #note="{ option }">
-                <NoteButton
-                    v-if="showAnswers && !closed && answerOf(option.id)"
-                    :note="noteOf(option.id)"
-                    :option-label="describeOption(option, locale)"
-                    :subtle="false"
-                    @open="emit('editNote', option.id)"
-                />
-            </template>
-            <template #notes="{ option }">
-                <ul
-                    v-if="panelNotes(option.id).length"
-                    class="text-fg-muted flex flex-col gap-0.5 text-sm"
-                    data-feature="F-06"
-                >
-                    <li
-                        v-for="(entry, index) in panelNotes(option.id)"
-                        :key="index"
-                        class="break-words"
+                </template>
+                <template #notes="{ option }">
+                    <ul
+                        v-if="panelNotes(option.id).length"
+                        class="text-fg-muted flex flex-col gap-0.5 text-sm"
+                        data-feature="F-06"
                     >
-                        {{
-                            t('poll.note.marker', {
-                                name: entry.name,
-                                note: entry.note,
-                            })
-                        }}
-                    </li>
-                </ul>
-            </template>
-        </CalendarDayPanel>
-    </div>
+                        <li
+                            v-for="(entry, index) in panelNotes(option.id)"
+                            :key="index"
+                            class="break-words"
+                        >
+                            {{
+                                t('poll.note.marker', {
+                                    name: entry.name,
+                                    note: entry.note,
+                                })
+                            }}
+                        </li>
+                    </ul>
+                </template>
+            </CalendarDayPanel>
+        </template>
+    </CalendarShell>
 </template>

@@ -46,17 +46,37 @@ watch(
     },
 );
 const collapsed = computed(() => !!props.collapsible && !open.value);
+
+// A collapsed box opens from any click on it; controls inside keep their own action, and keyboard users have the trigger button
+function openFromBox(event: MouseEvent): void {
+    if (!collapsed.value) {
+        return;
+    }
+
+    const target = event.target as HTMLElement | null;
+
+    if (
+        target?.closest(
+            'a, button, input, select, textarea, [role="button"], [role="menuitem"]',
+        )
+    ) {
+        return;
+    }
+
+    open.value = true;
+}
 </script>
 
 <template>
     <Collapsible v-model:open="open" as-child :disabled="!collapsible">
         <section
             :aria-labelledby="id"
+            @click="openFromBox"
             :class="
                 cn(
                     'box @container flex min-w-0 flex-col gap-[18px] p-3.5 shadow-(--box-shadow) sm:px-[26px] sm:pt-6 sm:pb-[26px]',
                     // Collapsed: only the header row remains, without divider, gap or extra bottom padding
-                    collapsed && 'gap-0 sm:pb-6',
+                    collapsed && 'cursor-pointer gap-0 sm:pb-6',
                     props.class,
                 )
             "

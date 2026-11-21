@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { MessageSquareText } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, provide, ref } from 'vue';
+import type { NoteGroup } from '@/components/app/poll/note-tooltip';
+import { noteTooltipKey } from '@/components/app/poll/note-tooltip';
 import type { PollOptionNote } from '@/components/app/poll/types';
 import {
     Tooltip,
@@ -12,52 +13,104 @@ import { useI18n } from '@/composables/use-i18n';
 import { cn } from '@/lib/utils';
 
 /**
- * Mark that other people left notes on an option; hover or keyboard focus shows them (F-06).
+ * Show other people's notes when the marked answer cell or option is hovered or keyboard focused (F-06).
+ *
+ * A `NoteBadge` placed inside the slot is the visible indicator; on touch a tap on it toggles the notes.
  */
-const props = defineProps<{
-    notes: PollOptionNote[];
-    class?: string;
-}>();
+defineOptions({ inheritAttrs: false });
+
+const props = withDefaults(
+    defineProps<{
+        notes?: PollOptionNote[];
+        // Several options in one bubble, each under its heading; replaces notes
+        groups?: NoteGroup[] | null;
+    }>(),
+    { notes: () => [], groups: null },
+);
 
 const { t } = useI18n();
 
-const lines = computed(() =>
-    props.notes.map((entry) =>
-        t('poll.note.marker', { name: entry.name, note: entry.note }),
+const shownGroups = computed(() =>
+    (props.groups ?? [{ heading: null, notes: props.notes }]).filter(
+        (group) => group.notes.length,
     ),
 );
+
+const hasNotes = computed(() => shownGroups.value.length > 0);
+
+// Headings and note lines in reading order, for the bubble and the spoken label
+const rows = computed(() =>
+    shownGroups.value.flatMap((group) => [
+        ...(group.heading ? [{ heading: true, text: group.heading }] : []),
+        ...group.notes.map((entry) => ({
+            heading: false,
+            text: t('poll.note.marker', { name: entry.name, note: entry.note }),
+        })),
+    ]),
+);
+
+const open = ref(false);
+const pointerType = ref('');
+
+provide(noteTooltipKey, {
+    visible: hasNotes,
+    label: computed(() => rows.value.map((row) => row.text).join('; ')),
+    // Touch has no hover, so a tap toggles the tooltip; a mouse already opened it on hover
+    toggle: () => {
+        if (pointerType.value === 'mouse') {
+            return;
+        }
+
+        open.value = !open.value;
+    },
+    track: (event: PointerEvent) => {
+        pointerType.value = event.pointerType;
+    },
+});
+
+// Focus inside the element counts as well, since the trigger itself is not focusable
+function focusIn(event: FocusEvent): void {
+    if (!(event.target as HTMLElement).matches(':focus-visible')) {
+        return;
+    }
+
+    open.value = true;
+}
+
+function focusOut(event: FocusEvent): void {
+    const element = event.currentTarget as HTMLElement;
+
+    if (element.contains(event.relatedTarget as Node | null)) {
+        return;
+    }
+
+    open.value = false;
+}
 </script>
 
 <template>
-    <TooltipProvider v-if="notes.length" :delay-duration="150">
-        <Tooltip>
+    <TooltipProvider v-if="hasNotes" :delay-duration="150">
+        <Tooltip v-model:open="open" disable-closing-trigger>
             <TooltipTrigger as-child>
-                <!-- Focusable so keyboard users reach the text; the label carries it for screen readers -->
-                <span
-                    tabindex="0"
-                    role="img"
-                    :aria-label="lines.join('; ')"
-                    data-feature="F-06"
-                    :class="
-                        cn(
-                            'focus-visible:outline-focus-ring inline-grid size-4 shrink-0 cursor-help place-items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1',
-                            props.class,
-                        )
-                    "
-                >
-                    <MessageSquareText
-                        class="text-fg-muted size-3"
-                        aria-hidden="true"
-                    />
-                </span>
+                <div v-bind="$attrs" @focusin="focusIn" @focusout="focusOut">
+                    <slot />
+                </div>
             </TooltipTrigger>
             <TooltipContent
                 class="flex-col items-start gap-0.5 whitespace-pre-line"
             >
-                <span v-for="(line, index) in lines" :key="index">{{
-                    line
-                }}</span>
+                <span
+                    v-for="(row, index) in rows"
+                    :key="index"
+                    :class="
+                        row.heading && cn('font-semibold', index > 0 && 'mt-1')
+                    "
+                    >{{ row.text }}</span
+                >
             </TooltipContent>
         </Tooltip>
     </TooltipProvider>
+    <div v-else v-bind="$attrs">
+        <slot />
+    </div>
 </template>

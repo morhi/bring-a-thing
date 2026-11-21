@@ -47,6 +47,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/composables/use-i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { dashboard } from '@/routes';
@@ -229,6 +230,7 @@ const placement = ref('standalone');
 const storedDeadline = poll.value?.answer_deadline ?? null;
 const pollForm = useForm({
     title: poll.value?.title ?? '',
+    description: poll.value?.description ?? '',
     deadline_date: storedDeadline ? localDay(storedDeadline) : null,
     deadline_time: storedDeadline ? localTime(storedDeadline) : null,
     auto_close: poll.value?.auto_close ?? false,
@@ -478,6 +480,23 @@ const inputClass =
                         :aria-invalid="invalid || undefined"
                         :class="inputClass"
                         @input="pollForm.clearErrors('title')"
+                    />
+                </template>
+            </FormField>
+
+            <FormField
+                :label="t('newPoll.description')"
+                control="poll-description"
+                :error="pollForm.errors.description"
+            >
+                <template #default="{ describedBy, invalid }">
+                    <Textarea
+                        id="poll-description"
+                        v-model="pollForm.description"
+                        :placeholder="t('newPoll.descriptionPlaceholder')"
+                        :aria-describedby="describedBy"
+                        :aria-invalid="invalid || undefined"
+                        class="bg-control border-control-border hover:border-fg-soft focus-visible:border-primary-ring placeholder:text-fg-soft min-h-24 max-w-(--field-max-width) rounded-(--control-radius) px-3.5 py-2.5 text-[15px]"
                     />
                 </template>
             </FormField>

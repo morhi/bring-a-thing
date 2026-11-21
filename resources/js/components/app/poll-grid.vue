@@ -3,9 +3,13 @@ import { CalendarCheck, Star } from '@lucide/vue';
 import { computed } from 'vue';
 import Mark from '@/components/app/mark.vue';
 import PollAnswerCell from '@/components/app/poll-answer-cell.vue';
-import AnswerCycle from '@/components/app/poll/answer-cycle.vue';
-import { describeOption, formatDate } from '@/components/app/poll/dates';
+import {
+    describeOption,
+    formatDate,
+    fromIso,
+} from '@/components/app/poll/dates';
 import NoteButton from '@/components/app/poll/note-button.vue';
+import NoteBadge from '@/components/app/poll/note-badge.vue';
 import NoteMarker from '@/components/app/poll/note-marker.vue';
 import type {
     PollAnswer,
@@ -14,6 +18,7 @@ import type {
     PollGridParticipant,
     PollKey,
     PollNotes,
+    PollOptionNote,
     PollOptionTotals,
 } from '@/components/app/poll/types';
 import UserAvatar from '@/components/app/user-avatar.vue';
@@ -37,7 +42,7 @@ const props = withDefaults(
         busy?: boolean;
         // Ties each radio group to this poll when several grids share a page
         idPrefix?: string;
-        // "Edit answers" (F-06): these rows get the cycle button for an editor
+        // "Edit answers" (F-06): these rows get the answer group for an editor
         editableParticipantIds?: PollKey[];
         // Notes keyed like answers (F-06); the own row edits them, other rows show a marker
         notes?: PollNotes;
@@ -60,6 +65,11 @@ const emit = defineEmits<{
     editNote: [optionId: PollKey];
 }>();
 
+defineSlots<{
+    // Controls under the own name, like "fill open"
+    'own-actions'?: () => unknown;
+}>();
+
 const { t, locale } = useI18n();
 
 const bestIds = computed(() => new Set(props.bestOptionIds.map(String)));
@@ -74,6 +84,8 @@ const columns = computed(() =>
             key,
             fixed,
             best: !fixed && bestIds.value.has(key),
+            // The option date is already the viewer's local day; 0 and 6 are Sunday and Saturday everywhere
+            weekend: [0, 6].includes(fromIso(option.date).getDay()),
             weekday: formatDate(option.date, locale.value, {
                 weekday: 'short',
             }).replace('.', ''),
@@ -162,6 +174,16 @@ function noteOf(
     return props.notes[String(participant.id)]?.[String(optionId)] ?? null;
 }
 
+// The note of a row as a marker entry; empty keeps the cell unmarked
+function cellNotes(
+    participant: PollGridParticipant,
+    optionId: PollKey,
+): PollOptionNote[] {
+    const note = noteOf(participant, optionId);
+
+    return note ? [{ name: displayName(participant), note }] : [];
+}
+
 // Edit mode lists people without any answer too, so their rows say why they are empty
 function hasAnyAnswer(participant: PollGridParticipant): boolean {
     return Object.keys(props.answers[String(participant.id)] ?? {}).length > 0;
@@ -185,12 +207,24 @@ function headerTitle(column: {
         : column.description;
 }
 
-function cellTint(column: { best: boolean; fixed: boolean }): string {
+// Fixed and best stay dominant; the weekend only gets a faint tint so it is easy to find
+function cellTint(column: {
+    best: boolean;
+    fixed: boolean;
+    weekend: boolean;
+}): string {
     if (column.fixed) {
         return 'bg-success-soft shadow-[inset_2px_0_0_var(--primary),inset_-2px_0_0_var(--primary)]';
     }
 
-    return column.best ? 'bg-primary-soft' : '';
+    if (column.best) {
+        return 'bg-primary-soft';
+    }
+
+    // Light needs a lower alpha to stay about half as strong as the green; dark already reads that way
+    return column.weekend
+        ? 'bg-surface-sunken/20 dark:bg-surface-sunken/60'
+        : '';
 }
 </script>
 
@@ -326,8 +360,9 @@ function cellTint(column: { best: boolean; fixed: boolean }): string {
                             :class="
                                 cn(
                                     'border-border sticky left-0 z-2 max-w-[132px] min-w-[104px] border-b py-1.5 pr-2 pl-3 text-left font-semibold shadow-[1px_0_0_var(--border)] sm:max-w-[200px] sm:min-w-[150px] sm:pl-4',
+                                    // The own cells are tall from the stacked answers, so the name starts at the top
                                     isCurrent(participant)
-                                        ? 'bg-surface-raised'
+                                        ? 'bg-surface-raised pt-2.5 align-top'
                                         : 'bg-(--box-bg)',
                                 )
                             "
@@ -364,88 +399,97 @@ function cellTint(column: { best: boolean; fixed: boolean }): string {
                                     >
                                 </span>
                             </span>
+                            <div
+                                v-if="
+                                    isCurrent(participant) &&
+                                    $slots['own-actions']
+                                "
+                                class="mt-1.5 max-w-[112px] sm:max-w-[176px]"
+                            >
+                                <slot name="own-actions" />
+                            </div>
                         </th>
                         <td
                             v-for="column in columns"
                             :key="column.key"
                             :class="
                                 cn(
-                                    'group/note border-border relative border-b px-0.5 py-2.5 text-center align-middle',
+                                    'border-border relative border-b px-0.5 py-2.5 text-center align-middle',
                                     monthStarts.has(column.key) && 'border-l',
                                     cellTint(column),
                                 )
                             "
                         >
-                            <AnswerCycle
+                            <!-- Stacked so the three choices and the note button keep 36px targets in the narrow column -->
+                            <PollAnswerCell
                                 v-if="isCurrent(participant) && !closed"
                                 :answer="
                                     answerOf(participant, column.option.id)
                                 "
+                                editable
+                                stacked
+                                size="lg"
+                                tinted
                                 :disabled="busy"
+                                :name="`${idPrefix}-answer-${column.key}`"
                                 :option-label="column.description"
                                 @update:answer="
                                     emit('answer', column.option.id, $event)
                                 "
-                            />
-                            <AnswerCycle
-                                v-else-if="isEditable(participant)"
-                                :answer="
-                                    answerOf(participant, column.option.id)
-                                "
-                                :disabled="busy"
-                                :option-label="column.description"
-                                :participant-name="displayName(participant)"
-                                @update:answer="
-                                    emit(
-                                        'answerFor',
-                                        participant.id,
-                                        column.option.id,
-                                        $event,
-                                    )
-                                "
-                            />
-                            <PollAnswerCell
-                                v-else
-                                :answer="
-                                    answerOf(participant, column.option.id)
-                                "
-                                :name="`${idPrefix}-answer-${column.key}`"
-                                :option-label="column.description"
-                                :participant-name="displayName(participant)"
-                            />
-                            <!-- Below the cycle button, so both stay full-size targets; a note needs an answer first -->
-                            <!-- Fixed slot in every own cell, so the cycle buttons align whether or not a note button shows -->
-                            <div
-                                v-if="isCurrent(participant) && !closed"
-                                class="mt-0.5 flex h-6 justify-center"
                             >
+                                <!-- Always open; without an answer the dialog explains that a note needs one (F-06) -->
                                 <NoteButton
-                                    v-if="
-                                        answerOf(participant, column.option.id)
-                                    "
                                     :note="
                                         noteOf(participant, column.option.id)
                                     "
                                     :option-label="column.description"
-                                    size="md"
+                                    size="lg"
                                     @open="emit('editNote', column.option.id)"
                                 />
-                            </div>
+                            </PollAnswerCell>
+                            <!-- The answer and its badge show the note on hover and focus, not the rest of the cell -->
                             <NoteMarker
-                                v-else-if="
-                                    noteOf(participant, column.option.id)
+                                v-else
+                                :notes="
+                                    cellNotes(participant, column.option.id)
                                 "
-                                :notes="[
-                                    {
-                                        name: displayName(participant),
-                                        note: noteOf(
-                                            participant,
+                                class="relative mx-auto w-fit"
+                            >
+                                <PollAnswerCell
+                                    v-if="isEditable(participant)"
+                                    :answer="
+                                        answerOf(participant, column.option.id)
+                                    "
+                                    editable
+                                    stacked
+                                    size="lg"
+                                    tinted
+                                    :disabled="busy"
+                                    :name="`${idPrefix}-answer-${participant.id}-${column.key}`"
+                                    :option-label="column.description"
+                                    :participant-name="displayName(participant)"
+                                    @update:answer="
+                                        emit(
+                                            'answerFor',
+                                            participant.id,
                                             column.option.id,
-                                        )!,
-                                    },
-                                ]"
-                                class="absolute top-0.5 right-0.5"
-                            />
+                                            $event,
+                                        )
+                                    "
+                                />
+                                <PollAnswerCell
+                                    v-else
+                                    :answer="
+                                        answerOf(participant, column.option.id)
+                                    "
+                                    :name="`${idPrefix}-answer-${column.key}`"
+                                    :option-label="column.description"
+                                    :participant-name="displayName(participant)"
+                                />
+                                <NoteBadge
+                                    class="absolute -top-2.5 -right-2.5"
+                                />
+                            </NoteMarker>
                         </td>
                     </tr>
                 </tbody>
@@ -467,7 +511,9 @@ function cellTint(column: { best: boolean; fixed: boolean }): string {
                                         'border-l border-l-(--border)',
                                     column.fixed || column.best
                                         ? cellTint(column)
-                                        : 'bg-surface-muted',
+                                        : column.weekend
+                                          ? 'bg-surface-sunken/60 dark:bg-surface-sunken'
+                                          : 'bg-surface-muted',
                                 )
                             "
                         >

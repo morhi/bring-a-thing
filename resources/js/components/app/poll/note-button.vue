@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MessageSquareText } from '@lucide/vue';
+import { MessageSquarePlus, MessageSquareText } from '@lucide/vue';
 import { computed } from 'vue';
 import { useI18n } from '@/composables/use-i18n';
 import { cn } from '@/lib/utils';
@@ -7,24 +7,29 @@ import { cn } from '@/lib/utils';
 /**
  * Open the dialog for the own note on an option (F-06).
  *
- * Without a note it stays hidden until the surrounding `group/note` element is hovered or focused,
- * so the compact cells keep their calm look; touch screens without hover and an existing note always show it.
+ * Sits in the answer group as its fourth button. An existing note shows a filled icon on a soft primary chip,
+ * otherwise an outline plus icon invites adding one.
  */
 const props = withDefaults(
     defineProps<{
         note?: string | null;
         // Spoken option description, so each button names its option
         optionLabel: string;
-        size?: 'xs' | 'md' | 'sm';
-        // Off where the button stands alone, like the day panel on touch screens
-        subtle?: boolean;
+        // Matches the size of the answer group around it
+        size?: 'sm' | 'lg';
     }>(),
-    { note: null, size: 'sm', subtle: true },
+    { note: null, size: 'lg' },
 );
 
 const emit = defineEmits<{ open: [] }>();
 
 const { t } = useI18n();
+
+// The small group keeps a 32px tap area through the pseudo element
+const sizes = {
+    lg: 'size-9',
+    sm: "relative size-6 after:absolute after:-inset-1 after:content-['']",
+};
 
 const label = computed(() =>
     [
@@ -45,23 +50,23 @@ const label = computed(() =>
         data-feature="F-06"
         :class="
             cn(
-                'focus-visible:outline-focus-ring inline-grid shrink-0 cursor-pointer place-items-center rounded-md transition-opacity duration-(--duration-fast) focus-visible:outline-2 focus-visible:outline-offset-1',
-                'hover:bg-surface-sunken',
-                { xs: 'size-4', md: 'size-6', sm: 'size-7' }[size],
-                note && 'text-primary',
-                !note && 'text-fg-soft',
-                !note &&
-                    subtle &&
-                    'opacity-0 group-focus-within/note:opacity-100 group-hover/note:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100',
+                'focus-visible:outline-focus-ring inline-grid shrink-0 cursor-pointer place-items-center rounded-full transition-[color,background-color] duration-(--duration-fast) focus-visible:outline-2 focus-visible:outline-offset-2',
+                sizes[size],
+                // Without a note it matches the idle answer choices and brightens like them on hover and focus
+                note
+                    ? 'bg-primary-soft text-primary hover:bg-primary/20'
+                    : 'text-fg-soft hover:bg-surface-raised hover:text-fg focus-visible:text-fg',
             )
         "
         @click="emit('open')"
     >
+        <!-- Filled bubble; the text lines take the chip colour so they stay visible on the fill -->
         <MessageSquareText
-            :class="size === 'xs' ? 'size-3' : 'size-4'"
-            :fill="note ? 'currentColor' : 'none'"
-            :fill-opacity="note ? 0.2 : 0"
+            v-if="note"
+            class="[&_path+path]:stroke-primary-soft size-[18px]"
+            fill="currentColor"
             aria-hidden="true"
         />
+        <MessageSquarePlus v-else class="size-[18px]" aria-hidden="true" />
     </button>
 </template>

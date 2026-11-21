@@ -18,12 +18,13 @@ const props = withDefaults(
         participantName?: string;
         // Answer choices in display order; the poll defines them
         choices?: PollAnswer[];
-        size?: 'md' | 'sm';
-        // Stacks the choices for narrow calendar days
+        // Large keeps every choice a 36px touch target, e.g. in the table
+        size?: 'lg' | 'md' | 'sm';
+        // Stacks the choices, e.g. narrow calendar days and the table cells
         stacked?: boolean;
         // Shows the choices without accepting input, e.g. the own answer on a closed poll
         locked?: boolean;
-        // Calendar views tint the whole pill in the answer colour, so a picked day reads at a glance
+        // Tints the whole pill in the answer colour, so a picked answer reads at a glance
         tinted?: boolean;
     }>(),
     {
@@ -40,6 +41,18 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ 'update:answer': [answer: PollAnswer] }>();
+
+defineSlots<{
+    // Extra control after the choices, like the note button; arrow keys skip it
+    default?: () => unknown;
+}>();
+
+// The small calendar group keeps a 32px tap area through the pseudo element
+const choiceSizes = {
+    lg: 'size-9',
+    md: 'size-[30px]',
+    sm: "size-6 after:absolute after:-inset-1 after:content-['']",
+};
 
 const { t } = useI18n();
 
@@ -151,7 +164,7 @@ function arrowSelect(event: KeyboardEvent): void {
                 cn(
                     'group relative grid shrink-0 place-items-center rounded-full p-0',
                     'focus-visible:outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2',
-                    size === 'sm' ? 'size-6' : 'size-[30px]',
+                    choiceSizes[size],
                     interactive && 'cursor-pointer',
                     shown === value && 'bg-surface-raised shadow-sm',
                     disabled && !locked && 'cursor-progress opacity-60',
@@ -180,6 +193,7 @@ function arrowSelect(event: KeyboardEvent): void {
                 "
             />
         </RadioGroupItem>
+        <slot />
     </RadioGroupRoot>
     <Mark
         v-else

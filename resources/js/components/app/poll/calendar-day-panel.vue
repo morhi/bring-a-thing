@@ -72,21 +72,39 @@ function subtitle(option: PollGridOption): string {
             :key="entry.key"
             class="flex flex-col gap-2"
         >
-            <div
-                class="flex min-w-0 flex-wrap items-center justify-between gap-2"
+            <span
+                v-if="subtitle(entry.option) || entry.option.fixed"
+                class="flex min-w-0 items-center gap-2 text-sm"
             >
-                <span class="flex min-w-0 items-center gap-2 text-sm">
-                    <span
-                        v-if="subtitle(entry.option)"
-                        class="truncate font-semibold tabular-nums"
-                        >{{ subtitle(entry.option) }}</span
-                    >
-                    <span
-                        v-if="entry.option.fixed"
-                        class="bg-primary font-tag text-primary-fg rounded-md px-1 text-[10px] font-bold"
-                        >{{ t('group.polls.fixed') }}</span
-                    >
-                </span>
+                <span
+                    v-if="subtitle(entry.option)"
+                    class="truncate font-semibold tabular-nums"
+                    >{{ subtitle(entry.option) }}</span
+                >
+                <span
+                    v-if="entry.option.fixed"
+                    class="bg-primary font-tag text-primary-fg rounded-md px-1 text-[10px] font-bold"
+                    >{{ t('group.polls.fixed') }}</span
+                >
+            </span>
+            <!-- Own answers left and totals right share one row, wrapping only when both do not fit -->
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <PollAnswerCell
+                    v-if="showAnswers"
+                    :answer="entry.answer"
+                    :editable="!closed"
+                    :locked="closed"
+                    :disabled="busy"
+                    :name="`${idPrefix}-calendar-panel-${entry.key}`"
+                    :option-label="describeOption(entry.option, locale)"
+                    :participant-name="t('group.member.you')"
+                    size="lg"
+                    tinted
+                    @update:answer="emit('answer', entry.option.id, $event)"
+                >
+                    <!-- The note button joins the group as its fourth button -->
+                    <slot name="note" :option="entry.option" />
+                </PollAnswerCell>
                 <span
                     class="text-fg-muted ml-auto inline-flex items-center gap-2.5 text-sm font-semibold tabular-nums"
                 >
@@ -110,24 +128,6 @@ function subtitle(option: PollGridOption): string {
                         }}</span>
                     </span>
                 </span>
-            </div>
-            <div
-                v-if="showAnswers || $slots.note"
-                class="flex flex-wrap items-center gap-2"
-            >
-                <PollAnswerCell
-                    v-if="showAnswers"
-                    :answer="entry.answer"
-                    :editable="!closed"
-                    :locked="closed"
-                    :disabled="busy"
-                    :name="`${idPrefix}-calendar-panel-${entry.key}`"
-                    :option-label="describeOption(entry.option, locale)"
-                    :participant-name="t('group.member.you')"
-                    tinted
-                    @update:answer="emit('answer', entry.option.id, $event)"
-                />
-                <slot name="note" :option="entry.option" />
             </div>
             <slot name="notes" :option="entry.option" />
         </div>

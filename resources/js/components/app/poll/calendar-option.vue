@@ -6,7 +6,10 @@ import PollAnswerCell from '@/components/app/poll-answer-cell.vue';
 import AnswerDot from '@/components/app/poll/answer-dot.vue';
 import { describeOption } from '@/components/app/poll/dates';
 import NoteButton from '@/components/app/poll/note-button.vue';
+import NoteBadge from '@/components/app/poll/note-badge.vue';
 import NoteMarker from '@/components/app/poll/note-marker.vue';
+import type { NoteGroup } from '@/components/app/poll/note-tooltip';
+import { markerNotesFor } from '@/components/app/poll/note-tooltip';
 import type {
     PollAnswer,
     PollGridOption,
@@ -41,6 +44,8 @@ const props = withDefaults(
         // The own note on this option and the notes of other people (F-06)
         note?: string | null;
         otherNotes?: PollOptionNote[];
+        // Set by a month cell with several options: one badge shows all their notes, the others none
+        noteGroups?: NoteGroup[] | null;
     }>(),
     {
         answer: null,
@@ -55,6 +60,7 @@ const props = withDefaults(
         closed: false,
         note: null,
         otherNotes: () => [],
+        noteGroups: null,
     },
 );
 
@@ -66,16 +72,8 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n();
 
-const tones: Record<PollAnswer | 'none', string> = {
-    yes: 'border-primary bg-primary-soft text-primary-soft-fg',
-    maybe: 'border-warning bg-warning-soft text-fg',
-    no: 'border-danger/50 bg-danger-soft text-fg',
-    none: 'border-border-strong bg-surface-raised text-fg border-dashed',
-};
-
-const tone = computed(() =>
-    props.showAnswer ? tones[props.answer ?? 'none'] : tones.none,
-);
+// The floating surface sits clearly above the sunken hour grid in both themes; only the answer group carries the answer colour
+const surface = 'border-border-strong bg-(--float-bg) text-fg shadow-sm';
 
 const time = computed(() =>
     props.option.start && props.option.end
@@ -85,19 +83,20 @@ const time = computed(() =>
 
 const description = computed(() => describeOption(props.option, locale.value));
 
-// A note needs an answer, so the button only appears once the own answer exists
-const canEditNote = computed(
-    () => props.showAnswer && props.editable && !!props.answer,
+// The note button joins the editable answer group; without an answer the dialog explains why it cannot save
+const canEditNote = computed(() => props.showAnswer && props.editable);
+
+const markerNotes = computed<PollOptionNote[]>(() =>
+    markerNotesFor(
+        props.otherNotes,
+        props.note,
+        !canEditNote.value && props.showAnswer,
+        t('group.member.you'),
+    ),
 );
 
-// The own note stays readable on a closed poll, through the marker
-const markerNotes = computed<PollOptionNote[]>(() =>
-    !canEditNote.value && props.showAnswer && props.note
-        ? [
-              { name: t('group.member.you'), note: props.note },
-              ...props.otherNotes,
-          ]
-        : props.otherNotes,
+const badgeGroups = computed<NoteGroup[]>(
+    () => props.noteGroups ?? [{ heading: null, notes: markerNotes.value }],
 );
 
 const compactLabel = computed(() =>
@@ -117,32 +116,11 @@ const compactLabel = computed(() =>
     <div
         v-if="variant === 'day'"
         :title="option.label || undefined"
-        class="group/note flex min-w-0 flex-1 flex-col gap-1 text-[11px] leading-tight"
+        class="flex min-w-0 flex-1 flex-col gap-1 text-[11px] leading-tight"
     >
         <span class="sr-only">{{ description }}</span>
-        <span class="flex min-w-0 items-center justify-between gap-1">
-            <span
-                v-if="day !== null"
-                aria-hidden="true"
-                :class="
-                    cn(
-                        'grid size-6 flex-none place-items-center rounded-full text-xs leading-none font-semibold tabular-nums',
-                        today && 'bg-primary text-primary-fg',
-                    )
-                "
-                >{{ day }}</span
-            >
-            <span class="ml-auto inline-flex items-center gap-0.5">
-                <NoteMarker :notes="markerNotes" />
-                <NoteButton
-                    v-if="canEditNote"
-                    :note="note"
-                    :option-label="description"
-                    size="md"
-                    class="-my-1"
-                    @open="emit('editNote')"
-                />
-            </span>
+        <!-- Totals and the notes badge top left, the day number top right, like a desk calendar -->
+        <span class="flex min-w-0 items-center gap-1">
             <span
                 class="text-fg-muted inline-flex items-center gap-0.5 font-semibold tabular-nums"
             >
@@ -156,6 +134,21 @@ const compactLabel = computed(() =>
                     t('poll.totals.yes', { n: yes })
                 }}</span>
             </span>
+            <!-- Only the badge shows the notes; the own answer group below belongs to the viewer -->
+            <NoteMarker :groups="badgeGroups">
+                <NoteBadge />
+            </NoteMarker>
+            <span
+                v-if="day !== null"
+                aria-hidden="true"
+                :class="
+                    cn(
+                        'text-fg ml-auto grid size-7 flex-none place-items-center rounded-full text-[17px] leading-none font-medium tabular-nums',
+                        today && 'bg-primary text-primary-fg font-semibold',
+                    )
+                "
+                >{{ day }}</span
+            >
         </span>
         <span
             v-if="option.fixed"
@@ -167,6 +160,7 @@ const compactLabel = computed(() =>
         }}</span>
         <PollAnswerCell
             v-if="showAnswer"
+            class="mt-auto self-center"
             :answer="answer"
             :editable="editable"
             :locked="!editable && closed"
@@ -176,9 +170,16 @@ const compactLabel = computed(() =>
             :participant-name="t('group.member.you')"
             size="sm"
             tinted
-            class="mt-auto self-center"
             @update:answer="emit('answer', $event)"
-        />
+        >
+            <NoteButton
+                v-if="canEditNote"
+                :note="note"
+                :option-label="description"
+                size="sm"
+                @open="emit('editNote')"
+            />
+        </PollAnswerCell>
     </div>
     <button
         v-else-if="compact"
@@ -188,8 +189,8 @@ const compactLabel = computed(() =>
         :aria-pressed="selected"
         :class="
             cn(
-                'focus-visible:outline-focus-ring flex min-w-0 cursor-pointer flex-col items-start gap-0.5 overflow-hidden rounded-lg border border-l-4 px-1 py-1 text-left text-[11px] leading-tight focus-visible:outline-2 focus-visible:outline-offset-2',
-                tone,
+                'focus-visible:outline-focus-ring flex min-w-0 cursor-pointer flex-col items-start gap-0.5 overflow-hidden rounded-lg border px-1 py-1 text-left text-[11px] leading-tight focus-visible:outline-2 focus-visible:outline-offset-2',
+                surface,
                 option.fixed && 'shadow-[0_0_0_2px_var(--primary)]',
                 selected && 'ring-fg ring-2',
             )
@@ -216,8 +217,8 @@ const compactLabel = computed(() =>
         :title="option.label || undefined"
         :class="
             cn(
-                'group/note flex min-w-0 flex-col gap-1 rounded-lg border border-l-4 px-1.5 py-1 text-[11px] leading-tight',
-                tone,
+                'flex min-w-0 flex-col gap-1 rounded-lg border px-1.5 py-1 text-[11px] leading-tight',
+                surface,
                 option.fixed && 'shadow-[0_0_0_2px_var(--primary)]',
             )
         "
@@ -246,23 +247,18 @@ const compactLabel = computed(() =>
                 class="bg-primary font-tag text-primary-fg rounded-md px-1 text-[10px] font-bold"
                 >{{ t('group.polls.fixed') }}</span
             >
-            <span class="ml-auto inline-flex items-center gap-0.5">
-                <NoteMarker :notes="markerNotes" />
-                <NoteButton
-                    v-if="canEditNote"
-                    :note="note"
-                    :option-label="description"
-                    size="md"
-                    class="-my-1"
-                    @open="emit('editNote')"
-                />
-            </span>
+            <!-- Only the badge shows the notes; the own answer group around them belongs to the viewer -->
+            <NoteMarker :groups="badgeGroups" class="ml-auto">
+                <NoteBadge />
+            </NoteMarker>
         </span>
         <span v-if="option.label" class="truncate" aria-hidden="true">{{
             option.label
         }}</span>
+        <!-- Pinned to the bottom and centred like the month cells; a short block just stacks it under the time -->
         <PollAnswerCell
             v-if="showAnswer"
+            class="mt-auto self-center"
             :answer="answer"
             :editable="editable"
             :locked="!editable && closed"
@@ -272,8 +268,15 @@ const compactLabel = computed(() =>
             :participant-name="t('group.member.you')"
             size="sm"
             tinted
-            :class="!editable && 'mx-0'"
             @update:answer="emit('answer', $event)"
-        />
+        >
+            <NoteButton
+                v-if="canEditNote"
+                :note="note"
+                :option-label="description"
+                size="sm"
+                @open="emit('editNote')"
+            />
+        </PollAnswerCell>
     </div>
 </template>
