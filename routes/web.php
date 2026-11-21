@@ -41,6 +41,7 @@ use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SharedRosterClaimController;
 use App\Http\Controllers\SharedRosterController;
 use App\Http\Controllers\SharedRosterItemController;
+use App\Http\Controllers\ThreadReadController;
 use App\Http\Controllers\WelcomeController;
 use App\Http\Controllers\WithoutGroupController;
 use Illuminate\Support\Facades\Route;
@@ -143,6 +144,7 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/rosters/{roster}/comments', [RosterCommentController::class, 'store'])->name('rosters.comments.store');
     Route::delete('/rosters/{roster}/comments/{comment}', [RosterCommentController::class, 'destroy'])->name('rosters.comments.destroy');
+    Route::post('/rosters/{roster}/read', [ThreadReadController::class, 'roster'])->name('rosters.read');
     Route::post('/rosters/{roster}/items/{item}/comments', [RosterItemCommentController::class, 'store'])->name('rosters.items.comments.store');
     Route::delete('/rosters/{roster}/items/{item}/comments/{comment}', [RosterItemCommentController::class, 'destroy'])->name('rosters.items.comments.destroy');
 
@@ -233,12 +235,14 @@ Route::middleware('auth')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/events/{event}/comments', [EventCommentController::class, 'store'])->name('events.comments.store');
     Route::delete('/events/{event}/comments/{comment}', [EventCommentController::class, 'destroy'])->name('events.comments.destroy');
+    Route::post('/events/{event}/read', [ThreadReadController::class, 'event'])->name('events.read');
 });
 
 // Poll comment thread (F-20).
 Route::middleware('auth')->group(function () {
     Route::post('/polls/{poll}/comments', [PollCommentController::class, 'store'])->name('polls.comments.store');
     Route::delete('/polls/{poll}/comments/{comment}', [PollCommentController::class, 'destroy'])->name('polls.comments.destroy');
+    Route::post('/polls/{poll}/read', [ThreadReadController::class, 'poll'])->name('polls.read');
 });
 
 // Bell notifications (F-23): JSON for the header panel, scoped to the signed-in account.

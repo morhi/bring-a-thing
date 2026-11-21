@@ -39,7 +39,7 @@ class PollResponseController extends Controller
     }
 
     /**
-     * Set or clear the current user's note on their own answer to the option (F-06).
+     * Set or clear the current user's note on the option, with or without an answer there (F-06).
      */
     public function note(StorePollResponseNoteRequest $request, Poll $poll, PollOption $option): RedirectResponse
     {
@@ -49,9 +49,13 @@ class PollResponseController extends Controller
 
         $note = trim((string) $request->validated('note'));
 
-        $option->responses()
-            ->where('user_id', $request->user()->getKey())
-            ->update(['note' => $note === '' ? null : $note]);
+        $userId = $request->user()->getKey();
+
+        if ($note === '') {
+            $option->notes()->where('user_id', $userId)->delete();
+        } else {
+            $option->notes()->updateOrCreate(['user_id' => $userId], ['note' => $note]);
+        }
 
         PollResponseUpdated::dispatch($poll->id, $option->id, $request->user()->id);
 

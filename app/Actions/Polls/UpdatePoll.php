@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 class UpdatePoll
 {
     /**
-     * Save the poll edit page: rename, change option rows and add new ones (F-08).
+     * Save the poll edit page: rename, set the description, change option rows and add new ones (F-08).
      *
      * Rows with a slug update that option, rows without one are added.
      * Options missing from the rows stay unless their slug is in $remove,
@@ -21,10 +21,10 @@ class UpdatePoll
      *                                                                                                                                                  Row times are local to $zone, the editing person's zone (section 9).
      * @param  array<int, string>  $remove
      */
-    public function handle(Poll $poll, string $title, ?array $options, array $remove, string $zone): void
+    public function handle(Poll $poll, string $title, ?string $description, ?array $options, array $remove, string $zone): void
     {
-        DB::transaction(function () use ($poll, $title, $options, $remove, $zone) {
-            $poll->update(['title' => $title]);
+        DB::transaction(function () use ($poll, $title, $description, $options, $remove, $zone) {
+            $poll->update(['title' => $title, 'description' => $description]);
 
             if ($remove !== []) {
                 $poll->options()->whereIn('slug', $remove)->get()->each->delete();

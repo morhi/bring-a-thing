@@ -3,8 +3,7 @@
 namespace App\Http\Requests\Polls;
 
 use App\Models\Poll;
-use App\Models\PollOption;
-use App\Models\PollResponse;
+use App\Models\PollOptionNote;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -17,6 +16,7 @@ class StorePollResponseNoteRequest extends FormRequest
      * Determine if the user is authorized to make this request.
      *
      * A note follows the answer's audience rule: people outside get "Not found" (F-06, F-12).
+     * It does not need an answer on the option.
      */
     public function authorize(): Response
     {
@@ -33,7 +33,7 @@ class StorePollResponseNoteRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'note' => ['nullable', 'string', 'max:'.PollResponse::NOTE_MAX_LENGTH],
+            'note' => ['nullable', 'string', 'max:'.PollOptionNote::MAX_LENGTH],
         ];
     }
 
@@ -45,19 +45,9 @@ class StorePollResponseNoteRequest extends FormRequest
         $validator->after(function (Validator $validator) {
             /** @var Poll $poll */
             $poll = $this->route('poll');
-            /** @var PollOption $option */
-            $option = $this->route('option');
 
             if ($poll->isClosed()) {
                 $validator->errors()->add('note', __('ui.poll.note.closed'));
-
-                return;
-            }
-
-            $hasAnswer = $option->responses()->where('user_id', $this->user()->getKey())->exists();
-
-            if (! $hasAnswer) {
-                $validator->errors()->add('note', __('ui.poll.note.needsAnswer'));
             }
         });
     }

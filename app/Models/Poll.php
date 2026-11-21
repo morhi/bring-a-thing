@@ -28,6 +28,7 @@ use Illuminate\Support\Collection;
  * @property int $id
  * @property string $slug
  * @property string $title
+ * @property string|null $description
  * @property PollType $type
  * @property PollGranularity $granularity
  * @property int $organizer_id
@@ -40,7 +41,7 @@ use Illuminate\Support\Collection;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['title'])]
+#[Fillable(['title', 'description'])]
 #[Hidden(['invite_token'])]
 class Poll extends Model
 {
@@ -91,13 +92,24 @@ class Poll extends Model
     }
 
     /**
-     * Remove the poll's comments with it: they are polymorphic and have no foreign key (F-20).
+     * Remove the poll's comments and read marks with it: they are polymorphic and have no foreign key (F-20).
      */
     protected static function booted(): void
     {
         static::deleting(function (Poll $poll): void {
             $poll->comments()->delete();
+            $poll->threadReads()->delete();
         });
+    }
+
+    /**
+     * The per-person read marks of the thread (F-20).
+     *
+     * @return MorphMany<ThreadRead, $this>
+     */
+    public function threadReads(): MorphMany
+    {
+        return $this->morphMany(ThreadRead::class, 'thread');
     }
 
     /**

@@ -39,6 +39,7 @@ class UpdatePollRequest extends FormRequest
 
         return [
             'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:5000'],
             'options' => ['sometimes', 'array', 'min:1'],
             'options.*.slug' => ['nullable', 'string', 'distinct'],
             'options.*.date' => ['required', 'date'],

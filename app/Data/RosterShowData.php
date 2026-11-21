@@ -7,6 +7,7 @@ use App\Models\CustomField;
 use App\Models\Roster;
 use App\Models\RosterItem;
 use App\Models\RosterItemClaim;
+use App\Models\ThreadRead;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Spatie\LaravelData\Data;
@@ -25,6 +26,7 @@ class RosterShowData extends Data
         public array $items,
         public array $custom_fields,
         public array $comments,
+        public int $unread_count,
         public array $claim_targets,
         public array $attendance_options,
         public bool $is_all_taken,
@@ -34,6 +36,8 @@ class RosterShowData extends Data
     /**
      * Build the list page for the given user (F-13 to F-18, F-20).
      *
+     * unread_count counts the list-level thread only: comments by others
+     * since the viewer last opened it, all of them if never (F-20).
      * Items come sorted by their own date so the page can group them.
      * claim_targets lists the people a manager may claim for: on event
      * lists everyone the event admits (F-15), on group lists the members,
@@ -66,6 +70,7 @@ class RosterShowData extends Data
             items: $items->all(),
             custom_fields: $roster->customFields->map(fn (CustomField $field) => CustomFieldData::fromField($field))->all(),
             comments: $roster->comments->map(fn (Comment $comment) => CommentData::forUser($comment, $user))->all(),
+            unread_count: ThreadRead::unreadCount($roster, $user),
             claim_targets: $permissions->can_manage_claims ? self::claimTargets($roster)->all() : [],
             attendance_options: $permissions->can_add_items || $permissions->can_edit_items ? AttendanceOptionData::forGroup($roster->group, $user) : [],
             is_all_taken: $items->isNotEmpty() && $items->every(fn (RosterItemData $item) => $item->is_fully_claimed),

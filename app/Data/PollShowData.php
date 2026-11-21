@@ -8,7 +8,9 @@ use App\Models\Comment;
 use App\Models\Event;
 use App\Models\Poll;
 use App\Models\PollOption;
+use App\Models\PollOptionNote;
 use App\Models\PollResponse;
+use App\Models\ThreadRead;
 use App\Models\User;
 use Spatie\LaravelData\Data;
 
@@ -33,6 +35,7 @@ class PollShowData extends Data
         public PollPermissionsData $permissions,
         public ?EntityInviteLinkData $invite_link,
         public array $comments,
+        public int $unread_count,
         public int $note_max_length,
     ) {}
 
@@ -51,12 +54,14 @@ class PollShowData extends Data
      * yes, so the grid explains the best option (F-06). Guests with a grant
      * (F-26, F-27) belong to the audience; invite_link is only set for
      * editors (F-27). comments is the poll's own thread, which everyone who
-     * sees the poll may read (F-20). note_max_length caps the notes on
-     * answers, which every respondent row carries for everyone (F-06).
+     * sees the poll may read (F-20); unread_count is the number of comments
+     * by others since the viewer last opened it, all of them if never (F-20).
+     * note_max_length caps the notes on options, which every respondent row
+     * carries for everyone; a note alone is not an answer (F-06).
      */
     public static function forUser(Poll $poll, User $user): self
     {
-        $poll->loadMissing('group.members', 'options.responses.user', 'options.event', 'event.participations', 'comments.user');
+        $poll->loadMissing('group.members', 'options.responses.user', 'options.notes', 'options.event', 'event.participations', 'comments.user');
         $pollData = PollData::fromPoll($poll);
         $optionCount = $poll->options->count();
 
@@ -65,11 +70,17 @@ class PollShowData extends Data
                 'user_id' => $response->user_id,
                 'option_slug' => $option->slug,
                 'status' => $response->status,
-                'note' => $response->note,
             ]))
-            ->groupBy('user_id');
-        $notesByUser = $answersByUser->map(fn ($answers) => $answers->whereNotNull('note')->pluck('note', 'option_slug')->all());
-        $answersByUser = $answersByUser->map(fn ($answers) => $answers->pluck('status', 'option_slug')->all());
+            ->groupBy('user_id')
+            ->map(fn ($answers) => $answers->pluck('status', 'option_slug')->all());
+        $notesByUser = $poll->options
+            ->flatMap(fn (PollOption $option) => $option->notes->map(fn (PollOptionNote $note) => [
+                'user_id' => $note->user_id,
+                'option_slug' => $option->slug,
+                'note' => $note->note,
+            ]))
+            ->groupBy('user_id')
+            ->map(fn ($notes) => $notes->pluck('note', 'option_slug')->all());
 
         $audience = $poll->audience();
         $permissions = PollPermissionsData::forUser($poll, $user);
@@ -105,7 +116,8 @@ class PollShowData extends Data
             permissions: $permissions,
             invite_link: $permissions->can_manage_invite_link ? EntityInviteLinkData::fromEntity($poll) : null,
             comments: $poll->comments->map(fn (Comment $comment) => CommentData::forUser($comment->setRelation('commentable', $poll), $user))->all(),
-            note_max_length: PollResponse::NOTE_MAX_LENGTH,
+            unread_count: ThreadRead::unreadCount($poll, $user),
+            note_max_length: PollOptionNote::MAX_LENGTH,
         );
     }
 

@@ -67,6 +67,7 @@ class StorePollRequest extends FormRequest
         return [
             'group_id' => ['nullable', 'integer', 'exists:groups,id'],
             'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:5000'],
             'type' => ['required', new Enum(PollType::class)],
             'granularity' => ['required', new Enum(PollGranularity::class)],
 

@@ -617,3 +617,32 @@ it('F-06: rejects saving the edit page with the same date and time twice', funct
 
     expect($poll->options()->count())->toBe(1);
 });
+
+it('F-06: stores a description on create, shows it on the poll page and changes or clears it on edit', function () {
+    [$group, $owner] = createGroupWithMembers();
+
+    $this->actingAs($owner)->post(route('polls.store', $group), [
+        'title' => 'Rehearsals',
+        'description' => 'Pick every day you can make it.',
+        'type' => 'date_finder',
+        'granularity' => 'day',
+        'options' => [['date' => '2026-10-01']],
+    ])->assertSessionHasNoErrors();
+
+    $poll = Poll::query()->where('title', 'Rehearsals')->firstOrFail();
+    expect($poll->description)->toBe('Pick every day you can make it.');
+
+    $this->actingAs($owner)->get(route('polls.show', $poll))
+        ->assertInertia(fn (Assert $page) => $page->where('page.poll.description', 'Pick every day you can make it.'));
+
+    $this->actingAs($owner)->patch(route('polls.update', $poll), ['title' => 'Rehearsals', 'description' => 'New text'])
+        ->assertSessionHasNoErrors();
+    expect($poll->fresh()->description)->toBe('New text');
+
+    $this->actingAs($owner)->patch(route('polls.update', $poll), ['title' => 'Rehearsals', 'description' => ''])
+        ->assertSessionHasNoErrors();
+    expect($poll->fresh()->description)->toBeNull();
+
+    $this->actingAs($owner)->patch(route('polls.update', $poll), ['title' => 'Rehearsals', 'description' => str_repeat('a', 5001)])
+        ->assertSessionHasErrors('description');
+});

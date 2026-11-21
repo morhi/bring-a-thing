@@ -9,6 +9,7 @@ use App\Models\EventParticipation;
 use App\Models\Poll;
 use App\Models\Roster;
 use App\Models\RosterItemClaim;
+use App\Models\ThreadRead;
 use App\Models\User;
 use Spatie\LaravelData\Data;
 
@@ -34,6 +35,7 @@ class EventShowData extends Data
         public array $follow_up_polls,
         public array $child_events,
         public array $comments,
+        public int $unread_count,
         public EventPermissionsData $permissions,
         public ?EntityInviteLinkData $invite_link,
     ) {}
@@ -48,7 +50,9 @@ class EventShowData extends Data
      * the event, whatever their participation (F-11 to F-13); a follow-up
      * poll the person withdrew from stays hidden (F-08).
      * own_claims feeds the decline confirmation. comments is the event's
-     * own thread, which everyone who sees the event may read (F-20).
+     * own thread, which everyone who sees the event may read (F-20);
+     * unread_count is the number of comments by others since the viewer last
+     * opened it, all of them if never (F-20).
      * Guests with a grant on the event (F-26, F-27) join the participants
      * after the group members. invite_link is only set for managers (F-26).
      */
@@ -86,6 +90,7 @@ class EventShowData extends Data
             follow_up_polls: $followUpPolls->sortBy(fn (Poll $poll) => $poll->isClosed() ? 1 : 0)->map(fn (Poll $poll) => GroupPollData::fromPoll($poll))->values()->all(),
             child_events: $event->childEvents->sortBy(fn (Event $child) => $child->startsAt()->getTimestamp())->map(fn (Event $child) => GroupEventData::forUser($child, $user))->values()->all(),
             comments: $event->comments->map(fn (Comment $comment) => CommentData::forUser($comment->setRelation('commentable', $event), $user))->all(),
+            unread_count: ThreadRead::unreadCount($event, $user),
             permissions: $permissions,
             invite_link: $permissions->can_manage_invite_link ? EntityInviteLinkData::fromEntity($event) : null,
         );

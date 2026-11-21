@@ -24,6 +24,7 @@ class PollFactory extends Factory
     {
         return [
             'title' => $this->faker->words(3, true),
+            'description' => null,
             'type' => PollType::DateFinder,
             'granularity' => PollGranularity::Day,
             'organizer_id' => User::factory(),

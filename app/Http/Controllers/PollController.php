@@ -82,6 +82,7 @@ class PollController extends Controller
     {
         $poll = Poll::query()->make([
             'title' => $request->string('title')->value(),
+            'description' => $request->validated('description'),
         ]);
         $poll->type = $request->enum('type', PollType::class);
         $poll->granularity = $request->enum('granularity', PollGranularity::class);
@@ -138,6 +139,7 @@ class PollController extends Controller
         $updatePoll->handle(
             $poll,
             $request->string('title')->value(),
+            $request->validated('description'),
             $request->has('options') ? $request->validated('options') : null,
             $request->validated('remove', []),
             WallClock::zoneOf($request->user()),

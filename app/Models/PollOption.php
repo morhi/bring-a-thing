@@ -84,6 +84,16 @@ class PollOption extends Model
     }
 
     /**
+     * The members' notes on this option, which do not need an answer (F-06).
+     *
+     * @return HasMany<PollOptionNote, $this>
+     */
+    public function notes(): HasMany
+    {
+        return $this->hasMany(PollOptionNote::class);
+    }
+
+    /**
      * The event fixed from this option (F-09), if any.
      *
      * @return HasOne<Event, $this>

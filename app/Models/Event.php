@@ -148,6 +148,26 @@ class Event extends Model
     }
 
     /**
+     * The per-person read marks of the thread (F-20).
+     *
+     * @return MorphMany<ThreadRead, $this>
+     */
+    public function threadReads(): MorphMany
+    {
+        return $this->morphMany(ThreadRead::class, 'thread');
+    }
+
+    /**
+     * Remove the event's read marks with it: they are polymorphic and have no foreign key (F-20).
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (Event $event): void {
+            $event->threadReads()->delete();
+        });
+    }
+
+    /**
      * The event's own comment thread, oldest first (F-20).
      *
      * @return MorphMany<Comment, $this>
