@@ -4,7 +4,7 @@
 
 - **Project:** Bring a Thing
 - **Type:** App
-- **Version:** 1.37
+- **Version:** 1.41
 - **Approved:** 21.11.2026
 
 ## 2. Goal
@@ -164,33 +164,41 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 
 **Rules:**
 - Members create a poll in a group. The respondents are all group members, on a follow-up poll as well (F-12). Any account also creates a standalone poll without a group; its respondents are the organizer and the people who joined through its invite link (F-27, F-29).
+- A poll has an optional description of up to 5000 characters, entered in the create form and on the poll edit page like for events. It shows under the header meta, and web addresses in it are clickable.
 - The poll works by day or with time slots. Each option consists of a date. With time slots it also has start and end. Every option can carry an optional label (for example "Lunch" or "Room free until 22:00"), and the grid header shows it on one line. Several slots on the same day are possible.
 - With two or more slots, "Use this time for all" applies one slot's start and end to all other slots. Locked options (F-08) keep their time.
 - Each respondent answers each option with yes, maybe or no and can change their answers while the poll is open.
 - Answering works by keyboard: each option is one tab stop, and the arrow keys move between yes, maybe and no and save the selected answer right away.
-- "Fill open" next to the view toggle sets yes, maybe or no on every option the person has not answered yet, in one step. Existing answers stay, so the person marks the exceptions first and fills the rest afterwards. The control is disabled once every option has an answer. It works in the table and the calendar view and is refused on a closed poll and for people outside the audience, like a single answer.
+- "Fill open" sets yes, maybe or no on every option the person has not answered yet, in one step. Existing answers stay, so the person marks the exceptions first and fills the rest afterwards. In the table view it is a compact button under the own name, in the calendar view it sits in the toolbar next to the view toggle. The control is disabled once every option has an answer. It works in the table and the calendar view and is refused on a closed poll and for people outside the audience, like a single answer.
+- The answers area of the poll page is a plain toolbar with a single card below it. The toolbar carries the title, the count, the response count, "Fill open" (calendar view only), the view toggle styled as tabs and "Edit answers"; the grid or the calendar is the only card, because wide grids need the width.
 - The view shows a grid with all responses. In the table view, the options with the most yes answers carry the label "Best option". On a tie in yes answers, only the options with the fewest no answers keep the label. Options still tied all carry the label. The calendar view shows each option's yes count and no "Best option" label.
-- The table uses compact columns with a month header row above the day columns. The person's own cell is one button: a click cycles no answer, yes, maybe, no; the arrow-key rule above stays. Other people's answers show as plain icons. The name column and the total row stay sticky. The best options carry a tinted column with a star.
+- The table uses compact columns with a month header row above the day columns. The person's own cell and every cell in "Edit answers" show the vertical answer group (yes, maybe, no) with the note button as fourth button. Other people's answers show as plain icons. The own name cell is top-aligned and carries "Fill open" as a compact button under the name; in the calendar view it stays in the toolbar. The name column and the total row stay sticky. The best options carry a tinted column with a star. Saturday and Sunday columns carry a faint background tint, weaker than the highlight of best and fixed options.
+- In the calendar view (week blocks, month cells and day panel) the own answer group has the same four buttons including the note button as in the table. A block or cell too small for the group falls back to the day panel.
+- Both calendar views share one card. Its title shows the month or the week range in bold and the year in regular weight, separated by a space. Previous and next controls sit beside it, with a "go to first option" icon button between them that is disabled while the earliest option is shown. Weekday names are right-aligned, and the grid runs edge to edge inside the card.
+- Month cells show the day number at the top right and the answer totals and the note badge at the top left. On mobile, a month cell gets a border in the colour of the person's own answer.
+- The slot blocks of the week grid are raised surfaces with the answer group at the bottom. The week grid shows the hours from one hour before the earliest to one hour after the latest slot of the shown week, at least 5 hours.
 - Below 640px width, or when the calendar cells are too narrow for the selector, the calendar shows per day the day number, the own answer as a dot and the yes count. Tapping a day opens a panel below the grid with the yes/maybe/no selector, the totals and the note button.
-- Each respondent adds one note of at most 200 characters to their own answer on an option, through a dialog. A note needs an answer. Other people see a note marker, and the text shows on hover or focus; the day panel lists the notes of the selected day as text. Removing a note asks for a confirmation. Notes work in the table, the calendar and the day panel. Adding a note is refused on a closed poll and for people outside the audience, like an answer.
+- Each respondent adds one note of at most 200 characters to their own cell on an option, through a dialog. A note does not need an answer and does not count as one: answered counts, totals, the best option, "No answer yet" and "Fill open" ignore it. Setting an answer keeps the note, and deleting the note on a cell without an answer removes it. The note button is always enabled: without a note it is gray like the unselected options and turns bright on hover and focus, with a note it shows the filled bright message icon. Other people's notes show as a small bright badge offset at the corner of the answer icon. Hovering or focusing the whole cell or option shows the text, and tapping the badge toggles it on touch devices. The day panel lists the notes of the selected day as text. Removing a note asks for a confirmation. Notes work in the table, the calendar and the day panel. Saving a note is refused on a closed poll and for people outside the audience, like an answer.
 - Organizer, owner and admins switch the table to "Edit answers". It shows every audience member as a row, including people without any answer, and lets them set yes, maybe or no per person and option, until they leave the mode with "Done". It is refused on a closed poll and for everyone else.
-- Below the grid, "No answer yet" lists the audience members without any answer.
+- Below the grid, "No answer yet" lists the audience members without any answer as avatars with initials only; the full name shows on hover or focus.
 - The mode (by day or time slots) cannot change after creation.
 - A poll can also be created from outside a group ("New poll" at /polls/new): the placement picker offers "Standalone" and the user's own groups, and the poll is created in the chosen group or standalone. A group the person is not a member of is refused.
-- A "Table / Calendar" toggle switches the view. The calendar shows a week grid for a time-slot poll and a month grid for a by-day poll. Options can be answered in both views, and the tab order follows the options chronologically.
+- A "Table / Calendar" toggle switches the view. The page remembers the chosen view per browser in local storage and works without storage. "Edit answers" always switches to the table and leaves the saved choice unchanged. The calendar shows a week grid for a time-slot poll and a month grid for a by-day poll. The time-slot blocks of the week grid stay neutral; only the answer group carries the colour. Options can be answered in both views, and the tab order follows the options chronologically.
 
 **Acceptance criteria:**
 - A poll with three time slots on the same date shows three separate columns.
 - When a person changes their answer from no to yes, the grid shows one yes answer and no additional row.
 - Two options with three yes and one no answer each both carry "Best option". Of two options with three yes answers, the one with fewer no answers alone carries it.
 - The calendar view shows the yes count on each option and no "Best option" label.
-- In the table, a click on the own cell cycles from no answer to yes, maybe and no; other people's cells show icons only and the best options carry a tinted column.
+- In the table, the own cell shows the answer group with the note button; other people's cells show icons only and the best options carry a tinted column.
 - At 500px width, the calendar shows per day the day number, the own answer as a dot and the yes count; tapping a day opens the panel with the selector, the totals and the note button.
-- A respondent saves a note of 200 characters on a yes answer; another member sees the marker and the text on hover. A note of 201 characters and a note on an option without an answer are refused, and so is a note on a closed poll.
+- A respondent saves a note of 200 characters on a yes answer; another member sees the marker and the text on hover. A note of 201 characters is refused, and so is a note on a closed poll or from a person outside the audience.
+- A note on an option without an answer is saved and visible to others, does not count as an answer, is kept when an answer is set and is removed by deleting it.
 - An admin switches to "Edit answers", sees a member without any answer as a row and sets maybe for them; a member without the admin role sees no "Edit answers" and the action is refused for them and on a closed poll.
 - A member without any answer appears under "No answer yet" below the grid and disappears from it after answering.
 - "Use this time for all" with 18:00 to 20:00 on five slots sets all five to these times.
 - An option with a label shows it in the grid header.
+- A poll created with a description stores it and shows it on the poll page; changing it on the edit page updates it and clearing it removes it.
 - On the page opened outside a group, a member of two groups picks one and the poll is created in that group; only the member's own groups are offered.
 - A poll created as "Standalone" has no group; picking a group the person is not a member of is refused and creates nothing.
 - In an edited poll, "Use this time for all" leaves options with answers unchanged.
@@ -215,7 +223,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **User goal:** Adjust a poll afterwards and stop responses.
 
 **Rules:**
-- Organizer, owner and admins rename the poll, add options, remove options together with their responses and delete the poll. The delete action sits only on the poll edit page, never in the poll header.
+- Organizer, owner and admins rename the poll, change its description, add options, remove options together with their responses and delete the poll. The delete action sits only on the poll edit page, never in the poll header.
 - An option that has answers keeps its date and time. Removing it, together with its answers, is the only way to change them, and asks for a confirmation.
 - They close the poll and reopen it. A closed poll accepts no responses and allows no changes to options.
 - The poll editor has an optional answer deadline (date and time). The app stores it in UTC and shows it in the viewer's time zone in the poll header, on the dashboard poll rows (F-22) and on "All polls" (F-31). After the deadline the header shows "Deadline passed" and answers stay possible.
@@ -295,7 +303,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - While a person has no participation status or "pending", the participation block shows "Accept" and "Decline" buttons. Once they have "accepted" or "declined", the block header shows the own status as a chip ("You're in" / "You declined") with a menu that offers the other status, and the buttons disappear.
 - Every switch of the own status through the menu asks for a confirmation. A decline lists the person's claimed items in that confirmation and releases them after confirming. The first answer from no status or "pending" needs no confirmation.
 - A status set for someone else, and removing a participant, never releases their claims. Only the person's own decline does.
-- Everyone who may open the event sees its follow-up polls, child events and lists, whatever their participation status (F-12, F-13). Only participants with "accepted" and the event's managers see the action to create follow-up polls (F-12). The event's comment thread is open to the same people (F-20).
+- Everyone who may open the event sees its follow-up polls, child events and lists, whatever their participation status (F-12, F-13). Only participants with "accepted" and the event's managers see the action to create follow-up polls (F-12). The event's chat is open to the same people (F-20).
 - A person with a participation status who was invited by accident withdraws with "Withdraw" in the event header, after a confirmation that lists their claimed items. Their participation is removed and their claims on the event's lists are released, so the event leaves their dashboard. Group members still reach the event page and see it like a member without participation. Organizer, owner and admins cannot withdraw, and nobody can from a past event.
 
 **Acceptance criteria:**
@@ -438,8 +446,12 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **User goal:** Clarify details without switching to another channel.
 
 **Rules:**
-- Lists, items, events and polls each have a comment thread. The event's thread is collapsed by default.
-- Cmd+Enter or Ctrl+Enter sends a comment.
+- Lists, items, events and polls each have a comment thread, shown as a chat. Events, polls and the list thread of a roster carry a "Chat" button in the header; items keep their own comment threads.
+- The button shows an unread badge with the number of other people's messages since the person last opened the chat. Own messages never count.
+- Opening the chat marks the thread read for that person only.
+- The chat panel docks next to the page from 1100px width and narrows the page. Between 720px and 1100px it floats over the right edge, and below 720px it is a full-height sheet.
+- Messages show as bubbles. A "New" divider marks where the unread messages start. The composer sends with Enter and adds a line with Shift+Enter. A thread without messages shows an empty state.
+- New messages appear live while the chat is open (F-21).
 - Author, group owner and admins delete comments. On lists and items the list owner does too. On events and polls nobody else does, not even the organizer.
 
 **Acceptance criteria:**
@@ -447,7 +459,10 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - A comment on an event appears only on that event.
 - Everyone who may open an event reads and writes in its thread, whatever their participation status, including a person who declined.
 - A comment on a poll appears only on that poll.
-- Cmd+Enter in the comment field sends the comment.
+- The unread count of a thread counts only comments by others, all of them when the person never opened the chat, and none at or before the last time they opened it.
+- Marking a thread read zeroes the count, a later comment counts again, and marking again keeps one read mark.
+- The unread count is kept per person and per thread, and a thread of a roster counts only its list-level comments, not those of its items.
+- Marking a thread read is refused for a person who may not view it.
 - A member who is neither author, group owner nor admin sees no delete action on an event comment.
 - On a standalone event only the author deletes a comment, not the organizer.
 - A member who is neither author, group owner nor admin sees no delete action on a poll comment; on a standalone poll only the author deletes a comment, not the organizer.
@@ -476,6 +491,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
   4. "Events": upcoming events, full width, compact rows, with one's own acceptance, plus a "Show all" link to "All events" (F-32) and a "Create" button "New event" that leads to the placement picker ("Standalone" or one of the own groups) for a new event.
   5. "Lists": active lists the person may open, plus a "Show all" link to "All lists" (F-28) and a "Create" button "New list". Past lists are missing; event lists show only while the event is not past.
   6. Groups: the groups the person is a member of, the guest groups, and the card "Without groups" (F-29). A guest group is a group whose items the person reached only through an event or poll invite link (F-26, F-27). It carries a guest mark and shows only counts of the polls, events and lists the person may open; it opens the restricted group page (F-26). A person who is a member of the group sees it as a normal group. "Without groups" appears only when the person owns at least one poll, event or list without a group.
+- A collapsed section box opens from a click anywhere on the box. Controls inside it keep their own action.
 - Every section has the same structure: a title, an icon-only collapse toggle to the left of the title and, where applicable, a "Show all" link and a "Create" button.
 - A section without content starts collapsed and a section with content starts expanded. A section that gains or loses content through a live update (F-21) switches to that state.
 - Every section without content shows the same empty state, modelled on the empty state of "Waiting for you": a check icon, a short heading and a short text.
@@ -757,14 +773,14 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - **New group:** name and invitations (F-03, F-04).
 - **Group:** header action bar with "Share" (F-04), members with invite (F-04), polls, upcoming and past events, group lists, actions "New poll", "New event" and "New list". Link guests see a restricted version with the group name and only the items they may open, without members, settings, "Share" and create actions (F-26, F-27).
 - **Group settings:** name, option, membership requests, roles, delete (F-03, F-04).
-- **Poll:** response grid, best option, fix dates, "Share" in the header action bar (F-06, F-07, F-09, F-27).
-- **Poll edit:** the "New poll" page in edit mode with the same components: title, options, close, delete (F-08).
+- **Poll:** description, response grid, best option, fix dates, "Chat" button, "Share" in the header action bar (F-06, F-07, F-09, F-27).
+- **Poll edit:** the "New poll" page in edit mode with the same components: title, description, options, close, delete (F-08).
 - **Event:** key details, participation with one's own accept or decline, follow-up polls, child events, lists, "Share" in the header action bar, edit (F-10 to F-12, F-26).
 - **Event edit:** the "New event" page in edit mode with the same components, delete (F-10).
-- **List:** items with claims, comments, attendance day, "Share" in the header action bar (F-13 to F-15, F-18 to F-20).
+- **List:** items with claims, comments, "Chat" button, attendance day, "Share" in the header action bar (F-13 to F-15, F-18 to F-20).
 - **List edit:** the "New list" page in edit mode with the same components: title, description, date, add setting, custom fields, attendance link, duplicate, delete (F-14, F-16 to F-18).
 - **Shared list:** view for guests with login on the same page (F-19).
-- **New poll:** title, type, granularity, option calendar and option rows; from a group or, as a follow-up, from an event (F-06, F-07, F-12).
+- **New poll:** title, description, type, granularity, option calendar and option rows; from a group or, as a follow-up, from an event (F-06, F-07, F-12).
 - **New event:** title, date, time, end date, end time, location, description (F-10).
 - **New list:** title, description, date, placement, add setting (F-13, F-14).
 - **Settings** and **Friends:** F-02, F-05, language switch (F-24).
@@ -787,9 +803,10 @@ Editing items happens in a dialog. Creating a group, a poll, an event or a list 
 - **Group:** name (text, required), owner (account, required).
 - **Membership:** group, account, role (choice: owner, admin, member, required), accepted at (date, empty until the first login).
 - **Membership request:** group, account (both required). At most one per account and group; removed when the owner accepts or declines (F-03).
-- **Poll:** group (optional; standalone without one, F-29), organizer (account, required), title (text, required), type (choice: date finder, attendance, required), mode (choice: by day, time slots, required), closed at (date), event (optional, for follow-up polls), answer deadline (UTC timestamp, optional), auto-close (yes/no).
+- **Poll:** group (optional; standalone without one, F-29), organizer (account, required), title (text, required), description (text, optional, up to 5000 characters), type (choice: date finder, attendance, required), mode (choice: by day, time slots, required), closed at (date), event (optional, for follow-up polls), answer deadline (UTC timestamp, optional), auto-close (yes/no).
 - **Poll option:** poll (required), date (required for by-day options), start and end (UTC timestamps, required for time slots), label (text), fixed (yes/no).
-- **Response:** option, account, answer (choice: yes, maybe, no, required), note (text, optional, at most 200 characters). At most one response per account and option.
+- **Response:** option, account, answer (choice: yes, maybe, no, required). At most one response per account and option.
+- **Poll option note:** option, account (both required), note (text, at most 200 characters), separate from the answer. At most one per account and option (F-06).
 - **Poll withdrawal:** poll, account (both required). At most one per account and poll (F-08).
 - **Event:** group (optional; standalone without one, F-29), organizer (account, required), title (text, required), description (text), location (text), start (date, or UTC timestamp when it has a time, required), end (date or UTC timestamp, required, defaults to the start), origin (poll option, optional), parent event (optional, one level).
 - **Participation:** event, account, status (choice: accepted, pending, declined, required). At most one participation per account and event.
@@ -798,6 +815,7 @@ Editing items happens in a dialog. Creating a group, a poll, an event or a list 
 - **Claim:** item, account, quantity (number, required for items with a quantity). At most one claim per account and item.
 - **Custom field:** list (required), name (text, required).
 - **Comment:** list, item, event or poll (exactly one, required), author (account, required), text (required), timestamp.
+- **Thread read mark:** account, thread (list, event or poll, required), last read at (timestamp). At most one per account and thread (F-20).
 - **Notification:** account, type (choice per F-23), reference, read at (date).
 - **Access grant:** account (required), event or poll (exactly one, required), joined via (link). At most one grant per account and event or poll (F-26, F-27). A join through any invite link, or a login through a list share link (F-19), creates a grant for the topmost ancestor and one for the shared item itself. Events and polls carry an optional invite link.
 
@@ -843,7 +861,7 @@ Groups, lists, items, polls, events and custom fields appear in URLs with random
 ## 10. Out of scope
 
 - Two-way calendar synchronization and importing from calendars
-- Chat beyond comments
+- Private messages outside the threads of events, polls and lists
 - Costs, fees and splitting expenses
 - Setlists and other occasion-specific content
 - Native apps
