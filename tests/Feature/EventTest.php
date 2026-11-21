@@ -301,7 +301,6 @@ it('F-10: organizer, owner and admins edit and delete the event, other members d
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Events/Create')
                 ->where('form.event.title', 'Renamed')
-                ->where('form.member_count', 4)
                 ->where('form.can_delete', true)
                 ->where('form.delete_counts', ['lists' => 1, 'follow_up_polls' => 1, 'child_events' => 1]));
     }
@@ -352,7 +351,7 @@ it('F-10: shows the "New event" page to group members with the audience size', f
         ->assertInertia(fn (Assert $page) => $page
             ->component('Events/Create')
             ->where('form.group_slug', $group->slug)
-            ->where('form.member_count', 4)
+            ->missing('form.member_count')
             ->where('form.event', null));
 });
 
@@ -408,7 +407,7 @@ it('F-10: an event counts as past once its start has passed', function () {
         ->and($yesterday->isPast())->toBeTrue();
 });
 
-it('F-10: shows lists to participants and follow-up polls to accepted participants only', function () {
+it('F-10: shows lists, follow-up polls and child events to every member, and the follow-up action to accepted participants and managers only', function () {
     [$group, $owner, , $members] = eventGroup(2);
     [$pending, $declined] = $members;
     $event = Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id]);
@@ -429,13 +428,16 @@ it('F-10: shows lists to participants and follow-up polls to accepted participan
     $this->actingAs($pending)->get(route('events.show', $event))->assertInertia(fn (Assert $page) => $page
         ->component('Events/Show')
         ->has('page.lists', 1)
-        ->has('page.follow_up_polls', 0)
+        ->has('page.follow_up_polls', 1)
+        ->has('page.child_events', 1)
         ->where('page.permissions.can_create_follow_up_poll', false));
 
     $this->actingAs($declined)->get(route('events.show', $event))->assertInertia(fn (Assert $page) => $page
         ->component('Events/Show')
-        ->has('page.lists', 0)
-        ->has('page.follow_up_polls', 0));
+        ->has('page.lists', 1)
+        ->has('page.follow_up_polls', 1)
+        ->has('page.child_events', 1)
+        ->where('page.permissions.can_create_follow_up_poll', false));
 });
 
 it('F-09: creating an event from a poll option derives participation from the responses', function () {

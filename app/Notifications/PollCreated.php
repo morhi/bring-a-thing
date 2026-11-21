@@ -37,7 +37,7 @@ class PollCreated extends Notification implements InAppNotification
     }
 
     /**
-     * The poll's audience: every member, or on a follow-up poll only the source event's accepted participants and managers.
+     * The poll's audience: every member and every guest with a grant, on a follow-up poll too (F-12).
      *
      * @return Collection<int, User>
      */

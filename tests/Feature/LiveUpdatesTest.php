@@ -71,13 +71,16 @@ describe('channel authorization', function () {
             ->and(authorizeChannel(User::factory()->create(), 'private-event.'.$event->id))->toBe(403);
     });
 
-    it('denies non-participants the channels of an event list', function () {
+    it('authorizes every group member on the channels of an event list, a decline included, and denies outsiders', function () {
         ['roster' => $roster, 'accepted' => $accepted, 'declined' => $declined] = liveEventSetup();
+        $outsider = User::factory()->create();
 
         expect(authorizeChannel($accepted, 'private-roster.'.$roster->id))->toBe(200)
             ->and(authorizeChannel($accepted, 'presence-presence.roster.'.$roster->id))->toBe(200)
-            ->and(authorizeChannel($declined, 'private-roster.'.$roster->id))->toBe(403)
-            ->and(authorizeChannel($declined, 'presence-presence.roster.'.$roster->id))->toBe(403);
+            ->and(authorizeChannel($declined, 'private-roster.'.$roster->id))->toBe(200)
+            ->and(authorizeChannel($declined, 'presence-presence.roster.'.$roster->id))->toBe(200)
+            ->and(authorizeChannel($outsider, 'private-roster.'.$roster->id))->toBe(403)
+            ->and(authorizeChannel($outsider, 'presence-presence.roster.'.$roster->id))->toBe(403);
     });
 
     it('authorizes group members on the poll private and presence channels and denies outsiders', function () {
@@ -111,12 +114,14 @@ describe('channel authorization', function () {
         }
     });
 
-    it('denies follow-up poll channels to members without acceptance', function () {
+    it('authorizes follow-up poll channels for members who declined the source event and denies outsiders', function () {
         ['group' => $group, 'owner' => $owner, 'declined' => $declined, 'event' => $event] = liveEventSetup();
         $poll = Poll::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id, 'event_id' => $event->id]);
+        $outsider = User::factory()->create();
 
-        expect(authorizeChannel($declined, 'private-poll.'.$poll->id))->toBe(403)
-            ->and(authorizeChannel($declined, 'presence-presence.poll.'.$poll->id))->toBe(403);
+        expect(authorizeChannel($declined, 'private-poll.'.$poll->id))->toBe(200)
+            ->and(authorizeChannel($declined, 'presence-presence.poll.'.$poll->id))->toBe(200)
+            ->and(authorizeChannel($outsider, 'private-poll.'.$poll->id))->toBe(403);
     });
 });
 

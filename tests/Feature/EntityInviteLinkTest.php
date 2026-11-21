@@ -295,7 +295,7 @@ it('F-26: a manager sets the status of a guest, who shows among the participants
     expect($event->fresh()->statusOf($guest))->toBe(ParticipationStatus::Pending);
 });
 
-it('F-26: an event grant covers child events, accepted follow-up polls and lists, but no event outside the granted ancestor chain or the group', function () {
+it('F-26: an event grant covers child events, follow-up polls and lists without accepting, but no event outside the granted ancestor chain or the group', function () {
     [$group, $owner] = linkGroup();
     $event = Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id]);
     $child = Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id, 'parent_event_id' => $event->id]);
@@ -307,16 +307,25 @@ it('F-26: an event grant covers child events, accepted follow-up polls and lists
     grantOn($event, $guest);
 
     $this->actingAs($guest)->get(route('events.show', $child))->assertOk();
-    $this->actingAs($guest)->get(route('polls.show', $followUp))->assertNotFound();
-    $this->actingAs($guest)->get(route('rosters.show', $list))->assertNotFound();
-
-    $this->actingAs($guest)->put(route('events.participation.update', $event), ['status' => 'accepted']);
-
     $this->actingAs($guest)->get(route('polls.show', $followUp))->assertOk();
     $this->actingAs($guest)->get(route('rosters.show', $list))->assertOk();
     $this->actingAs($guest)->get(route('events.show', $sibling))->assertNotFound();
     $this->actingAs($guest)->get(route('polls.show', $groupPoll))->assertNotFound();
     expect($followUp->fresh()->audience()->pluck('id'))->toContain($guest->id);
+});
+
+it('F-27: a poll link guest opens a child event of a fixed event and the fixed event\'s follow-up polls and lists without accepting it', function () {
+    $c = linkChain();
+    $list = Roster::factory()->create(['owner_id' => $c['fixed']->organizer_id, 'event_id' => $c['fixed']->id]);
+    $guest = User::factory()->create();
+    grantOn($c['poll'], $guest);
+
+    $this->actingAs($guest)->get(route('events.show', $c['child']))->assertOk();
+    $this->actingAs($guest)->get(route('events.show', $c['fixed']))
+        ->assertInertia(fn (Assert $page) => $page->has('page.follow_up_polls', 1)->has('page.lists', 1)->where('page.own_status', null));
+    $this->actingAs($guest)->get(route('polls.show', $c['followUp']))->assertOk();
+    $this->actingAs($guest)->get(route('rosters.show', $list))->assertOk();
+    $this->actingAs($guest)->get(route('events.show', $c['other']))->assertNotFound();
 });
 
 it('F-27: a poll grant covers the events fixed from it, but not other events', function () {

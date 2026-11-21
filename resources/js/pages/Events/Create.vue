@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { CalendarDays, TriangleAlert, Users } from '@lucide/vue';
+import { TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import {
@@ -381,31 +381,6 @@ const buttonClass = 'h-(--control-height) px-4';
             >
                 <TriangleAlert class="size-5 flex-none" aria-hidden="true" />
                 <span>{{ t('event.edit.moveWarning') }}</span>
-            </div>
-
-            <div
-                v-if="!editing && form.parent_event_title"
-                class="bg-primary-soft text-primary-soft-fg flex max-w-(--field-max-width) items-center gap-3 rounded-md px-3.5 py-3 text-sm"
-                data-feature="F-12"
-            >
-                <CalendarDays class="size-6 flex-none" aria-hidden="true" />
-                <b class="font-semibold">{{
-                    t('newEvent.subAudience', {
-                        event: form.parent_event_title,
-                    })
-                }}</b>
-            </div>
-            <div
-                v-else-if="!editing && !groupChoices"
-                class="bg-primary-soft text-primary-soft-fg flex max-w-(--field-max-width) items-center gap-3 rounded-md px-3.5 py-3 text-sm"
-                data-feature="F-11"
-            >
-                <Users class="size-6 flex-none" aria-hidden="true" />
-                <b class="font-semibold">{{
-                    t('newEvent.audience', {
-                        n: Math.max(form.member_count - 1, 0),
-                    })
-                }}</b>
             </div>
         </form>
 

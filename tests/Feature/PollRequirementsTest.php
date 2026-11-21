@@ -248,7 +248,6 @@ it('F-08: the "New poll" page is offered to group members', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('Polls/Create', false)
             ->where('form.group_slug', $group->slug)
-            ->where('form.member_count', 2)
             ->where('form.poll', null));
 });
 
@@ -376,7 +375,7 @@ it('F-09: events fixed from a follow-up poll get the source event as parent', fu
     expect($option->event->parent_event_id)->toBe($source->id);
 });
 
-it('F-12: a group member without acceptance can neither see nor answer a follow-up poll', function (?ParticipationStatus $status) {
+it('F-12: a group member without participation, with "pending" and with "declined" sees and answers a follow-up poll', function (?ParticipationStatus $status) {
     [$group, $owner, [$member], $poll] = pollGroup(1);
     $source = Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id]);
     $poll->event_id = $source->id;
@@ -387,10 +386,10 @@ it('F-12: a group member without acceptance can neither see nor answer a follow-
         $source->participations()->create(['user_id' => $member->id, 'status' => $status]);
     }
 
-    $this->actingAs($member)->get(route('polls.show', $poll))->assertNotFound();
-    $this->actingAs($member)->post(route('polls.responses.store', [$poll, $option]), ['status' => 'yes'])->assertNotFound();
+    $this->actingAs($member)->get(route('polls.show', $poll))->assertOk();
+    $this->actingAs($member)->post(route('polls.responses.store', [$poll, $option]), ['status' => 'yes'])->assertSessionHasNoErrors();
 
-    expect($option->responses()->count())->toBe(0);
+    expect($option->responses()->where('user_id', $member->id)->count())->toBe(1);
 })->with([
     'without participation' => [null],
     'pending' => [ParticipationStatus::Pending],

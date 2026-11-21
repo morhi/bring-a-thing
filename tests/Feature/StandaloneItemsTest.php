@@ -229,17 +229,16 @@ it('F-29: deleting a standalone poll or event returns to the dashboard', functio
     expect($item::query()->whereKey($item->id)->exists())->toBeFalse();
 })->with(['poll', 'event']);
 
-it('F-12/F-26: a follow-up poll of a standalone event opens to link guests only after accepting', function () {
+it('F-12/F-26: a follow-up poll of a standalone event opens to its link guests without accepting', function () {
     $organizer = User::factory()->create();
     $guest = User::factory()->create();
     $event = standaloneItem('event', $organizer);
     grantOn($event, $guest);
     $followUp = dashboardPoll(null, $organizer, 1, null, 0, ['event_id' => $event->id]);
 
-    $this->actingAs($guest)->get(route('polls.show', $followUp))->assertNotFound();
-
-    $this->actingAs($guest)->put(route('events.participation.update', $event), ['status' => 'accepted'])->assertSessionHasNoErrors();
-
-    $this->actingAs($guest)->get(route('polls.show', $followUp))->assertOk();
+    $this->actingAs($guest)->get(route('polls.show', $followUp))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('page.can_join_source_event', true));
+    $this->actingAs($organizer)->get(route('polls.show', $followUp))
+        ->assertInertia(fn (Assert $page) => $page->where('page.audience_count', 2));
     $this->actingAs(User::factory()->create())->get(route('polls.show', $followUp))->assertNotFound();
 });

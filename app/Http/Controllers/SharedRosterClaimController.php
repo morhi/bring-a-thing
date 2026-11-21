@@ -20,8 +20,7 @@ class SharedRosterClaimController extends Controller
      * A visitor who is already logged in claims immediately. A guest's
      * intended claim joins the pending actions in the session and completes
      * automatically after they log in or sign up (see CompletePendingSharedClaim), so
-     * claiming from a shared link never requires joining the list's group.
-     * Members of an event's group stay bound to the participation rules (F-13, F-15).
+     * claiming from a shared link never requires joining the list's group (F-15, F-19).
      */
     public function store(ClaimSharedRosterItemRequest $request, string $token, RosterItem $item, ClaimRosterItem $claimItem, StorePendingSharedClaim $pendingActions, GrantEntityAccess $grantAccess): RedirectResponse
     {
@@ -31,16 +30,9 @@ class SharedRosterClaimController extends Controller
         $quantity = $request->input('quantity') !== null ? (float) $request->input('quantity') : null;
 
         if ($user = $request->user()) {
-            abort_if($roster->excludesShareLinkVisitor($user), 404);
-
-            if (! $roster->acceptsShareLinkClaimFrom($user)) {
-                return back()->with('error', __('ui.list.claim.acceptFirst'));
-            }
-
             $claimItem->handle($item, $user, $quantity);
             ClaimChanged::dispatch($roster->id, $item->id, $user->id);
 
-            // After the claim, because a grant would make the person answer to the event's participation rules
             if ($roster->event_id !== null) {
                 $grantAccess->handle($roster->event, $user);
             }
@@ -66,7 +58,7 @@ class SharedRosterClaimController extends Controller
         abort_unless($item->roster_id === $roster->getKey(), 404);
 
         $user = $request->user();
-        abort_if($user === null || $roster->excludesShareLinkVisitor($user), 404);
+        abort_if($user === null, 404);
 
         $item->claims()->where('user_id', $user->getKey())->delete();
         ClaimChanged::dispatch($roster->id, $item->id, $user->id);

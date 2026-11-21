@@ -39,7 +39,6 @@ const props = withDefaults(
         item: ItemRowItem;
         claims: ClaimEntry[];
         canClaim?: boolean;
-        locked?: boolean;
         candidates?: ClaimCandidate[];
         attendanceWarning?: string | null;
         error?: string | null;
@@ -50,7 +49,6 @@ const props = withDefaults(
     }>(),
     {
         canClaim: true,
-        locked: false,
         candidates: () => [],
         attendanceWarning: null,
         error: null,
@@ -202,7 +200,6 @@ const hasMenu = computed(() => showAddComment.value || props.canEdit);
             :unit="item.unit ?? null"
             :claims="claims"
             :can-claim="canClaim"
-            :locked="locked"
             :candidates="candidates"
             :attendance-warning="attendanceWarning"
             :error="error"

@@ -101,7 +101,7 @@ it('F-22: an event of a group the person left does not show', function () {
         ->has('groups', 0));
 });
 
-it('F-22: a follow-up poll is waiting only for accepted participants of the source event', function () {
+it('F-22: a follow-up poll is waiting for every member of the source event\'s group, whatever their participation', function () {
     [$group, $owner, $member] = dashboardGroup();
     [$pending, $accepted] = User::factory()->count(2)->create()->all();
     $group->addMember($pending, GroupRole::Member, now());
@@ -110,14 +110,10 @@ it('F-22: a follow-up poll is waiting only for accepted participants of the sour
     EventParticipation::factory()->create(['event_id' => $event->id, 'user_id' => $pending->id, 'status' => ParticipationStatus::Pending]);
     $poll = dashboardPoll($group, $owner, 2, null, 0, ['event_id' => $event->id]);
 
-    $this->actingAs($accepted)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
-        ->has('waiting', 1)
-        ->where('waiting.0.slug', $poll->slug)
-        ->where('waiting.0.source_event.slug', $event->slug));
-
-    foreach ([$pending, $member] as $person) {
+    foreach ([$accepted, $pending, $member] as $person) {
         $this->actingAs($person)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
-            ->where('waiting', fn ($waiting) => collect($waiting)->where('kind', 'poll')->isEmpty()));
+            ->where('waiting', fn ($waiting) => collect($waiting)->where('kind', 'poll')->pluck('slug')->all() === [$poll->slug])
+            ->where('waiting.0.source_event.slug', $event->slug));
     }
 });
 
@@ -170,7 +166,7 @@ it('F-22: groups show members, visible open polls and upcoming events', function
         ->where('groups.0.slug', $group->slug)
         ->where('groups.0.role', 'member')
         ->where('groups.0.member_count', 2)
-        ->where('groups.0.open_poll_count', 1)
+        ->where('groups.0.open_poll_count', 2)
         ->where('groups.0.upcoming_event_count', 1));
 
     $this->actingAs($owner)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
@@ -234,7 +230,7 @@ it('F-22: a poll of a group the person is not in is not under current polls', fu
     $this->actingAs($member)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->has('polls', 0));
 });
 
-it('F-22: a follow-up poll shows under current polls for accepted participants only', function () {
+it('F-22: a follow-up poll shows under current polls for an accepted participant, a person with "pending" and a member without participation', function () {
     [$group, $owner, $member] = dashboardGroup();
     $pending = User::factory()->create();
     $group->addMember($pending, GroupRole::Member, now());
@@ -247,8 +243,14 @@ it('F-22: a follow-up poll shows under current polls for accepted participants o
         ->has('polls', 1)
         ->where('polls.0.slug', $poll->slug));
 
-    $this->actingAs($pending)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
-        ->has('polls', 0));
+    $outsider = User::factory()->create();
+    $group->addMember($outsider, GroupRole::Member, now());
+
+    foreach ([$pending, $outsider] as $person) {
+        $this->actingAs($person)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->has('polls', 1)
+            ->where('polls.0.slug', $poll->slug));
+    }
 });
 
 it('F-22: a poll reached through a grant shows under current polls for a guest', function () {
@@ -327,15 +329,14 @@ it('F-22: lists leaves out lists the person may not open', function (Closure $se
         [$group, $owner] = dashboardGroup();
         dashboardList($owner, ['group_id' => $group->id]);
     }],
-    'event list without own participation' => [function (User $user) {
+    'event list of a foreign group' => [function () {
         [$group, $owner] = dashboardGroup();
-        $group->addMember($user, GroupRole::Member, now());
         dashboardList($owner, ['event_id' => dashboardEvent($group, $owner)->id]);
     }],
     'foreign standalone list without own claim' => [fn () => dashboardList(User::factory()->create())],
 ]);
 
-it('F-22: lists includes the list of an event the guest reaches through a grant', function () {
+it('F-22: lists includes the list of an event the guest reaches through a grant, whatever their participation', function () {
     [$group, $owner] = dashboardGroup();
     $event = dashboardEvent($group, $owner);
     $list = dashboardList($owner, ['event_id' => $event->id]);
@@ -344,10 +345,12 @@ it('F-22: lists includes the list of an event the guest reaches through a grant'
     grantOn($event, $bystander);
     EventParticipation::factory()->create(['event_id' => $event->id, 'user_id' => $participant->id, 'status' => ParticipationStatus::Accepted]);
 
-    $this->actingAs($participant)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
-        ->has('lists', 1)
-        ->where('lists.0.slug', $list->slug));
-    $this->actingAs($bystander)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->has('lists', 0));
+    foreach ([$participant, $bystander] as $guest) {
+        $this->actingAs($guest)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->has('lists', 1)
+            ->where('lists.0.slug', $list->slug));
+    }
+    $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->has('lists', 0));
 });
 
 /**
@@ -415,7 +418,7 @@ it('F-22: guest counts follow the access rules of each item type', function (Clo
         $event = dashboardEvent($group, $owner, $guest, ParticipationStatus::Pending);
         grantOn($event, $guest);
         dashboardPoll($group, $owner, 1, null, 0, ['event_id' => $event->id]);
-    }, ['polls' => 0, 'events' => 1, 'lists' => 0]],
+    }, ['polls' => 1, 'events' => 1, 'lists' => 0]],
     'list of the granted event, accepted' => [function ($group, User $owner, User $guest) {
         $event = dashboardEvent($group, $owner, $guest, ParticipationStatus::Accepted);
         grantOn($event, $guest);
@@ -425,7 +428,7 @@ it('F-22: guest counts follow the access rules of each item type', function (Clo
         $event = dashboardEvent($group, $owner);
         grantOn($event, $guest);
         dashboardList($owner, ['event_id' => $event->id]);
-    }, ['polls' => 0, 'events' => 1, 'lists' => 0]],
+    }, ['polls' => 0, 'events' => 1, 'lists' => 1]],
     'closed poll under a poll grant' => [fn ($group, User $owner, User $guest) => grantOn(dashboardPoll($group, $owner, 1, null, 0, ['closed_at' => now()]), $guest),
         ['polls' => 0, 'events' => 0, 'lists' => 0]],
     'past event under an event grant' => [fn ($group, User $owner, User $guest) => grantOn(dashboardEvent($group, $owner, null, null, ['date' => now()->subWeek()->format('Y-m-d')]), $guest),

@@ -96,21 +96,20 @@ it('F-25: never returns records of groups the person is not a member of', functi
         ->assertJsonPath('sections', []);
 });
 
-it('F-25: hides event lists and follow-up polls from members who do not take part', function () {
+it('F-25: finds event lists and follow-up polls for every member of the event\'s group, whatever their participation, and for nobody outside it', function () {
     $user = User::factory()->create();
     $group = searchGroup($user);
     $event = Event::factory()->create(['group_id' => $group->id, 'title' => 'Concert']);
     Roster::factory()->create(['event_id' => $event->id, 'title' => 'Gig gear']);
     Poll::factory()->create(['group_id' => $group->id, 'event_id' => $event->id, 'title' => 'Gig rehearsals']);
+    $expected = ['polls' => ['Gig rehearsals'], 'lists' => ['Gig gear']];
 
-    $this->actingAs($user)->getJson(route('search', ['q' => 'gig']))->assertJsonPath('sections', []);
+    expect(searchTitles($this->actingAs($user)->getJson(route('search', ['q' => 'gig']))->json()))->toBe($expected);
 
-    EventParticipation::factory()->create(['event_id' => $event->id, 'user_id' => $user->id, 'status' => ParticipationStatus::Accepted]);
+    EventParticipation::factory()->create(['event_id' => $event->id, 'user_id' => $user->id, 'status' => ParticipationStatus::Declined]);
 
-    expect(searchTitles($this->actingAs($user)->getJson(route('search', ['q' => 'gig']))->json()))->toBe([
-        'polls' => ['Gig rehearsals'],
-        'lists' => ['Gig gear'],
-    ]);
+    expect(searchTitles($this->actingAs($user)->getJson(route('search', ['q' => 'gig']))->json()))->toBe($expected);
+    $this->actingAs(User::factory()->create())->getJson(route('search', ['q' => 'gig']))->assertJsonPath('sections', []);
 });
 
 it('F-25: finds standalone lists the person owns or claims on', function () {

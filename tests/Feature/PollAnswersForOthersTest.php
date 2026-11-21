@@ -106,9 +106,10 @@ it('F-06: the organizer of a standalone poll sets answers for a link guest', fun
     expect($option->responses()->where('user_id', $organizer->id)->exists())->toBeFalse();
 });
 
-it('F-06: on a follow-up poll the target must be an accepted participant', function () {
+it('F-06: on a follow-up poll every member of the audience is a target, whatever their participation, a former member is not', function () {
     [$group, $owner, , $member] = answersForOthersPoll();
     $declined = User::factory()->create();
+    $former = User::factory()->create();
     $group->addMember($declined, GroupRole::Member, now());
     $event = Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id]);
     $event->participations()->create(['user_id' => $member->id, 'status' => ParticipationStatus::Accepted]);
@@ -117,7 +118,8 @@ it('F-06: on a follow-up poll the target must be an accepted participant', funct
     $option = PollOption::factory()->create(['poll_id' => $poll->id]);
 
     $this->actingAs($owner)->post(route('polls.responses.store-for', [$poll, $option, $member]), ['status' => 'maybe'])->assertSessionHasNoErrors();
-    $this->actingAs($owner)->post(route('polls.responses.store-for', [$poll, $option, $declined]), ['status' => 'maybe'])->assertSessionHasErrors('status');
+    $this->actingAs($owner)->post(route('polls.responses.store-for', [$poll, $option, $declined]), ['status' => 'maybe'])->assertSessionHasNoErrors();
+    $this->actingAs($owner)->post(route('polls.responses.store-for', [$poll, $option, $former]), ['status' => 'maybe'])->assertSessionHasErrors('status');
 
-    expect($option->responses()->pluck('user_id')->all())->toBe([$member->id]);
+    expect($option->responses()->pluck('user_id')->all())->toEqualCanonicalizing([$member->id, $declined->id]);
 });

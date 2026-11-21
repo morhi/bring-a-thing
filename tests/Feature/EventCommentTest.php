@@ -121,16 +121,23 @@ it('broadcasts a new event comment on the event channel with ids only', function
         && $broadcast->broadcastWith() === ['comment_id' => $comment->id, 'commentable_type' => 'event', 'commentable_id' => $event->id]);
 });
 
-it('hides the event thread from members who declined and rejects their comments', function () {
+it('F-20: a member who declined or never answered reads and writes in the event thread', function (?ParticipationStatus $status) {
     ['event' => $event, 'author' => $author, 'member' => $member] = commentedEvent();
-    $event->participations()->where('user_id', $member->id)->update(['status' => ParticipationStatus::Declined]);
+    $event->participations()->where('user_id', $member->id)->delete();
+
+    if ($status !== null) {
+        $event->participations()->create(['user_id' => $member->id, 'status' => $status]);
+    }
+
     (new PostComment)->handle($event, $author, 'Hi');
 
-    $this->actingAs($member)->get(route('events.show', $event))->assertInertia(fn (Assert $page) => $page
-        ->has('page.comments', 0)
-        ->where('page.permissions.can_comment', false));
-    $this->actingAs($member)->post(route('events.comments.store', $event), ['body' => 'Hi'])->assertForbidden();
-});
+    $this->actingAs($member)->get(route('events.show', $event))->assertInertia(fn (Assert $page) => $page->has('page.comments', 1));
+    $this->actingAs($member)->post(route('events.comments.store', $event), ['body' => 'Hello'])->assertRedirect();
+    expect($event->comments()->count())->toBe(2);
+})->with([
+    'declined' => [ParticipationStatus::Declined],
+    'without participation' => [null],
+]);
 
 it('returns 404 to outsiders posting on an event and for comments of another event', function () {
     ['event' => $event, 'author' => $author] = commentedEvent();

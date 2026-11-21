@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Users } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import { show as showEvent } from '@/actions/App/Http/Controllers/EventController';
@@ -461,35 +460,6 @@ const inputClass =
                     :invalid="!!placementError"
                 />
             </FormField>
-
-            <div
-                v-if="!groupChoices && (sourceEvent || form.group_name)"
-                class="bg-primary-soft text-primary-soft-fg flex items-center gap-3 rounded-md px-3.5 py-3 text-sm"
-                :data-feature="sourceEvent ? 'F-12' : 'F-06'"
-            >
-                <Users class="size-6 flex-none" aria-hidden="true" />
-                <span class="flex min-w-0 flex-1 flex-col gap-px">
-                    <b v-if="sourceEvent" class="font-semibold">{{
-                        t('newPoll.audienceEvent', { event: sourceEvent.title })
-                    }}</b>
-                    <b v-else class="font-semibold">{{
-                        t('newPoll.audienceGroup', {
-                            group: form.group_name ?? '',
-                        })
-                    }}</b>
-                    <span>{{
-                        sourceEvent
-                            ? tc(
-                                  'newPoll.audienceEventCount',
-                                  form.member_count,
-                              )
-                            : tc(
-                                  'newPoll.audienceGroupCount',
-                                  form.member_count,
-                              )
-                    }}</span>
-                </span>
-            </div>
 
             <FormField
                 :label="t('newPoll.name')"

@@ -2,8 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\GroupRole;
-use App\Enums\ParticipationStatus;
 use App\Enums\PollGranularity;
 use App\Enums\PollResponseStatus;
 use App\Enums\PollType;
@@ -268,33 +266,27 @@ class Poll extends Model
     /**
      * Whether the user may see and answer the poll (F-06, F-12, F-26, F-27).
      *
-     * Besides the audience within the group, or the organizer's circle of a
-     * standalone poll (F-29), a grant on the poll itself
-     * opens it. A grant reaching a follow-up poll through its source event
-     * follows the follow-up rule instead: only with "accepted". A person
+     * Besides the circle within the group, or the organizer's circle of a
+     * standalone poll (F-29), a grant on the poll itself opens it, and a
+     * follow-up poll also opens to everyone the source event's grants
+     * reach. Participation in the source event plays no part. A person
      * who withdrew loses the poll altogether (F-08).
      */
     public function isOpenTo(User $user): bool
     {
-        if ($this->hasWithdrawn($user)) {
-            return false;
+        if ($this->includesMember($user)) {
+            return true;
         }
 
-        $isInsider = $this->group_id === null || $this->group->hasMember($user);
-
-        if ($isInsider && $this->includesMember($user)) {
-            return true;
+        if ($this->hasWithdrawn($user)) {
+            return false;
         }
 
         if ($this->accessGrants()->where('user_id', $user->getKey())->exists()) {
             return true;
         }
 
-        if ($this->event_id === null || ! $this->event->grantsAccessTo($user)) {
-            return false;
-        }
-
-        return $this->event->hasAccepted($user);
+        return $this->event_id !== null && $this->event->grantsAccessTo($user);
     }
 
     /**
@@ -316,9 +308,9 @@ class Poll extends Model
     /**
      * The grant holders outside the group, or beside the organizer of a standalone poll, who belong to the poll's audience (F-26, F-27).
      *
-     * Holders of a grant on the poll itself always do; holders reaching a
-     * follow-up poll through its source event only with "accepted".
-     * Holders who withdrew are left out (F-08).
+     * Holders of a grant on the poll itself and, on a follow-up poll, the
+     * guests of the source event belong to it. Holders who withdrew are
+     * left out (F-08).
      *
      * @return EloquentCollection<int, User>
      */
@@ -332,9 +324,7 @@ class Poll extends Model
         $insiders = $this->insiders();
 
         $direct = $this->holdersOf([['poll', $this->getKey()]]);
-        $throughEvent = $this->event_id === null
-            ? new EloquentCollection
-            : $this->event->guests()->filter(fn (User $guest) => $this->event->admitsToFollowUpPolls($guest));
+        $throughEvent = $this->event_id === null ? new EloquentCollection : $this->event->guests();
 
         return $this->resolvedGuests = $direct
             ->concat($throughEvent)
@@ -371,16 +361,12 @@ class Poll extends Model
     }
 
     /**
-     * Whether a group member belongs to the poll's audience.
+     * Whether the user belongs to the poll's circle without a grant (F-06, F-12, F-29).
      *
-     * Every member does, except on a follow-up poll (F-12): there only
-     * accepted participants of the source event, the poll's organizer and
-     * the event's managers (its organizer, group owner and admins) do. The
-     * organizer role lapses with the membership, so a member who left keeps
-     * no access to their follow-up polls. A member who withdrew from the
-     * poll drops out of it (F-08). A standalone poll has no members: only
-     * its organizer belongs to it this way, and on a follow-up poll also
-     * the accepted participants and the managers of the source event (F-29).
+     * Every group member does, on a follow-up poll as well. A standalone
+     * poll has no members: only its organizer and, on a follow-up poll,
+     * the source event's organizer belong to it this way. A member who
+     * withdrew from the poll drops out of it (F-08).
      */
     public function includesMember(User $user): bool
     {
@@ -388,35 +374,20 @@ class Poll extends Model
             return false;
         }
 
-        if ($this->group_id === null && $this->event_id === null) {
-            return $this->organizer_id === $user->getKey();
+        if ($this->group_id === null) {
+            return in_array($user->getKey(), [$this->organizer_id, $this->event?->organizer_id], true);
         }
 
-        if ($this->event_id === null) {
-            return true;
-        }
-
-        if ($this->group_id !== null && ! $this->group->hasMember($user)) {
-            return false;
-        }
-
-        if ($this->organizer_id === $user->getKey()) {
-            return true;
-        }
-
-        return $this->event->hasAccepted($user) || $this->event->isManagedBy($user);
+        return $this->group->hasMember($user);
     }
 
     /**
-     * Limit the query to polls the user may see within their groups (F-12).
+     * Limit the query to polls the user may see, mirroring isOpenTo() (F-06, F-12, F-26, F-27).
      *
-     * Mirrors includesMember() for lists such as the group page: plain polls
-     * for everyone, follow-up polls only for the poll's organizer, the
-     * accepted participants and managers of the source event. Every rule
-     * requires current group membership, so organizer_id alone grants nothing.
-     * A standalone poll shows to its organizer and, as a follow-up poll, to
-     * the source event's organizer (F-29). Polls the user withdrew from are
-     * left out (F-08).
+     * Group members see every poll of their groups, follow-up polls
+     * included. A standalone poll shows to its organizer and, as a
+     * follow-up poll, to the source event's organizer (F-29). Polls the
+     * user withdrew from are left out (F-08).
      *
      * @param  Builder<Poll>  $query
      */
@@ -424,21 +395,7 @@ class Poll extends Model
     protected function visibleTo(Builder $query, User $user): void
     {
         $query->notWithdrawnBy($user)->where(fn (Builder $query) => $query
-            ->where(fn (Builder $query) => $query
-                ->whereHas('group.members', fn (Builder $member) => $member->whereKey($user->getKey()))
-                ->where(fn (Builder $query) => $query
-                    ->whereNull('event_id')
-                    ->orWhere('organizer_id', $user->getKey())
-                    ->orWhereHas('event', fn (Builder $event) => $event
-                        ->where('organizer_id', $user->getKey())
-                        ->orWhereHas('participations', fn (Builder $participation) => $participation
-                            ->where('user_id', $user->getKey())
-                            ->where('status', ParticipationStatus::Accepted)))
-                    ->orWhereHas('group', fn (Builder $group) => $group
-                        ->where('owner_id', $user->getKey())
-                        ->orWhereHas('members', fn (Builder $member) => $member
-                            ->whereKey($user->getKey())
-                            ->whereIn('group_user.role', [GroupRole::Owner, GroupRole::Admin])))))
+            ->whereHas('group.members', fn (Builder $member) => $member->whereKey($user->getKey()))
             ->orWhere(fn (Builder $query) => $query->standaloneOrganizedBy($user))
             ->orWhere(fn (Builder $query) => $query->reachableThroughGrants($user)));
     }
@@ -446,9 +403,9 @@ class Poll extends Model
     /**
      * Limit the query to polls the user reaches through a grant, mirroring isOpenTo() (F-26, F-27).
      *
-     * A grant on the poll opens it; one reaching a follow-up poll through
-     * its source event only with "accepted". Polls the user withdrew from
-     * are left out (F-08).
+     * A grant on the poll opens it, and a follow-up poll opens wherever a
+     * grant reaches its source event. Polls the user withdrew from are left
+     * out (F-08).
      *
      * @param  Builder<Poll>  $query
      */
@@ -457,11 +414,7 @@ class Poll extends Model
     {
         $query->notWithdrawnBy($user)->where(fn (Builder $query) => $query
             ->whereIn('polls.id', AccessGrant::idsFor($user, 'poll'))
-            ->orWhereHas('event', fn (Builder $event) => $event
-                ->reachableThroughGrants($user)
-                ->whereHas('participations', fn (Builder $participation) => $participation
-                    ->where('user_id', $user->getKey())
-                    ->where('status', ParticipationStatus::Accepted))));
+            ->orWhereHas('event', fn (Builder $event) => $event->reachableThroughGrants($user)));
     }
 
     /**
@@ -489,26 +442,20 @@ class Poll extends Model
     }
 
     /**
-     * The people who currently belong to the poll's audience: group members, or the organizer of a standalone poll, and guests with a grant (F-06, F-12, F-26, F-27, F-29).
+     * The people who currently belong to the poll's audience: group members, or the organizer's circle of a standalone poll, and guests with a grant (F-06, F-12, F-26, F-27, F-29).
      *
-     * Works on the loaded members, participations and withdrawals, so it
-     * costs no query per member; includesMember() is the single-user
-     * counterpart. Members who withdrew are left out (F-08).
+     * Works on the loaded members and withdrawals, so it costs no query
+     * per member; includesMember() is the single-user counterpart. Members
+     * who withdrew are left out (F-08).
      *
      * @return Collection<int, User>
      */
     public function audience(): Collection
     {
-        $this->loadMissing('event.participations', 'withdrawals');
+        $this->loadMissing('withdrawals');
 
-        $members = $this->insiders()->reject(fn (User $member) => $this->hasWithdrawn($member));
-
-        if ($this->event_id === null) {
-            return $members->toBase()->concat($this->guests())->values();
-        }
-
-        return $members
-            ->filter(fn (User $member) => $member->getKey() === $this->organizer_id || $this->event->admitsToFollowUpPolls($member))
+        return $this->insiders()
+            ->reject(fn (User $member) => $this->hasWithdrawn($member))
             ->toBase()
             ->concat($this->guests())
             ->values();
@@ -519,8 +466,8 @@ class Poll extends Model
      *
      * On a plain poll every response counts, including those of former
      * members (F-04). On a follow-up poll only the current audience counts,
-     * so a later decline removes the person's answers from the result
-     * without deleting them.
+     * so the answers of someone who left the group drop out of the result
+     * without being deleted.
      */
     public function countsResponseFrom(int $userId): bool
     {

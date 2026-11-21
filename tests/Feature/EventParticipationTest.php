@@ -4,6 +4,7 @@ use App\Enums\ParticipationStatus;
 use App\Models\Event;
 use App\Models\EventParticipation;
 use App\Models\Group;
+use App\Models\Poll;
 use App\Models\Roster;
 use App\Models\RosterItem;
 use App\Models\RosterItemClaim;
@@ -121,20 +122,24 @@ it('F-11: removing a participant keeps their claims', function () {
         ->and(RosterItemClaim::query()->where('user_id', $member->id)->count())->toBe(2);
 });
 
-it('F-11: a member who declined does not see the event\'s lists', function () {
+it('F-11: a member who declined still sees the event\'s lists and follow-up polls', function () {
     [$event, , , , $member] = eventWithAcceptedMember();
-    Roster::factory()->create(['owner_id' => $event->organizer_id, 'event_id' => $event->id]);
+    $list = Roster::factory()->create(['owner_id' => $event->organizer_id, 'event_id' => $event->id]);
+    Poll::factory()->create(['group_id' => $event->group_id, 'organizer_id' => $event->organizer_id, 'event_id' => $event->id]);
 
     $this->actingAs($member)->get(route('events.show', $event))->assertInertia(fn (Assert $page) => $page
         ->component('Events/Show')
-        ->has('page.lists', 1));
+        ->has('page.lists', 1)
+        ->has('page.follow_up_polls', 1));
 
     $this->actingAs($member)->put(route('events.participation.update', $event), ['status' => 'declined']);
 
     $this->actingAs($member)->get(route('events.show', $event))->assertInertia(fn (Assert $page) => $page
         ->component('Events/Show')
         ->where('page.own_status', 'declined')
-        ->has('page.lists', 0));
+        ->has('page.lists', 1)
+        ->has('page.follow_up_polls', 1));
+    $this->actingAs($member)->get(route('rosters.show', $list))->assertOk();
 });
 
 it('F-11: a past event allows no accepting or declining', function () {

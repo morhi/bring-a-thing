@@ -2,10 +2,8 @@
 
 namespace App\Data;
 
-use App\Enums\ParticipationStatus;
 use App\Models\Comment;
 use App\Models\CustomField;
-use App\Models\EventParticipation;
 use App\Models\Roster;
 use App\Models\RosterItem;
 use App\Models\RosterItemClaim;
@@ -38,7 +36,7 @@ class RosterShowData extends Data
      *
      * Items come sorted by their own date so the page can group them.
      * claim_targets lists the people a manager may claim for: on event
-     * lists only accepted participants (F-15), on group lists the members,
+     * lists everyone the event admits (F-15), on group lists the members,
      * on standalone lists the owner and everyone holding a claim.
      */
     public static function forUser(Roster $roster, User $user): self
@@ -46,7 +44,6 @@ class RosterShowData extends Data
         $roster->load([
             'owner',
             'group.members',
-            'event.participations.user',
             'event.group',
             'customFields',
             'attendancePollOption.poll',
@@ -62,7 +59,7 @@ class RosterShowData extends Data
         ]);
 
         $permissions = RosterPermissionsData::forUser($roster, $user);
-        $items = $roster->items->map(fn (RosterItem $item) => RosterItemData::forUser($item, $user, $permissions->can_claim, $permissions->can_manage_claims));
+        $items = $roster->items->map(fn (RosterItem $item) => RosterItemData::forUser($item, $user, $permissions->can_manage_claims));
 
         return new self(
             roster: RosterData::forUser($roster, $user),
@@ -84,9 +81,7 @@ class RosterShowData extends Data
     private static function claimTargets(Roster $roster): Collection
     {
         $people = match (true) {
-            $roster->event_id !== null => $roster->event->participations
-                ->where('status', ParticipationStatus::Accepted)
-                ->map(fn (EventParticipation $participation) => $participation->user),
+            $roster->event_id !== null => $roster->event->insiders()->concat($roster->event->guests()),
             $roster->group_id !== null => $roster->group->members,
             default => $roster->items
                 ->flatMap(fn (RosterItem $item) => $item->claims->map(fn (RosterItemClaim $claim) => $claim->user))

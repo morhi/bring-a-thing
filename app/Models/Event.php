@@ -19,7 +19,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 
 /**
  * @property int $id
@@ -234,7 +233,7 @@ class Event extends Model
     }
 
     /**
-     * Whether the user takes part with "accepted" or "pending" and may therefore see the event's lists (F-11).
+     * Whether the user takes part with "accepted" or "pending" and may therefore create lists on the event (F-11, F-13).
      */
     public function hasParticipant(User $user): bool
     {
@@ -242,30 +241,11 @@ class Event extends Model
     }
 
     /**
-     * Whether the user takes part with "accepted" and may therefore see follow-up polls (F-11, F-12).
+     * Whether the user takes part with "accepted" and may therefore create follow-up polls (F-11, F-12).
      */
     public function hasAccepted(User $user): bool
     {
         return $this->statusOf($user) === ParticipationStatus::Accepted;
-    }
-
-    /**
-     * The people who see and answer the event's follow-up polls (F-12, F-26).
-     *
-     * Group members, or the organizer of a standalone event, and grant
-     * holders follow the same rule: accepted participants and managers.
-     *
-     * @return Collection<int, User>
-     */
-    public function followUpAudience(): Collection
-    {
-        $this->loadMissing('participations');
-
-        return $this->insiders()
-            ->concat($this->guests())
-            ->filter(fn (User $member) => $this->admitsToFollowUpPolls($member))
-            ->toBase()
-            ->values();
     }
 
     /**
@@ -409,24 +389,6 @@ class Event extends Model
     protected function inviteJoinRouteName(): string
     {
         return 'events.join.show';
-    }
-
-    /**
-     * Whether a member loaded through group.members sees the follow-up polls: accepted participants and managers (F-11, F-12).
-     *
-     * Reads the role from the membership pivot, so it costs no query per member.
-     */
-    public function admitsToFollowUpPolls(User $member): bool
-    {
-        if (in_array($member->getKey(), [$this->organizer_id, $this->group?->owner_id], true)) {
-            return true;
-        }
-
-        if ($member->pivot instanceof GroupMember && $member->pivot->isAtLeastAdmin()) {
-            return true;
-        }
-
-        return $this->hasAccepted($member);
     }
 
     /**

@@ -107,7 +107,7 @@ it('F-27: a poll link guest sees the poll, its fixed event and that event\'s chi
         ->and($slugs['lists'])->toBe([]);
 });
 
-it('F-26: follow-up polls and lists follow the participation rules', function (?ParticipationStatus $status, bool $pollShown, bool $listShown) {
+it('F-26: follow-up polls and lists show to a link guest of the event whatever their participation', function (?ParticipationStatus $status) {
     [$group, $owner] = dashboardGroup();
     $guest = User::factory()->create();
     $event = dashboardEvent($group, $owner, $guest, $status);
@@ -117,13 +117,13 @@ it('F-26: follow-up polls and lists follow the participation rules', function (?
 
     $slugs = guestPageSlugs($group, $guest);
 
-    expect($slugs['polls'])->toBe($pollShown ? [$followUp->slug] : [])
-        ->and($slugs['lists'])->toBe($listShown ? [$list->slug] : []);
+    expect($slugs['polls'])->toBe([$followUp->slug])
+        ->and($slugs['lists'])->toBe([$list->slug]);
 })->with([
-    'no participation' => [null, false, false],
-    'pending' => [ParticipationStatus::Pending, false, true],
-    'accepted' => [ParticipationStatus::Accepted, true, true],
-    'declined' => [ParticipationStatus::Declined, false, false],
+    'no participation' => [null],
+    'pending' => [ParticipationStatus::Pending],
+    'accepted' => [ParticipationStatus::Accepted],
+    'declined' => [ParticipationStatus::Declined],
 ]);
 
 it('F-26: the restricted page carries no members, settings, invite link or create actions', function () {

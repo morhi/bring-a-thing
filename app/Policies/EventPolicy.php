@@ -44,10 +44,8 @@ class EventPolicy
     /**
      * Determine whether the user can read and write the event's comment thread (F-20).
      *
-     * Participants ("accepted" or "pending") and the event's managers can.
-     * Other members see only the key details (F-11), so the thread stays
-     * hidden from them; outsiders get "Not found". Guests with a grant
-     * follow the same rule as members (F-26, F-27).
+     * Everyone who may open the event can, whatever their participation
+     * status; outsiders get "Not found" (F-11, F-26, F-27).
      */
     public function comment(User $user, Event $event): Response
     {
@@ -55,11 +53,7 @@ class EventPolicy
             return Response::denyAsNotFound();
         }
 
-        if ($event->hasParticipant($user) || $event->isManagedBy($user)) {
-            return Response::allow();
-        }
-
-        return Response::deny('Accept the event first to comment.');
+        return Response::allow();
     }
 
     /**

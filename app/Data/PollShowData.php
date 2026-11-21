@@ -2,6 +2,7 @@
 
 namespace App\Data;
 
+use App\Enums\ParticipationStatus;
 use App\Enums\PollResponseStatus;
 use App\Models\Comment;
 use App\Models\Event;
@@ -24,7 +25,7 @@ class PollShowData extends Data
         public PollData $poll,
         public array $respondents,
         public int $audience_count,
-        public bool $answers_without_acceptance,
+        public bool $can_join_source_event,
         public array $own_answers,
         public array $best_option_slugs,
         public bool $show_no_counts,
@@ -40,12 +41,12 @@ class PollShowData extends Data
      *
      * respondents holds one row per person in the poll's audience, with the
      * current user first, plus former members whose responses stay (F-04).
-     * On a follow-up poll the audience is the source event's accepted
-     * participants with the poll's organizer and the event's managers;
-     * anyone who left it drops out of the grid and the totals (F-12).
-     * audience_count feeds the audience note; answers_without_acceptance is set
-     * for a viewer of a follow-up poll who has not accepted the source event,
-     * such as a guest of the poll's own link, so the note does not claim otherwise (F-12).
+     * On a follow-up poll the audience is everyone who may open the source
+     * event, whatever their participation; anyone who left it drops out of
+     * the grid and the totals (F-12). can_join_source_event asks a viewer
+     * without a participation or with "pending" whether to accept the
+     * source event along with their first answer, as long as they may
+     * still accept it (F-11, F-12).
      * show_no_counts is set when no answers decided between options tied on
      * yes, so the grid explains the best option (F-06). Guests with a grant
      * (F-26, F-27) belong to the audience; invite_link is only set for
@@ -96,7 +97,7 @@ class PollShowData extends Data
             poll: $pollData,
             respondents: $respondents->all(),
             audience_count: $audience->count(),
-            answers_without_acceptance: $poll->event !== null && ! $poll->event->hasAccepted($user),
+            can_join_source_event: self::canJoinSourceEvent($poll, $user),
             own_answers: $answersByUser->get($user->id, []),
             best_option_slugs: $poll->bestOptions()->pluck('slug')->all(),
             show_no_counts: $poll->bestIsDecidedByNoAnswers(),
@@ -106,5 +107,17 @@ class PollShowData extends Data
             comments: $poll->comments->map(fn (Comment $comment) => CommentData::forUser($comment->setRelation('commentable', $poll), $user))->all(),
             note_max_length: PollResponse::NOTE_MAX_LENGTH,
         );
+    }
+
+    /**
+     * Whether the viewer may accept the follow-up poll's source event and has neither accepted nor declined it yet (F-12).
+     */
+    private static function canJoinSourceEvent(Poll $poll, User $user): bool
+    {
+        if ($poll->event === null || ! in_array($poll->event->statusOf($user), [null, ParticipationStatus::Pending], true)) {
+            return false;
+        }
+
+        return $user->can('respond', $poll->event);
     }
 }

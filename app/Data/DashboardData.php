@@ -149,8 +149,8 @@ class DashboardData extends Data
     /**
      * The open polls the person may see, with their own responses (F-06, F-12, F-22).
      *
-     * Follow-up polls pass through Poll::visibleTo(), so only accepted
-     * participants and managers of the source event get them. The scope
+     * Follow-up polls pass through Poll::visibleTo() like every other poll,
+     * whatever the person's participation in the source event. The scope
      * also adds polls reached through a grant (F-26, F-27).
      *
      * @return \Illuminate\Database\Eloquent\Collection<int, Poll>
@@ -214,8 +214,8 @@ class DashboardData extends Data
     /**
      * The person's claims on lists that are not past and that they still see (F-15, F-22).
      *
-     * An event list needs the person's participation and an event that has
-     * not started; a group list needs membership; a standalone list shows
+     * An event list needs an event the person may open and that has not
+     * started; a group list needs membership; a standalone list shows
      * through the claim itself. A list or item without a date stays.
      *
      * @param  array<int, int>  $groupIds
@@ -224,19 +224,22 @@ class DashboardData extends Data
     private static function upcomingClaims(User $user, array $groupIds)
     {
         $today = Carbon::today();
-
-        return RosterItemClaim::query()
+        $claims = RosterItemClaim::query()
             ->where('user_id', $user->getKey())
-            ->with([
-                'rosterItem.roster.event.participations' => fn ($query) => $query->where('user_id', $user->getKey()),
-            ])
-            ->get()
-            ->filter(function (RosterItemClaim $claim) use ($user, $groupIds, $today) {
+            ->with('rosterItem.roster.event')
+            ->get();
+
+        // One query for all event lists, so the claim count adds no query per list
+        $eventRosterIds = $claims->map(fn (RosterItemClaim $claim) => $claim->rosterItem->roster)->whereNotNull('event_id')->pluck('id')->unique();
+        $visibleEventRosterIds = $eventRosterIds->isEmpty() ? collect() : Roster::query()->visibleTo($user)->whereKey($eventRosterIds->all())->pluck('id');
+
+        return $claims
+            ->filter(function (RosterItemClaim $claim) use ($groupIds, $today, $visibleEventRosterIds) {
                 $roster = $claim->rosterItem->roster;
                 $date = $claim->rosterItem->date ?? $roster->date;
 
                 if ($roster->event_id !== null) {
-                    return $roster->event->hasParticipant($user) && ! $roster->event->isPast();
+                    return $visibleEventRosterIds->contains($roster->id) && ! $roster->event->isPast();
                 }
 
                 if ($roster->group_id !== null && ! in_array($roster->group_id, $groupIds, true)) {

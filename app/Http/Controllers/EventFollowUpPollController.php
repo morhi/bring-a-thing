@@ -34,7 +34,7 @@ class EventFollowUpPollController extends Controller
     }
 
     /**
-     * Create a follow-up poll whose audience is the event's accepted participants and managers.
+     * Create a follow-up poll whose audience is everyone who may open the event (F-12).
      */
     public function store(StoreFollowUpPollRequest $request, Event $event, CreateFollowUpPoll $createFollowUpPoll, SendInAppNotification $sendNotification): RedirectResponse
     {

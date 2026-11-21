@@ -10,7 +10,6 @@ import {
     CalendarCheck,
     CalendarDays,
     Check,
-    Clock,
     Link2,
     ListChecks,
     Plus,
@@ -685,35 +684,6 @@ const inputClass =
             </div>
 
             <div
-                v-if="permissions.needs_acceptance && roster.event"
-                class="border-warning bg-warning-soft text-fg flex gap-3 rounded-xl border p-4 text-sm"
-                role="status"
-                data-feature="F-15"
-            >
-                <Clock
-                    class="text-warning mt-0.5 size-5 shrink-0"
-                    aria-hidden="true"
-                />
-                <div class="flex flex-col items-start gap-2.5">
-                    <span>{{
-                        t('list.pending.note', { event: roster.event.title })
-                    }}</span>
-                    <Button as-child variant="secondary" size="sm">
-                        <Link :href="showEvent(roster.event.slug).url">{{
-                            t('list.pending.openEvent')
-                        }}</Link>
-                    </Button>
-                </div>
-            </div>
-            <p
-                v-else-if="roster.event"
-                class="text-fg-muted text-sm"
-                data-feature="F-13"
-            >
-                {{ t('list.event.note', { event: roster.event.title }) }}
-            </p>
-
-            <div
                 v-if="page.is_all_taken"
                 class="bg-primary-soft text-primary-soft-fg flex gap-3 rounded-xl p-4 text-sm"
                 role="status"
@@ -767,7 +737,6 @@ const inputClass =
                                 }"
                                 :claims="claimsOf(item)"
                                 :can-claim="item.can_claim"
-                                :locked="permissions.needs_acceptance"
                                 :candidates="
                                     permissions.can_manage_claims
                                         ? candidatesFor(item)

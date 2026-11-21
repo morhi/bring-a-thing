@@ -4,14 +4,14 @@
 
 - **Project:** Bring a Thing
 - **Type:** App
-- **Version:** 1.36
+- **Version:** 1.37
 - **Approved:** 21.11.2026
 
 ## 2. Goal
 
-Bands, clubs, groups of friends and teams organize shared dates with several tools today: Doodle to find a date, a messenger for accepting and declining, and a shared list for who brings or does what. Once a date is fixed, the connection is lost. Follow-up dates such as rehearsals go to everyone instead of only the people who accepted, and tasks end up with people who are not even coming.
+Bands, clubs, groups of friends and teams organize shared dates with several tools today: Doodle to find a date, a messenger for accepting and declining, and a shared list for who brings or does what. Once a date is fixed, the connection is lost: follow-up dates such as rehearsals and the lists of what to bring live in separate tools, so the people who help with the preparation lose track of them.
 
-Bring a Thing connects these steps in one chain: find a date, fix it, determine the participants, schedule follow-up dates only with them, and then distribute tasks and things to bring. The app stays general and fits a band gig as well as a club event, a trip or a dinner. The goal is reached when an organizer creates a poll for an occasion, fixes the date after the responses and opens a list for the participants in under 5 minutes, without needing another tool.
+Bring a Thing connects these steps in one chain: find a date, fix it, determine the participants, schedule follow-up dates, and then distribute tasks and things to bring among everyone who helps. The app stays general and fits a band gig as well as a club event, a trip or a dinner. The goal is reached when an organizer creates a poll for an occasion, fixes the date after the responses and opens a list for the participants in under 5 minutes, without needing another tool.
 
 ## 3. Stage and scope
 
@@ -29,8 +29,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - **Member:** sees all polls and events of the group and the group lists, responds to polls, accepts or declines events, comments and claims items.
 - **Organizer:** whoever creates a poll or an event. Edits, closes and fixes dates like an admin, but only for their own polls and events. For a standalone poll or event (F-29) the organizer is the only person who manages it.
 - **List owner:** whoever creates a list. Manages settings, items, custom fields and the share link of that list.
-- **Link guest:** account that joined through an invite link of an event or poll, or logged in through the share link of an event list, without group membership (F-19, F-26, F-27). Has the rights of a member for the topmost parent of the shared item, everything below it by the existing rules and the shared item itself, and never manages them. Sees the item's group only as a restricted guest group page (F-22, F-26, F-27), never its members or other items. A standalone item has no group to show.
-- **Participants:** members and link guests with the participation status "accepted" or "pending" for an event. Only they see the lists of that event (F-11, F-13). Only participants with "accepted" see and create its follow-up polls (F-12).
+- **Link guest:** account that joined through an invite link of an event or poll, or logged in through the share link of an event list, without group membership (F-19, F-26, F-27). Has the rights of a member for the topmost parent of the shared item, everything below it and the shared item itself, and never manages them. Participation sets no further limit down the chain. Sees the item's group only as a restricted guest group page (F-22, F-26, F-27), never its members or other items. A standalone item has no group to show.
+- **Participants:** members and link guests with the participation status "accepted" or "pending" for an event. Participants create lists on the event and participants with "accepted" create its follow-up polls (F-12, F-13). The follow-up polls, child events, lists, claims and attendance days below an event are open to everyone who may open the event, whatever their participation status (F-11 to F-13).
 
 ## 5. Features
 
@@ -163,7 +163,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **User goal:** Find the right date among several proposals.
 
 **Rules:**
-- Members create a poll in a group. The respondents are all group members, except for a follow-up poll (F-12). Any account also creates a standalone poll without a group; its respondents are the organizer and the people who joined through its invite link (F-27, F-29).
+- Members create a poll in a group. The respondents are all group members, on a follow-up poll as well (F-12). Any account also creates a standalone poll without a group; its respondents are the organizer and the people who joined through its invite link (F-27, F-29).
 - The poll works by day or with time slots. Each option consists of a date. With time slots it also has start and end. Every option can carry an optional label (for example "Lunch" or "Room free until 22:00"), and the grid header shows it on one line. Several slots on the same day are possible.
 - With two or more slots, "Use this time for all" applies one slot's start and end to all other slots. Locked options (F-08) keep their time.
 - Each respondent answers each option with yes, maybe or no and can change their answers while the poll is open.
@@ -295,7 +295,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - While a person has no participation status or "pending", the participation block shows "Accept" and "Decline" buttons. Once they have "accepted" or "declined", the block header shows the own status as a chip ("You're in" / "You declined") with a menu that offers the other status, and the buttons disappear.
 - Every switch of the own status through the menu asks for a confirmation. A decline lists the person's claimed items in that confirmation and releases them after confirming. The first answer from no status or "pending" needs no confirmation.
 - A status set for someone else, and removing a participant, never releases their claims. Only the person's own decline does.
-- Only participants see the event's lists (F-13). Only participants with "accepted" see follow-up polls and the action to create them (F-12). Members without participation or with a decline see only the event's key details.
+- Everyone who may open the event sees its follow-up polls, child events and lists, whatever their participation status (F-12, F-13). Only participants with "accepted" and the event's managers see the action to create follow-up polls (F-12). The event's comment thread is open to the same people (F-20).
 - A person with a participation status who was invited by accident withdraws with "Withdraw" in the event header, after a confirmation that lists their claimed items. Their participation is removed and their claims on the event's lists are released, so the event leaves their dashboard. Group members still reach the event page and see it like a member without participation. Organizer, owner and admins cannot withdraw, and nobody can from a past event.
 
 **Acceptance criteria:**
@@ -304,18 +304,20 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - Switching from "accepted" to "declined" and back to "accepted" each needs a confirmation.
 - A person without a participation status sees both buttons.
 - When an admin sets a member to "declined", the member's claims stay.
-- A member who declined does not see the event's lists.
+- A member who declined still sees the event's lists and follow-up polls.
 - A past event allows no accepting or declining.
 - A participant who withdraws from an upcoming event lands on the dashboard with a confirmation message; their participation is gone, their claims are free again, and the event is missing from their dashboard.
 - Organizer, owner, admins and everyone on a past event see no "Withdraw" action, and withdrawing is refused for them.
 
 #### F-12 Follow-up poll (Core)
 
-**User goal:** Schedule rehearsals or preparation dates only with the people who take part in the event.
+**User goal:** Schedule rehearsals or preparation dates for an event with everyone who helps.
 
 **Rules:**
-- Within the event, participants with "accepted" create a date finder or attendance poll. Respondents and visibility are limited to participants with "accepted", with one exception: a link guest who joined through the follow-up poll's own invite link (F-27) sees and answers that poll at once, even without accepting the source event. The audience note on the poll page tells that viewer so, and tells everyone else that only people who accepted can answer.
-- The circle follows current participation: whoever accepts later sees the poll and can respond. Whoever declines no longer sees it, and their responses no longer count.
+- Within the event, participants with "accepted" and the event's managers create a date finder or attendance poll.
+- Respondents and visibility cover everyone who may open the event: the group members, or for a standalone event its organizer, and the link guests of the event's chain (F-26, F-27). The participation status plays no part, so people without one and people with "pending" or "declined" see and answer the poll as well. Creating the poll notifies this audience like a new poll (F-23).
+- When a person without a participation status or with "pending" sets their first answer in a follow-up poll, the poll page asks once per visit whether they also accept the source event. "Accept and answer" accepts the event (F-11) and saves the answer, "Just answer" saves only the answer, and closing the question saves nothing. "Fill open" (F-06) counts as a first answer. People who accepted or declined are never asked, and nobody is asked once the event has started.
+- A person who leaves the group drops out of the poll's audience, and their responses no longer count.
 - Fixing dates follows F-09, and the new events attach to the source event.
 - Child events do not offer follow-up polls. Follow-up polls exist only on events without a parent event.
 - Child events also arise from "Add sub-event" (F-10). Both kinds sit in the source event under the child events, one level deep.
@@ -323,10 +325,11 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - Follow-up polls, sub-events and events fixed from a poll take the group of their source; under a standalone poll or event they are standalone too (F-29).
 
 **Acceptance criteria:**
-- A group member without acceptance sees the follow-up poll neither in the group nor on the dashboard.
-- A person with "pending" sees neither the follow-up polls nor the "New follow-up poll" action.
-- A person who accepts after the follow-up poll was created can respond to it.
-- A link guest of a follow-up poll answers it without having accepted the source event.
+- A group member without participation, with "pending" and with "declined" sees the follow-up poll in the group, on the dashboard and on the event page, and answers it.
+- A person with "pending" sees the follow-up polls but not the "New follow-up poll" action.
+- Only a person without participation or with "pending" is asked to accept the source event with the first answer; a person who answers first and accepts the source event afterwards keeps the answer.
+- A link guest of a follow-up poll answers it and every other follow-up poll of the source event without accepting the source event.
+- A decline keeps the person's answers counted, while a member who left the group drops out of totals, best option and fixing.
 - An event fixed from a follow-up poll appears in the source event under the child events.
 - A child event shows no "New follow-up poll" action.
 - A follow-up poll and a sub-event of a standalone event, and an event fixed from a standalone poll, are standalone.
@@ -337,13 +340,13 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 
 **Rules:**
 - A list has a title, a description and an optional date. It is standalone, belongs to a group or belongs to an event.
-- A standalone list is visible only to its owner, to people with a share link (F-19) and to people with claims. A group list is visible to all members. An event list is visible only to participants (F-11).
+- A standalone list is visible only to its owner, to people with a share link (F-19) and to people with claims. A group list is visible to all members. An event list is visible to everyone who may open the event, whatever their participation status (F-11, F-26).
 - A list has no status of its own. It is past when its date has passed.
 - List owner, group owner and group admins edit and delete the list. The delete action sits only on the list edit page, never in the list header.
 
 **Acceptance criteria:**
 - A group member does not see another member's standalone list.
-- An event list appears for an accepted person and is missing for a person who declined.
+- An event list appears for an accepted person, a person who declined and a group member without participation.
 - The list header shows no delete action; list owner, group owner and admins find it on the list edit page.
 
 #### F-14 Items (Core)
@@ -369,14 +372,14 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - For an item with a quantity, several people each claim a partial quantity. The total may not exceed the quantity.
 - Every person changes and removes their own claim.
 - List owner, group owner and admins claim for another person who can see the list, and remove other people's claims.
-- For event lists, only participants with "accepted" can claim. People with "pending" see a note that they need to accept first.
+- On event lists everyone who sees the list claims, whatever their participation status in the event.
 - The item shows who claimed how much and what is still missing.
 
 **Acceptance criteria:**
 - For "10 chairs" with claims of 6 and 4, the app rejects a further claim.
 - A task with one claiming person offers no claim to others.
 - An admin claims an item for a member, and the item shows the member as claiming.
-- A person with "pending" sees the note about accepting instead of the claim action on an event list.
+- A person with "pending", without participation or who declined claims an item on an event list.
 
 #### F-16 Custom fields (Secondary)
 
@@ -442,6 +445,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **Acceptance criteria:**
 - A comment on an item appears only on the item, not in the list's thread.
 - A comment on an event appears only on that event.
+- Everyone who may open an event reads and writes in its thread, whatever their participation status, including a person who declined.
 - A comment on a poll appears only on that poll.
 - Cmd+Enter in the comment field sends the comment.
 - A member who is neither author, group owner nor admin sees no delete action on an event comment.
@@ -489,7 +493,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - A section without content, for example "Lists" without active lists, shows the same empty state as "Waiting for you".
 - Every dashboard section shows an icon-only collapse toggle to the left of its title.
 - The dashboard shows the sections "Polls", "Events" and "Lists" in this order, and a group card shows its counts in the order polls, events, lists.
-- A child event has no dashboard row. An open follow-up poll shows under "Polls" for an accepted participant of its event and not for a person with "pending".
+- A child event has no dashboard row. An open follow-up poll shows under "Polls" for an accepted participant of its event, a person with "pending" and a group member without participation.
 - A list of a past event is missing from the lists section.
 - The sections "Polls", "Events" and "Lists" show their "Show all" link and their "Create" button also when they are empty, and the targets of these links open.
 - Collapsing a section hides its content; the content shows again after expanding.- After joining one event of a group through its link, the group shows under "Groups" with the guest mark and the counts 0 for polls, 1 for events and 0 for lists the person may not open.
@@ -546,7 +550,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - An empty query or a single letter returns no records, only the quick actions.
 - "gig" finds the group, poll, event and list with "gig" in their title, each with its heading and link.
 - A poll, event or list of a group the person is not a member of never appears, unless the person reached it through an invite link or by the rules of F-13.
-- An event list or follow-up poll appears only once the person takes part in the event.
+- An event list or follow-up poll appears for every member of the event's group, whatever their participation, and for nobody outside it.
 - With seven matching polls, the palette shows five.
 - The palette shows the headings in the order groups, polls, events, lists.
 - An own standalone poll and event appear for the organizer and for nobody else without a link.
@@ -558,8 +562,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **Rules:**
 - The event page header carries a "Share" button that opens a dialog. The dialog shows the invite link with "Copy". Organizer, owner and admins of an event create one invite link per event there, copy it, regenerate it and revoke it. The page has no separate invite link section. Other people see no "Share" button. The old link shows "Not found" after revoking or regenerating. People who already joined keep their access.
 - The link is always open. A logged-in account joins with one click. A guest joins with a name only, or logs in through the regular login (F-01): email with login link, password or passkey. A password or passkey login joins at once and lands on the event. The join page warns that a name-only account loses access at logout.
-- The hierarchy is: poll, the events fixed from it (F-09), their child events and follow-up polls (F-12), and the lists of an event. Joining through any invite link (this one or F-27, including the link of a follow-up poll or a child event) grants access to the topmost ancestor of the shared item, without group membership: a child event or follow-up poll leads to its source event, an event fixed from a poll leads to that poll, and the chain continues up to an item without a parent. The guest opens that ancestor and everything below it by the existing rules. Follow-up polls and lists follow the participation rules of F-11 to F-13 as for members.
-- The guest also keeps direct access to the shared item itself and lands on it. A follow-up poll shared by its own link is answered at once, even without accepting the source event (F-12).
+- The hierarchy is: poll, the events fixed from it (F-09), their child events and follow-up polls (F-12), and the lists of an event. Joining through any invite link (this one or F-27, including the link of a follow-up poll or a child event) grants access to the topmost ancestor of the shared item, without group membership: a child event or follow-up poll leads to its source event, an event fixed from a poll leads to that poll, and the chain continues up to an item without a parent. The guest opens that ancestor and everything below it like a member: events fixed from a poll, child events, follow-up polls, lists, claims and attendance days, whatever their participation status.
+- The guest also keeps direct access to the shared item itself and lands on it.
 - A link guest accepts or declines, comments, answers follow-up polls and claims items like a member. They never edit or delete, never see the group's other items or its members, and see the group only as the restricted group page.
 - The event shows link guests among its participants. The event belongs to its real group, which the link guest sees as a guest group under "Groups" (F-22). A standalone event (F-29) has no group: only its organizer and its link guests open it, and it shows no guest group. Their events and polls appear in "Waiting for you" and the dashboard sections of F-22 where those rules apply, and in search (F-25).
 
@@ -569,7 +573,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - A guest who joins with a name only lands on the event and stays logged in on this browser.
 - A guest who joined with a name only stays logged in after the session ended.
 - A guest who joins with an email gets access only after following the login link.
-- A link guest opens a child event, and after accepting the event its follow-up polls and lists.
+- A link guest opens a child event and the event's follow-up polls and lists without accepting the event.
 - A child event link guest lands on the child event and opens its parent event, and the poll the parent was fixed from, if any.
 - A link guest sees no event outside the granted ancestor chain, neither on the restricted group page nor by direct address (it shows "Not found").
 - The restricted group page shows the group name and only the polls, events and lists the person may open, in this order. It shows no members list, no settings, no "Share" button and no actions "New poll", "New event" and "New list".
@@ -589,7 +593,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **Rules:**
 - The poll page header carries a "Share" button that opens a dialog, as in F-26. Organizer, owner and admins of a poll create, copy, regenerate and revoke one invite link per poll there. Other people see no "Share" button.
 - Joining follows F-26: one click when logged in, otherwise name only or the regular login (F-01) with login link, password or passkey; a password or passkey login joins at once and lands on the poll.
-- Joining grants access to the topmost ancestor of the poll by the rule of F-26 and to everything below it under the same participation rules (F-11 to F-13). For a poll that is the topmost poll, its fixed events with their child events, follow-up polls and lists. For a follow-up poll it is the source event and the poll that event was fixed from, if any. The guest also keeps direct access to the poll itself and lands on it. A link guest belongs to the poll's respondents and counts in totals and the best option. A link guest of a follow-up poll answers it at once, even without accepting the source event (F-12).
+- Joining grants access to the topmost ancestor of the poll by the rule of F-26 and to everything below it, whatever the guest's participation status. For a poll that is the topmost poll, its fixed events with their child events, follow-up polls and lists. For a follow-up poll it is the source event and the poll that event was fixed from, if any. The guest also keeps direct access to the poll itself and lands on it. A link guest belongs to the poll's respondents and counts in totals and the best option.
 - A link guest answers the poll but never edits, closes or fixes it, and sees the group only as the restricted group page (F-26).
 - A person who withdrew from the poll (F-08) and joins again through its link is back in the audience and opens the poll.
 - A standalone poll (F-29) has no group: only its organizer and its link guests open it, and it shows no guest group.
@@ -598,8 +602,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - A logged-in account without group membership answers the poll right after joining through the link.
 - A link guest opens an event fixed from the poll, but no other event of the group.
 - A revoked link shows "Not found".
-- A link guest opens a child event of a fixed event, and after accepting the fixed event its follow-up polls and lists.
-- A guest who joins through the link of a follow-up poll lands on the follow-up poll, opens the source event and the poll the source event was fixed from, and answers the follow-up poll at once without accepting the source event.
+- A link guest opens a child event of a fixed event and the fixed event's follow-up polls and lists without accepting it.
+- A guest who joins through the link of a follow-up poll lands on the follow-up poll, opens the source event and the poll the source event was fixed from, and answers the follow-up poll without accepting the source event.
 - The poll owner opens the "Share" dialog in the poll header, creates the link and copies it from the dialog.
 - The poll and its fixed events appear on the restricted group page of their group (F-26), in the dashboard sections of F-22 and in search.
 - The restricted group page shows the poll and its fixed events, and no other poll or event of the group.
@@ -627,7 +631,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **User goal:** Reach one's own polls, events and lists that belong to no group.
 
 **Rules:**
-- Polls, events and lists can be standalone, without a group. A standalone poll or event is visible only to its organizer and to people who joined through its invite link (F-26, F-27); only the organizer manages it.
+- Polls, events and lists can be standalone, without a group. A standalone poll or event is visible only to its organizer and to people who joined through its invite link (F-26, F-27); only the organizer manages it. The follow-up polls and lists of a standalone event open to the same people, whatever their participation status.
 - The dashboard shows the virtual group "Without groups" as a card in the groups section (F-22). It appears only when the person owns at least one poll, event or list without a group. It appears nowhere else: the placement picker when creating a poll, event or list offers "Standalone", not "Without groups".
 - Its page lists only the person's own standalone polls, events and lists, in this order (F-22), follow-up polls and child events excluded. Items reached through invite links (F-26, F-27) do not appear there, also not standalone ones of other people.
 - Deleting a standalone poll or event returns to the dashboard.
@@ -678,8 +682,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - A closed poll appears only after switching to "all".
 - "Unanswered" shows a poll with no or partial answers and hides a fully answered one.
 - "My polls only" hides a poll that another person organizes.
-- A poll of a group the person is not a member of, a poll the person withdrew from and a follow-up poll of an event the person has not accepted never appear.
-- A follow-up poll appears for an accepted participant of its event.
+- A poll of a group the person is not a member of and a poll the person withdrew from never appear.
+- A follow-up poll appears for a member of its group, whatever their participation in the event.
 - Active filters combine with AND.
 - An own standalone poll appears; a standalone poll of another person without a link does not.
 
@@ -760,8 +764,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - **List:** items with claims, comments, attendance day, "Share" in the header action bar (F-13 to F-15, F-18 to F-20).
 - **List edit:** the "New list" page in edit mode with the same components: title, description, date, add setting, custom fields, attendance link, duplicate, delete (F-14, F-16 to F-18).
 - **Shared list:** view for guests with login on the same page (F-19).
-- **New poll:** title, type, granularity, option calendar and option rows, audience note; from a group or, as a follow-up, from an event (F-06, F-07, F-12).
-- **New event:** title, date, time, end date, end time, location, description, audience note (F-10).
+- **New poll:** title, type, granularity, option calendar and option rows; from a group or, as a follow-up, from an event (F-06, F-07, F-12).
+- **New event:** title, date, time, end date, end time, location, description (F-10).
 - **New list:** title, description, date, placement, add setting (F-13, F-14).
 - **Settings** and **Friends:** F-02, F-05, language switch (F-24).
 - **Privacy policy** and **Legal notice:** public pages at /privacy and /legal-notice, linked from the site footer (F-33).
@@ -770,8 +774,8 @@ Editing items happens in a dialog. Creating a group, a poll, an event or a list 
 
 **Main flows:**
 1. **Find a gig date:** open the group, "New poll", create a date finder with four dates. Members respond. The organizer chooses "Fix date", selects one date and confirms. The event is created with the acceptances.
-2. **Rehearsals only with those who accepted:** open the event, "Follow-up poll", date finder with time slots on several evenings. Only accepted participants respond. The organizer fixes three slots; three rehearsals appear under the event.
-3. **Distribute tasks and things to bring:** open the event, "New list", enter items such as "PA system", "Extension reel" or "Drinks, 2 crates". Participants claim; the organizer assigns the remaining items.
+2. **Rehearsals for the gig:** open the event, "Follow-up poll", date finder with time slots on several evenings. The group members respond; whoever answers for the first time without having accepted the gig is asked whether to accept it too. The organizer fixes three slots; three rehearsals appear under the event.
+3. **Distribute tasks and things to bring:** open the event, "New list", enter items such as "PA system", "Extension reel" or "Drinks, 2 crates". Everyone who opens the event claims; the organizer assigns the remaining items.
 4. **Single date:** open the group, "New event" with date and time. Members accept or decline on the dashboard or in the event.
 5. **Decline after accepting:** open the event, open the status chip, "Decline…", confirmation with one's own claims, confirm. The items are free again.
 6. **Taking part from outside:** open the list, enable the share link and share it. A guest claims an item and logs in on the same page.
@@ -809,7 +813,7 @@ Groups, lists, items, polls, events and custom fields appear in URLs with random
 - **Poll without responses:** fixing is possible; the events then have only the organizer as participant if they answered yes.
 - **Poll closed:** the grid is read-only and shows the fixed options highlighted.
 - **Fixing without a selection:** the confirmation stays disabled.
-- **Event without acceptances:** lists and follow-up polls can be created; the page shows a note that nobody has accepted yet.
+- **Event without acceptances:** lists and follow-up polls can be created by the people who may create them, and the page shows no note.
 - **Event past:** accepting and declining are disabled, lists stay readable.
 - **Child event:** shows no "New follow-up poll" action; lists can still be created.
 - **Group settings without admin role:** a member sees "Not found".
@@ -818,7 +822,7 @@ Groups, lists, items, polls, events and custom fields appear in URLs with random
 - **Status set for another person:** claims stay, also on "declined".
 - **Withdrawn from a poll or event:** the poll shows "Not found" to the person; the event stays reachable for group members and link guests without a participation status (F-08, F-11).
 - **Claim above the remaining quantity:** rejected with the remaining quantity in the message.
-- **No access:** a list, poll or event without permission shows "Not found", so its existence stays hidden. An event or poll invite link gives permission for the topmost ancestor of the shared item, everything below it by the participation rules and the shared item itself, never for the group's other items or members. The group appears to the link guest as a restricted page with only the permitted items, and a group without any permitted item shows "Not found" (F-26, F-27).
+- **No access:** a list, poll or event without permission shows "Not found", so its existence stays hidden. An event or poll invite link gives permission for the topmost ancestor of the shared item, everything below it and the shared item itself, never for the group's other items or members. The group appears to the link guest as a restricted page with only the permitted items, and a group without any permitted item shows "Not found" (F-26, F-27).
 - **Revoked event or poll invite link:** the join page shows "Not found"; people who joined keep their access.
 - **Invalid share link:** shows a note that the link is no longer valid.
 - **Expired login link:** shows a note with the action "Request new link".

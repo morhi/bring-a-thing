@@ -70,8 +70,7 @@ it('F-12: an accepted participant creates a follow-up poll within the event', fu
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Polls/Create', false)
-            ->where('form.source_event.slug', $event->slug)
-            ->where('form.member_count', 2));
+            ->where('form.source_event.slug', $event->slug));
 
     $this->actingAs($accepted)->post(route('events.polls.store', $event), followUpPollInput())
         ->assertSessionHasNoErrors()
@@ -85,28 +84,34 @@ it('F-12: an accepted participant creates a follow-up poll within the event', fu
         ->and($poll->options()->count())->toBe(2);
 });
 
-it('F-12: a group member without acceptance sees the follow-up poll neither in the group nor on the dashboard', function () {
+it('F-12: a group member without participation, with "pending" and with "declined" sees the follow-up poll in the group, on the dashboard and on the event page, and answers it', function () {
     [$group, $owner, $event, $accepted, $pending, $uninvolved] = followUpGroup();
-    [$poll] = followUpPoll($event, $owner);
+    [$poll, $option] = followUpPoll($event, $owner);
     Poll::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id]);
+    $event->participations()->where('user_id', $accepted->id)->update(['status' => ParticipationStatus::Declined]);
 
-    foreach ([$pending, $uninvolved] as $member) {
+    foreach ([$pending, $uninvolved, $accepted] as $member) {
         $this->actingAs($member)->get(route('groups.show', $group))
-            ->assertInertia(fn (Assert $page) => $page->has('page.polls', 1)->where('page.polls.0.follow_up_event_title', null));
-        $this->actingAs($member)->get(route('dashboard'))->assertOk()->assertDontSee($poll->slug);
+            ->assertInertia(fn (Assert $page) => $page->has('page.polls', 2));
+        $this->actingAs($member)->get(route('dashboard'))->assertOk()->assertSee($poll->slug);
+        $this->actingAs($member)->get(route('events.show', $event))
+            ->assertInertia(fn (Assert $page) => $page->has('page.follow_up_polls', 1)->where('page.follow_up_polls.0.slug', $poll->slug));
+        $this->actingAs($member)->post(route('polls.responses.store', [$poll, $option]), ['status' => 'yes'])->assertSessionHasNoErrors();
     }
 
-    $this->actingAs($accepted)->get(route('groups.show', $group))
-        ->assertInertia(fn (Assert $page) => $page->has('page.polls', 2));
+    expect($option->responses()->count())->toBe(3);
+
+    $this->actingAs($owner)->get(route('polls.show', $poll))
+        ->assertInertia(fn (Assert $page) => $page->where('page.audience_count', 4)->where('page.poll.options.0.yes_count', 3));
 });
 
-it('F-12: a person with "pending" sees neither the follow-up polls nor the "New follow-up poll" action', function () {
+it('F-12: a person with "pending" sees the follow-up polls but not the "New follow-up poll" action', function () {
     [, $owner, $event, , $pending] = followUpGroup();
     followUpPoll($event, $owner);
 
     $this->actingAs($pending)->get(route('events.show', $event))
         ->assertInertia(fn (Assert $page) => $page
-            ->has('page.follow_up_polls', 0)
+            ->has('page.follow_up_polls', 1)
             ->where('page.permissions.can_create_follow_up_poll', false));
 
     $this->actingAs($pending)->get(route('events.polls.create', $event))->assertForbidden();
@@ -115,25 +120,57 @@ it('F-12: a person with "pending" sees neither the follow-up polls nor the "New 
     expect(Poll::query()->count())->toBe(1);
 });
 
-it('F-12: a person who accepts after the follow-up poll was created can respond to it', function () {
-    [, $owner, $event, , $pending] = followUpGroup();
-    [$poll, $option] = followUpPoll($event, $owner);
+it('F-12: only a person without participation or with "pending" is asked to accept the source event with the first answer', function () {
+    [$group, $owner, $event, $accepted, $pending, $uninvolved] = followUpGroup();
+    [$poll] = followUpPoll($event, $owner);
+    $declined = User::factory()->create();
+    $group->addMember($declined, GroupRole::Member, now());
+    $event->participations()->create(['user_id' => $declined->id, 'status' => ParticipationStatus::Declined]);
+    $plainPoll = Poll::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id]);
+    PollOption::factory()->create(['poll_id' => $plainPoll->id]);
 
-    $this->actingAs($pending)->get(route('polls.show', $poll))->assertNotFound();
+    $flags = [[$uninvolved, true], [$pending, true], [$accepted, false], [$declined, false]];
 
-    $this->actingAs($pending)->put(route('events.participation.update', $event), ['status' => 'accepted'])->assertSessionHasNoErrors();
+    foreach ($flags as [$member, $asked]) {
+        $this->actingAs($member)->get(route('polls.show', $poll))
+            ->assertInertia(fn (Assert $page) => $page->where('page.can_join_source_event', $asked));
+    }
 
-    $this->actingAs($pending)->get(route('polls.show', $poll))->assertOk();
-    $this->actingAs($pending)->post(route('polls.responses.store', [$poll, $option]), ['status' => 'yes'])->assertSessionHasNoErrors();
-
-    expect($option->responses()->where('user_id', $pending->id)->count())->toBe(1);
+    $this->actingAs($uninvolved)->get(route('polls.show', $plainPoll))
+        ->assertInertia(fn (Assert $page) => $page->where('page.can_join_source_event', false));
 });
 
-it('F-12: a person who declines no longer counts in totals, best option and fixing', function () {
-    [, $owner, $event, $accepted] = followUpGroup();
+it('F-12: no join question once the source event has started', function () {
+    [, $owner, $event, , $pending] = followUpGroup();
+    $event->update(['date' => now()->subWeek()->format('Y-m-d'), 'end_date' => now()->subWeek()->format('Y-m-d')]);
+    [$poll] = followUpPoll($event, $owner);
+
+    $this->actingAs($pending)->get(route('polls.show', $poll))
+        ->assertInertia(fn (Assert $page) => $page->where('page.can_join_source_event', false));
+});
+
+it('F-12: a person who answers first and accepts the source event afterwards keeps the answer', function () {
+    [, $owner, $event, , , $uninvolved] = followUpGroup();
+    [$poll, $option] = followUpPoll($event, $owner);
+
+    $this->actingAs($uninvolved)->post(route('polls.responses.store', [$poll, $option]), ['status' => 'yes'])->assertSessionHasNoErrors();
+    $this->actingAs($uninvolved)->put(route('events.participation.update', $event), ['status' => 'accepted'])->assertSessionHas('success');
+
+    expect($event->fresh()->statusOf($uninvolved))->toBe(ParticipationStatus::Accepted)
+        ->and($option->responses()->where('user_id', $uninvolved->id)->sole()->status)->toBe(PollResponseStatus::Yes);
+
+    $this->actingAs($uninvolved)->get(route('polls.show', $poll))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('page.can_join_source_event', false)
+            ->where("page.own_answers.{$option->slug}", 'yes'));
+});
+
+it('F-12: a decline keeps the answers counted, a member who left the group drops out of totals, best option and fixing', function () {
+    [$group, $owner, $event, $accepted, $pending] = followUpGroup();
     [$poll, $first] = followUpPoll($event, $owner);
     $second = PollOption::factory()->create(['poll_id' => $poll->id, 'date' => $first->date->copy()->addDay()]);
     $first->responses()->create(['user_id' => $accepted->id, 'status' => PollResponseStatus::Yes]);
+    $first->responses()->create(['user_id' => $pending->id, 'status' => PollResponseStatus::Yes]);
     $second->responses()->create(['user_id' => $owner->id, 'status' => PollResponseStatus::Yes]);
     $second->responses()->create(['user_id' => $accepted->id, 'status' => PollResponseStatus::Yes]);
 
@@ -141,11 +178,17 @@ it('F-12: a person who declines no longer counts in totals, best option and fixi
 
     $this->actingAs($owner)->get(route('polls.show', $poll))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('page.audience_count', 1)
-            ->has('page.respondents', 1)
-            ->where('page.poll.options.0.yes_count', 0)
-            ->where('page.poll.options.1.yes_count', 1)
-            ->where('page.best_option_slugs', [$second->slug]));
+            ->where('page.audience_count', 4)
+            ->where('page.poll.options.0.yes_count', 2)
+            ->where('page.poll.options.1.yes_count', 2));
+
+    $group->members()->detach($accepted);
+
+    $this->actingAs($owner)->get(route('polls.show', $poll))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('page.audience_count', 3)
+            ->where('page.poll.options.0.yes_count', 1)
+            ->where('page.poll.options.1.yes_count', 1));
 
     $this->actingAs($owner)->post(route('polls.fix', $poll), ['options' => [$second->slug]])->assertSessionHas('success', 'Date fixed');
 
@@ -191,8 +234,7 @@ it('F-12: managers create follow-up polls on an event without acceptances, outsi
 
     $this->actingAs($owner)->get(route('events.show', $event))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('page.permissions.can_create_follow_up_poll', true)
-            ->where('page.follow_up_audience_count', 2));
+            ->where('page.permissions.can_create_follow_up_poll', true));
 
     $this->actingAs($owner)->post(route('events.polls.store', $event), followUpPollInput())->assertSessionHas('success', 'Poll created');
     $this->actingAs($outsider)->get(route('events.polls.create', $event))->assertNotFound();

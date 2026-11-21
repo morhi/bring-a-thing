@@ -63,14 +63,22 @@ it('F-28: lists the person may not open never appear', function (Closure $setup)
         [$group, $owner] = dashboardGroup();
         dashboardList($owner, ['group_id' => $group->id]);
     }],
-    'event list without participation, or declined, with a claim' => [function (User $user) {
+    'event list of a foreign group, with a claim and a decline' => [function (User $user) {
         [$group, $owner] = dashboardGroup();
-        $group->addMember($user, GroupRole::Member, now());
-        dashboardList($owner, ['event_id' => dashboardEvent($group, $owner)->id], $user);
         dashboardList($owner, ['event_id' => dashboardEvent($group, $owner, $user, ParticipationStatus::Declined)->id], $user);
     }],
     'foreign standalone list without claim' => [fn () => dashboardList(User::factory()->create())],
 ]);
+
+it('F-28: an event list of an own group appears without participation and after a decline', function () {
+    $user = User::factory()->create();
+    [$group, $owner] = dashboardGroup();
+    $group->addMember($user, GroupRole::Member, now());
+    $withoutParticipation = dashboardList($owner, ['event_id' => dashboardEvent($group, $owner)->id]);
+    $declined = dashboardList($owner, ['event_id' => dashboardEvent($group, $owner, $user, ParticipationStatus::Declined)->id]);
+
+    expect(listsIndexSlugs($user, ['all' => 1]))->toEqualCanonicalizing([$withoutParticipation->slug, $declined->slug]);
+});
 
 it('F-28: active shows undated and future lists, all adds past ones', function (Closure $setup, bool $active) {
     $user = User::factory()->create();

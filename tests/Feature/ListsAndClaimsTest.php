@@ -73,28 +73,29 @@ it('F-13 shows a standalone list to a person with a claim on it', function () {
     $this->actingAs($claimant)->get(route('rosters.show', $roster))->assertOk();
 });
 
-it('F-13 shows an event list to an accepted person and hides it from a person who declined', function () {
+it('F-13 shows an event list to an accepted person, a person who declined and a group member without participation', function () {
     $organizer = User::factory()->create();
     $accepted = User::factory()->create();
     $declined = User::factory()->create();
-    $group = listsGroupWith($organizer, [$accepted, $declined]);
+    $uninvolved = User::factory()->create();
+    $group = listsGroupWith($organizer, [$accepted, $declined, $uninvolved]);
     [$event, $roster] = listsEventListIn($group, $organizer, [
         [$accepted, ParticipationStatus::Accepted],
         [$declined, ParticipationStatus::Declined],
     ]);
 
-    $this->actingAs($accepted)->get(route('events.show', $event))
-        ->assertInertia(fn (Assert $page) => $page->component('Events/Show', false)->has('page.lists', 1));
-    $this->actingAs($accepted)->get(route('rosters.show', $roster))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Rosters/Show', false)
-            ->where('page.roster.placement', 'event')
-            ->where('page.roster.event.slug', $event->slug));
+    foreach ([$accepted, $declined, $uninvolved] as $person) {
+        $this->actingAs($person)->get(route('events.show', $event))
+            ->assertInertia(fn (Assert $page) => $page->component('Events/Show', false)->has('page.lists', 1));
+        $this->actingAs($person)->get(route('rosters.show', $roster))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Rosters/Show', false)
+                ->where('page.roster.placement', 'event')
+                ->where('page.roster.event.slug', $event->slug));
+    }
 
-    $this->actingAs($declined)->get(route('events.show', $event))
-        ->assertInertia(fn (Assert $page) => $page->component('Events/Show', false)->has('page.lists', 0));
-    $this->actingAs($declined)->get(route('rosters.show', $roster))->assertNotFound();
+    $this->actingAs(User::factory()->create())->get(route('rosters.show', $roster))->assertNotFound();
 });
 
 it('F-13 shows an event list to a pending participant', function () {
@@ -106,25 +107,24 @@ it('F-13 shows an event list to a pending participant', function () {
     $this->actingAs($pending)->get(route('rosters.show', $roster))->assertOk();
 });
 
-it('F-13 keeps a group member without participation out of every direct event list URL', function () {
+it('F-13 lets a group member without participation open, claim and comment on an event list, while adding and editing stay with the list rules', function () {
     $organizer = User::factory()->create();
     $member = User::factory()->create();
     $group = listsGroupWith($organizer, [$member]);
     [, $roster] = listsEventListIn($group, $organizer);
     $item = RosterItem::factory()->create(['roster_id' => $roster->id]);
 
-    $this->actingAs($member)->get(route('rosters.show', $roster))->assertNotFound();
-    $this->actingAs($member)->post(route('rosters.items.claim.store', [$roster, $item]))->assertForbidden();
-    $this->actingAs($member)->post(route('rosters.comments.store', $roster), ['body' => 'Hi'])->assertForbidden();
-    $this->actingAs($member)->post(route('rosters.items.comments.store', [$roster, $item]), ['body' => 'Hi'])->assertForbidden();
+    $this->actingAs($member)->get(route('rosters.show', $roster))->assertOk();
+    $this->actingAs($member)->post(route('rosters.items.claim.store', [$roster, $item]))->assertSessionHas('success', 'Claim saved');
+    $this->actingAs($member)->post(route('rosters.comments.store', $roster), ['body' => 'Hi'])->assertSessionHasNoErrors();
     $this->actingAs($member)->post(route('rosters.items.store', $roster), ['name' => 'Cake'])->assertForbidden();
     $this->actingAs($member)->patch(route('rosters.update', $roster), ['title' => 'Renamed'])->assertForbidden();
 
-    expect($item->claims()->count())->toBe(0);
-    expect($roster->comments()->count())->toBe(0);
+    expect($item->claims()->where('user_id', $member->id)->count())->toBe(1);
+    expect($roster->comments()->count())->toBe(1);
 });
 
-it('F-13 keeps a group member without participation out of an event list through its share link', function () {
+it('F-13 sends a group member who declined from an event list\'s share link to the list, where they claim through the link', function () {
     $organizer = User::factory()->create();
     $member = User::factory()->create();
     $group = listsGroupWith($organizer, [$member]);
@@ -132,10 +132,10 @@ it('F-13 keeps a group member without participation out of an event list through
     $roster->enableSharing();
     $item = RosterItem::factory()->create(['roster_id' => $roster->id]);
 
-    $this->actingAs($member)->get(route('shared-rosters.show', $roster->share_token))->assertNotFound();
-    $this->actingAs($member)->post(route('shared-rosters.items.claim.store', [$roster->share_token, $item]))->assertNotFound();
+    $this->actingAs($member)->get(route('shared-rosters.show', $roster->share_token))->assertRedirect(route('rosters.show', $roster));
+    $this->actingAs($member)->post(route('shared-rosters.items.claim.store', [$roster->share_token, $item]))->assertSessionHas('success', 'Claim saved');
 
-    expect($item->claims()->count())->toBe(0);
+    expect($item->claims()->where('user_id', $member->id)->count())->toBe(1);
 });
 
 it('F-13 lets the list owner and a group admin see an event list without participation', function () {
@@ -311,23 +311,26 @@ it('F-15 lets an admin claim an item for a member, and the item shows the member
             ->has('page.claim_targets', 3));
 });
 
-it('F-15 shows a pending person the note about accepting instead of the claim action on an event list', function () {
+it('F-15 lets a person with "pending", without participation or who declined claim on an event list', function (?ParticipationStatus $status) {
     $organizer = User::factory()->create();
-    $pending = User::factory()->create();
-    $group = listsGroupWith($organizer, [$pending]);
-    [, $roster] = listsEventListIn($group, $organizer, [[$pending, ParticipationStatus::Pending]]);
+    $person = User::factory()->create();
+    $group = listsGroupWith($organizer, [$person]);
+    [, $roster] = listsEventListIn($group, $organizer, $status === null ? [] : [[$person, $status]]);
     $item = RosterItem::factory()->create(['roster_id' => $roster->id]);
 
-    $this->actingAs($pending)->get(route('rosters.show', $roster))
+    $this->actingAs($person)->get(route('rosters.show', $roster))
         ->assertInertia(fn (Assert $page) => $page
             ->component('Rosters/Show', false)
-            ->where('page.permissions.needs_acceptance', true)
-            ->where('page.permissions.can_claim', false)
-            ->where('page.items.0.can_claim', false));
+            ->missing('page.permissions.needs_acceptance')
+            ->where('page.items.0.can_claim', true));
 
-    $this->actingAs($pending)->post(route('rosters.items.claim.store', [$roster, $item]))->assertForbidden();
-    expect($item->claims()->count())->toBe(0);
-});
+    $this->actingAs($person)->post(route('rosters.items.claim.store', [$roster, $item]))->assertSessionHas('success', 'Claim saved');
+    expect($item->claims()->where('user_id', $person->id)->exists())->toBeTrue();
+})->with([
+    'pending' => [ParticipationStatus::Pending],
+    'without participation' => [null],
+    'declined' => [ParticipationStatus::Declined],
+]);
 
 it('F-15 lets an accepted participant claim on an event list', function () {
     $organizer = User::factory()->create();
@@ -339,17 +342,17 @@ it('F-15 lets an accepted participant claim on an event list', function () {
     $this->actingAs($accepted)->get(route('rosters.show', $roster))
         ->assertInertia(fn (Assert $page) => $page
             ->component('Rosters/Show', false)
-            ->where('page.permissions.needs_acceptance', false)
             ->where('page.items.0.can_claim', true));
 
     $this->actingAs($accepted)->post(route('rosters.items.claim.store', [$roster, $item]))->assertSessionHas('success', 'Claim saved');
     expect($item->claims()->where('user_id', $accepted->id)->exists())->toBeTrue();
 });
 
-it('F-15 lets the organizer claim on an event list only for accepted participants', function () {
+it('F-15 lets the organizer claim on an event list for everyone who may open the event, and for nobody outside it', function () {
     $organizer = User::factory()->create();
     $accepted = User::factory()->create();
     $pending = User::factory()->create();
+    $outsider = User::factory()->create();
     $group = listsGroupWith($organizer, [$accepted, $pending]);
     [, $roster] = listsEventListIn($group, $organizer, [
         [$accepted, ParticipationStatus::Accepted],
@@ -358,14 +361,16 @@ it('F-15 lets the organizer claim on an event list only for accepted participant
     $item = RosterItem::factory()->create(['roster_id' => $roster->id, 'quantity' => 4]);
 
     $this->actingAs($organizer)->post(route('rosters.items.claim.store', [$roster, $item]), ['user_id' => $pending->id, 'quantity' => 1])
-        ->assertForbidden();
+        ->assertSessionHas('success', 'Claim saved');
     $this->actingAs($organizer)->post(route('rosters.items.claim.store', [$roster, $item]), ['user_id' => $accepted->id, 'quantity' => 1])
         ->assertSessionHas('success', 'Claim saved');
+    $this->actingAs($organizer)->post(route('rosters.items.claim.store', [$roster, $item]), ['user_id' => $outsider->id, 'quantity' => 1])
+        ->assertForbidden();
 
     $this->actingAs($organizer)->get(route('rosters.show', $roster))
         ->assertInertia(fn (Assert $page) => $page
             ->component('Rosters/Show', false)
-            ->has('page.claim_targets', 2));
+            ->has('page.claim_targets', 3));
 });
 
 it('F-15 lets a person whose acceptance went back to pending remove their own claim', function () {
@@ -486,6 +491,7 @@ it('F-18: a list manager who may not see the linked poll receives no other peopl
     $poll = Poll::factory()->create(['type' => PollType::Attendance, 'group_id' => $group->id, 'organizer_id' => $groupOwner->id, 'event_id' => $event->id]);
     $option = PollOption::factory()->create(['poll_id' => $poll->id]);
     $option->responses()->create(['user_id' => $absent->id, 'status' => PollResponseStatus::No]);
+    $poll->withdrawals()->create(['user_id' => $listOwner->id]);
     $roster = Roster::factory()->create(['owner_id' => $listOwner->id, 'group_id' => $group->id, 'attendance_poll_option_id' => $option->id]);
     RosterItem::factory()->create(['roster_id' => $roster->id]);
 
@@ -569,7 +575,7 @@ it('F-19 lets a person outside the group claim on an event list through its shar
         ->assertSessionHas('success', 'Claim saved');
 });
 
-it('F-19 keeps a pending participant from claiming on an event list through its share link', function () {
+it('F-19 lets a pending participant claim on an event list through its share link', function () {
     $organizer = User::factory()->create();
     $pending = User::factory()->create();
     $group = listsGroupWith($organizer, [$pending]);
@@ -579,9 +585,9 @@ it('F-19 keeps a pending participant from claiming on an event list through its 
 
     $this->actingAs($pending)->get(route('shared-rosters.show', $roster->share_token))->assertRedirect(route('rosters.show', $roster));
     $this->actingAs($pending)->post(route('shared-rosters.items.claim.store', [$roster->share_token, $item]))
-        ->assertSessionHas('error', 'Accept the event first to claim items.');
+        ->assertSessionHas('success', 'Claim saved');
 
-    expect($item->claims()->count())->toBe(0);
+    expect($item->claims()->where('user_id', $pending->id)->count())->toBe(1);
 });
 
 it('F-19 hides other people\'s email addresses and user IDs on the shared list', function () {
@@ -651,7 +657,7 @@ it('F-14 keeps a plain member from editing or deleting items of another member\'
 });
 
 /**
- * Create a group list owned by a member who has not accepted an event, and an attendance follow-up poll of that event.
+ * Create a group list owned by a member with "pending" for an event, and an attendance follow-up poll of that event.
  *
  * @return array{0: Roster, 1: PollOption, 2: User}
  */
@@ -668,17 +674,18 @@ function listsFollowUpAttendance(): array
     return [$roster, $option, $editor];
 }
 
-it('F-12 F-13 hides attendance days of a follow-up poll from a list editor without acceptance', function () {
-    [$roster, , $editor] = listsFollowUpAttendance();
+it('F-12 F-13 offers the attendance days of a follow-up poll to a list editor with "pending"', function () {
+    [$roster, $option, $editor] = listsFollowUpAttendance();
 
     $this->actingAs($editor)->get(route('rosters.edit', $roster))
-        ->assertInertia(fn (Assert $page) => $page->component('Rosters/Create', false)->has('form.attendance_options', 0));
+        ->assertInertia(fn (Assert $page) => $page->component('Rosters/Create', false)->has('form.attendance_options', 1)->where('form.attendance_options.0.id', $option->id));
     $this->actingAs($editor)->get(route('rosters.show', $roster))
-        ->assertInertia(fn (Assert $page) => $page->component('Rosters/Show', false)->has('page.attendance_options', 0));
+        ->assertInertia(fn (Assert $page) => $page->component('Rosters/Show', false)->has('page.attendance_options', 1));
 });
 
-it('F-12 F-13 rejects an attendance day of a follow-up poll the list editor may not see', function () {
+it('F-12 F-13 rejects an attendance day of a follow-up poll the list editor withdrew from', function () {
     [$roster, $option, $editor] = listsFollowUpAttendance();
+    $option->poll->withdrawals()->create(['user_id' => $editor->id]);
     $item = RosterItem::factory()->create(['roster_id' => $roster->id]);
 
     $this->actingAs($editor)->patch(route('rosters.update', $roster), ['title' => 'Snacks', 'attendance_poll_option_id' => $option->id])
@@ -691,12 +698,9 @@ it('F-12 F-13 rejects an attendance day of a follow-up poll the list editor may 
     expect($roster->fresh()->attendance_poll_option_id)->toBeNull();
 });
 
-it('F-12 offers the follow-up attendance days once the list editor has accepted', function () {
+it('F-12 lets a list editor with "pending" link a follow-up attendance day', function () {
     [$roster, $option, $editor] = listsFollowUpAttendance();
-    $option->poll->event->participations()->where('user_id', $editor->id)->update(['status' => ParticipationStatus::Accepted]);
 
-    $this->actingAs($editor)->get(route('rosters.edit', $roster))
-        ->assertInertia(fn (Assert $page) => $page->has('form.attendance_options', 1)->where('form.attendance_options.0.id', $option->id));
     $this->actingAs($editor)->patch(route('rosters.update', $roster), ['title' => 'Snacks', 'attendance_poll_option_id' => $option->id])
         ->assertRedirect(route('rosters.show', $roster));
 

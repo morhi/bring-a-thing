@@ -130,7 +130,7 @@ it('F-23: a new poll notifies every member except its organizer', function () {
         ->and(notifKinds($first))->toBe([]);
 });
 
-it('F-23: a follow-up poll notifies only accepted participants and managers', function () {
+it('F-23: a follow-up poll notifies every member except its organizer, whatever their participation', function () {
     ['group' => $group, 'owner' => $owner, 'first' => $first, 'second' => $second] = notifGroup();
     $organizer = User::factory()->create();
     $group->addMember($organizer, GroupRole::Member, now());
@@ -145,7 +145,7 @@ it('F-23: a follow-up poll notifies only accepted participants and managers', fu
 
     expect(notifKinds($first))->toBe(['new_poll'])
         ->and(notifKinds($owner))->toBe(['new_poll'])
-        ->and(notifKinds($second))->toBe([])
+        ->and(notifKinds($second))->toBe(['new_poll'])
         ->and(notifKinds($organizer))->toBe([]);
 });
 
@@ -194,16 +194,19 @@ it('F-23: a comment in a list notifies people with a claim on it, except the aut
         ->and(notifKinds($owner))->toBe([]);
 });
 
-it('F-23: a claimant who may no longer see an event list hears nothing about its comments', function () {
-    ['group' => $group, 'owner' => $owner, 'first' => $first] = notifGroup();
-    $event = notifEvent($group, $owner, [[$owner, ParticipationStatus::Accepted], [$first, ParticipationStatus::Declined]]);
+it('F-23: a claimant who declined still hears about an event list\'s comments, one who left the group and may no longer see it does not', function () {
+    ['group' => $group, 'owner' => $owner, 'first' => $first, 'second' => $second] = notifGroup();
+    $event = notifEvent($group, $owner, [[$owner, ParticipationStatus::Accepted], [$first, ParticipationStatus::Declined], [$second, ParticipationStatus::Accepted]]);
     $roster = Roster::factory()->create(['owner_id' => $owner->id, 'group_id' => null, 'event_id' => $event->id]);
-    $item = RosterItem::factory()->create(['roster_id' => $roster->id, 'quantity' => null]);
-    $item->claims()->create(['user_id' => $first->id, 'quantity' => null]);
+    $item = RosterItem::factory()->create(['roster_id' => $roster->id, 'quantity' => 2]);
+    $item->claims()->create(['user_id' => $first->id, 'quantity' => 1]);
+    $item->claims()->create(['user_id' => $second->id, 'quantity' => 1]);
+    $group->members()->detach($second);
 
     $this->actingAs($owner)->post(route('rosters.comments.store', $roster), ['body' => 'Hi'])->assertSessionHas('success');
 
-    expect(notifKinds($first))->toBe([]);
+    expect(notifKinds($first))->toBe(['comment'])
+        ->and(notifKinds($second))->toBe([]);
 });
 
 it('F-23: a claim or release by another person on one\'s behalf notifies that person', function () {

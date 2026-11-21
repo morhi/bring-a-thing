@@ -15,8 +15,6 @@ class RosterPermissionsData extends Data
         public bool $can_duplicate,
         public bool $can_add_items,
         public bool $can_edit_items,
-        public bool $can_claim,
-        public bool $needs_acceptance,
         public bool $can_manage_claims,
         public bool $can_share,
     ) {}
@@ -26,8 +24,7 @@ class RosterPermissionsData extends Data
      *
      * can_edit_items mirrors RosterItemPolicy update and delete, which hold for every item of the list alike (F-14).
      * can_share shows the Share button, matching the sharing routes (F-19).
-     * needs_acceptance replaces the claim action with the note to accept
-     * the event first, for pending participants of an event list.
+     * Claiming needs no permission here: everyone who sees the list claims (F-15).
      */
     public static function forUser(Roster $roster, User $user): self
     {
@@ -37,8 +34,6 @@ class RosterPermissionsData extends Data
             can_duplicate: $user->can('duplicate', $roster),
             can_add_items: $user->can('create', [RosterItem::class, $roster]),
             can_edit_items: $roster->isManagedBy($user),
-            can_claim: $roster->allowsClaimsBy($user),
-            needs_acceptance: $roster->needsAcceptanceBy($user),
             can_manage_claims: $roster->isManagedBy($user),
             can_share: $user->can('update', $roster),
         );

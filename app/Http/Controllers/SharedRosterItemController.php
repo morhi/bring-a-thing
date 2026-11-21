@@ -35,8 +35,6 @@ class SharedRosterItemController extends Controller
             return back();
         }
 
-        abort_if($roster->excludesShareLinkVisitor($user), 404);
-
         $addItem->handle($roster, $draft);
 
         if ($roster->event_id !== null) {

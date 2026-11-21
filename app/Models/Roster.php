@@ -2,8 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\GroupRole;
-use App\Enums\ParticipationStatus;
 use App\Models\Concerns\HasSlug;
 use Database\Factories\RosterFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -176,12 +174,11 @@ class Roster extends Model
     }
 
     /**
-     * Whether the user sees the list by placement: owner, group member, event participant or person with a claim (F-13).
+     * Whether the user sees the list by placement: owner, group member, everyone who may open the event, or person with a claim (F-13).
      *
-     * Event lists are for participants ("accepted" or "pending") only;
-     * whoever manages the list keeps seeing it regardless of their status.
-     * A guest with a grant on the event (F-26, F-27) becomes a participant
-     * the same way as a member, so no extra check is needed here.
+     * An event list shows to everyone the event admits, group members and
+     * guests with a grant alike (F-26, F-27), whatever their participation;
+     * whoever manages the list keeps seeing it.
      */
     public function isVisibleTo(User $user): bool
     {
@@ -190,7 +187,7 @@ class Roster extends Model
         }
 
         if ($this->event_id !== null) {
-            return $this->event->hasParticipant($user);
+            return $this->event->admits($user);
         }
 
         if ($this->group_id !== null) {
@@ -203,9 +200,9 @@ class Roster extends Model
     /**
      * Limit the query to lists the user may open, mirroring isVisibleTo() (F-13).
      *
-     * Event lists need a participation ("accepted" or "pending") or the
-     * event's management; group lists need membership; standalone lists
-     * need ownership or a claim. The owner always sees the list.
+     * Event lists need an event the user may open or the event's
+     * management; group lists need membership; standalone lists need
+     * ownership or a claim. The owner always sees the list.
      *
      * @param  Builder<Roster>  $query
      */
@@ -219,21 +216,7 @@ class Roster extends Model
             ->where('owner_id', $userId)
             ->orWhere(fn (Builder $query) => $query
                 ->whereNotNull('event_id')
-                ->whereHas('event', fn (Builder $event) => $event
-                    ->whereHas('participations', fn (Builder $participation) => $participation
-                        ->where('user_id', $userId)
-                        ->whereIn('status', [ParticipationStatus::Accepted, ParticipationStatus::Pending]))
-                    ->orWhere(fn (Builder $event) => $event
-                        ->where('organizer_id', $userId)
-                        ->whereHas('group.members', $isMember))
-                    ->orWhere(fn (Builder $event) => $event
-                        ->whereNull('group_id')
-                        ->where('organizer_id', $userId))
-                    ->orWhereHas('group', fn (Builder $group) => $group
-                        ->where('owner_id', $userId)
-                        ->orWhereHas('members', fn (Builder $member) => $member
-                            ->whereKey($userId)
-                            ->whereIn('group_user.role', [GroupRole::Owner, GroupRole::Admin])))))
+                ->whereHas('event', fn (Builder $event) => $event->visibleTo($user)))
             ->orWhere(fn (Builder $query) => $query
                 ->whereNull('event_id')
                 ->whereNotNull('group_id')
@@ -281,70 +264,6 @@ class Roster extends Model
     protected function withTasks(Builder $query): void
     {
         $query->whereHas('items', fn (Builder $item) => $item->whereNull('quantity'));
-    }
-
-    /**
-     * Whether the user's participation allows claiming: always, except on event lists where only "accepted" claims (F-15).
-     */
-    public function allowsClaimsBy(User $user): bool
-    {
-        if ($this->event_id === null) {
-            return true;
-        }
-
-        return $this->event->hasAccepted($user);
-    }
-
-    /**
-     * Whether the user sees the list but must accept the event before claiming (F-15).
-     */
-    public function needsAcceptanceBy(User $user): bool
-    {
-        if ($this->event_id === null) {
-            return false;
-        }
-
-        return $this->event->statusOf($user) === ParticipationStatus::Pending;
-    }
-
-    /**
-     * Whether a logged-in visitor of the share link is a group member kept out of this event list (F-13, F-19).
-     *
-     * The share link lets people outside the group take part, including
-     * guests with a grant on the event (F-19, F-26, F-27): the login through
-     * the link grants that access itself, so a grant is no reason to hide the
-     * list. A member of the event's group stays bound to the participation
-     * rules instead, so the link is no way around a decline.
-     */
-    public function excludesShareLinkVisitor(User $user): bool
-    {
-        if ($this->event_id === null) {
-            return false;
-        }
-
-        if ($this->isVisibleTo($user)) {
-            return false;
-        }
-
-        return $this->event->hasInsider($user);
-    }
-
-    /**
-     * Whether a logged-in visitor of the share link may claim on this list (F-15, F-19).
-     *
-     * Outsiders claim through the link; members of an event's group need "accepted" like on the list page.
-     */
-    public function acceptsShareLinkClaimFrom(User $user): bool
-    {
-        if ($this->event_id === null || $this->isManagedBy($user)) {
-            return true;
-        }
-
-        if (! $this->event->hasInsider($user)) {
-            return true;
-        }
-
-        return $this->allowsClaimsBy($user);
     }
 
     /**

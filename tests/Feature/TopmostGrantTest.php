@@ -115,33 +115,38 @@ it('F-27: a poll link password login for a follow-up poll lands on the poll with
     $this->get(route('events.show', $c['other']))->assertNotFound();
 });
 
-it('F-12: a follow-up poll link guest answers at once, but opens another follow-up poll only after accepting', function () {
+it('F-12/F-27: a follow-up poll link guest opens the source event and its poll, and answers the follow-up poll and every other follow-up poll of the source event without accepting', function () {
     $c = linkChain();
     $second = Poll::factory()->create(['group_id' => $c['group']->id, 'organizer_id' => $c['fixed']->organizer_id, 'event_id' => $c['fixed']->id]);
     $option = PollOption::factory()->create(['poll_id' => $c['followUp']->id]);
     $guest = User::factory()->create();
     joinAs($guest, $c['followUp']);
 
+    $this->get(route('events.show', $c['fixed']))->assertOk();
+    $this->get(route('polls.show', $c['poll']))->assertOk();
     $this->post(route('polls.responses.store', [$c['followUp'], $option]), ['status' => 'yes'])->assertRedirect();
 
     expect($option->responses()->where('user_id', $guest->id)->where('status', 'yes')->exists())->toBeTrue();
     expect($c['followUp']->fresh()->audience()->pluck('id'))->toContain($guest->id);
     $this->get(route('polls.show', $c['followUp']))->assertInertia(fn (Assert $page) => $page->where('page.permissions.can_respond', true));
 
-    $this->get(route('polls.show', $second))->assertNotFound();
-    $this->put(route('events.participation.update', $c['fixed']), ['status' => 'accepted']);
+    $secondOption = PollOption::factory()->create(['poll_id' => $second->id]);
     $this->get(route('polls.show', $second))->assertOk();
+    $this->post(route('polls.responses.store', [$second, $secondOption]), ['status' => 'maybe'])->assertSessionHasNoErrors();
+
+    expect($secondOption->responses()->where('user_id', $guest->id)->exists())->toBeTrue()
+        ->and($c['fixed']->fresh()->statusOf($guest))->toBeNull();
 });
 
-it('F-12: the audience note flags a follow-up poll viewer who has not accepted the source event', function () {
+it('F-12: a follow-up poll link guest is asked to accept the source event until they accept it', function () {
     $c = linkChain();
     $guest = User::factory()->create();
     joinAs($guest, $c['followUp']);
 
-    $this->get(route('polls.show', $c['followUp']))->assertInertia(fn (Assert $page) => $page->where('page.answers_without_acceptance', true));
+    $this->get(route('polls.show', $c['followUp']))->assertInertia(fn (Assert $page) => $page->where('page.can_join_source_event', true));
 
-    $this->put(route('events.participation.update', $c['fixed']), ['status' => 'accepted']);
-    $this->get(route('polls.show', $c['followUp']))->assertInertia(fn (Assert $page) => $page->where('page.answers_without_acceptance', false));
+    $this->put(route('events.participation.update', $c['fixed']), ['status' => 'accepted'])->assertSessionHas('success');
+    $this->get(route('polls.show', $c['followUp']))->assertInertia(fn (Assert $page) => $page->where('page.can_join_source_event', false));
 });
 
 it('F-26: a child event link guest opens the parent event and its poll, shows among its guests, and nothing else', function () {
@@ -168,7 +173,7 @@ it('F-26: search, dashboard and group page agree with the items a chain guest ma
     $guest = User::factory()->create();
     joinAs($guest, $c[$shared]);
     $openable = fn (array $keys) => collect($keys)->filter(fn ($key) => $this->get(route($c[$key] instanceof Event ? 'events.show' : 'polls.show', $c[$key]))->status() === 200)->map(fn ($key) => $c[$key]->title)->sort()->values()->all();
-    $keys = ['poll', 'fixed', 'child', 'other'];
+    $keys = ['poll', 'followUp', 'fixed', 'child', 'other'];
 
     $found = collect($this->getJson(route('search', ['q' => 'Chain']))->json('sections'))
         ->flatMap(fn ($section) => in_array($section['type'], ['events', 'polls'], true) ? array_column($section['results'], 'title') : [])
@@ -184,7 +189,8 @@ it('F-26: search, dashboard and group page agree with the items a chain guest ma
         ->where('page.permissions.can_create', false));
     expect(json_encode($response->inertiaProps()))->not->toContain('Chain other');
     expect(collect($response->inertiaProps('page.events'))->pluck('title')->sort()->values()->all())->toBe($openable(['fixed', 'child', 'other']));
-    expect(collect($response->inertiaProps('page.polls'))->pluck('title')->all())->toBe(['Chain poll']);
+    expect(collect($response->inertiaProps('page.polls'))->pluck('title')->sort()->values()->all())->toBe($openable(['poll', 'followUp']))
+        ->and($openable(['followUp']))->toBe(['Chain follow-up']);
     expect($c['group']->hasMember($guest))->toBeFalse();
 })->with(['child event link' => ['child'], 'event fixed from poll link' => ['fixed']]);
 
@@ -256,7 +262,7 @@ it('F-19: a login through the share link keeps the list open, grants the chain a
         $this->assertDatabaseHas('roster_item_claims', ['roster_item_id' => $item->id, 'user_id' => $guest->id]);
     }
 
-    $this->get($from)->assertOk();
+    $this->get($from)->assertRedirect(route('rosters.show', $roster));
     $this->post(route('shared-rosters.items.claim.store', [$roster->share_token, $second]))->assertSessionHas('success', 'Claim saved');
     $this->assertDatabaseHas('roster_item_claims', ['roster_item_id' => $second->id, 'user_id' => $guest->id]);
     $this->post(route('shared-rosters.items.store', $roster->share_token), ['name' => 'Chips'])->assertSessionHas('success');
@@ -285,7 +291,7 @@ it('F-19: a logged-in claim or add through the share link grants the chain and k
     }
 
     expect(grantSet($guest))->toBe(grantKey($c['poll'], $c['child']));
-    $this->get(route('shared-rosters.show', $roster->share_token))->assertOk();
+    $this->get(route('shared-rosters.show', $roster->share_token))->assertRedirect(route('rosters.show', $roster));
     $this->post(route('shared-rosters.items.store', $roster->share_token), ['name' => 'Chips'])->assertSessionHas('success');
     $this->get(route('events.show', $c['child']))->assertOk();
 })->with(['claim', 'add']);

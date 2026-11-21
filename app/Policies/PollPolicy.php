@@ -29,9 +29,8 @@ class PollPolicy
      * Determine whether the user can view the poll.
      *
      * Guests with a grant (F-27, or F-26 through the source event) see it
-     * by Poll::isOpenTo() too. Everyone else sees "Not found" (section 8), so the poll's existence
-     * stays hidden; on a follow-up poll that includes group members who have
-     * not accepted the source event (F-12).
+     * by Poll::isOpenTo() too. Everyone else sees "Not found" (section 8),
+     * so the poll's existence stays hidden.
      */
     public function view(User $user, Poll $poll): Response
     {

@@ -52,7 +52,6 @@ class CompletePendingSharedClaim
                 ? $this->completeAdd($roster, $action, $user)
                 : $this->completeClaim($roster, $action, $user);
 
-            // After the action, because a grant would make the person answer to the event's participation rules.
             // The login itself earns the access, whether or not the action succeeded.
             $this->grantTopmostParent($roster, $user);
 
@@ -113,10 +112,6 @@ class CompletePendingSharedClaim
             return ['error' => __('ui.list.guest.claimGone')];
         }
 
-        if (! $roster->acceptsShareLinkClaimFrom($user) || $roster->excludesShareLinkVisitor($user)) {
-            return ['error' => __('ui.list.claim.acceptFirst')];
-        }
-
         $quantity = $intent['quantity'] ?? null;
 
         try {
@@ -135,7 +130,7 @@ class CompletePendingSharedClaim
 
     /**
      * Add an item draft a guest submitted before logging in, unless the
-     * list stopped accepting additions or hides itself from this person.
+     * list stopped accepting additions.
      *
      * @param  array<string, mixed>  $draft
      * @return array{success?: string, error?: string}
@@ -146,7 +141,7 @@ class CompletePendingSharedClaim
             return [];
         }
 
-        if (! $roster->canBeAddedToByShareLinkVisitor() || $roster->excludesShareLinkVisitor($user)) {
+        if (! $roster->canBeAddedToByShareLinkVisitor()) {
             return ['error' => __('ui.list.guest.addClosed')];
         }
 

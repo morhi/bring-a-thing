@@ -25,7 +25,7 @@ export type ClaimRequest = {
 </script>
 
 <script setup lang="ts">
-import { Check, Clock, CircleHelp, UserPlus } from '@lucide/vue';
+import { Check, CircleHelp, UserPlus } from '@lucide/vue';
 import { computed, nextTick, ref, useId, watch } from 'vue';
 import ClaimBadge from '@/components/app/claim-badge.vue';
 import {
@@ -56,7 +56,6 @@ const props = withDefaults(
         unit?: string | null;
         claims: ClaimEntry[];
         canClaim?: boolean;
-        locked?: boolean;
         candidates?: ClaimCandidate[];
         attendanceWarning?: string | null;
         error?: string | null;
@@ -65,7 +64,6 @@ const props = withDefaults(
     {
         unit: null,
         canClaim: true,
-        locked: false,
         candidates: () => [],
         attendanceWarning: null,
         error: null,
@@ -114,7 +112,6 @@ const showOwnWarning = computed(
     () =>
         !!props.attendanceWarning &&
         props.canClaim &&
-        !props.locked &&
         !ownClaim.value &&
         remaining.value > 0,
 );
@@ -344,14 +341,7 @@ const formLabel = computed(() =>
         </form>
 
         <div v-else class="flex flex-wrap items-center gap-2">
-            <p
-                v-if="locked"
-                class="text-warning flex items-start gap-2 text-sm font-medium"
-            >
-                <Clock class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                <span>{{ t('list.claim.locked') }}</span>
-            </p>
-            <template v-else-if="canClaim">
+            <template v-if="canClaim">
                 <Button
                     v-if="!ownClaim && remaining > 0"
                     type="button"

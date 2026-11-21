@@ -32,7 +32,6 @@ class EventShowData extends Data
         public array $own_claims,
         public array $lists,
         public array $follow_up_polls,
-        public int $follow_up_audience_count,
         public array $child_events,
         public array $comments,
         public EventPermissionsData $permissions,
@@ -45,12 +44,11 @@ class EventShowData extends Data
      * participants lists every group member, with a null status for those
      * without participation, plus former members who keep a status (F-04);
      * a standalone event lists its organizer instead of members (F-29).
-     * Lists are only for participants ("accepted" or "pending"), follow-up
-     * polls only for their audience: "accepted" and managers (F-12);
-     * everyone else gets the key details. follow_up_audience_count feeds
-     * the audience note of "New follow-up poll".
+     * Lists, follow-up polls and child events show to everyone who may open
+     * the event, whatever their participation (F-11 to F-13); a follow-up
+     * poll the person withdrew from stays hidden (F-08).
      * own_claims feeds the decline confirmation. comments is the event's
-     * own thread, only for those who may comment (F-20).
+     * own thread, which everyone who sees the event may read (F-20).
      * Guests with a grant on the event (F-26, F-27) join the participants
      * after the group members. invite_link is only set for managers (F-26).
      */
@@ -70,10 +68,9 @@ class EventShowData extends Data
                 ->map(fn (User $guest) => new ParticipationData($guest->id, $guest->name, null)))
             ->values();
 
-        $isParticipant = $event->hasParticipant($user);
         $followUpPolls = $event->polls
             ->each(fn (Poll $poll) => $poll->setRelation('event', $event)->setRelation('group', $event->group))
-            ->filter(fn (Poll $poll) => $poll->includesMember($user));
+            ->filter(fn (Poll $poll) => $poll->isOpenTo($user));
 
         $permissions = EventPermissionsData::forUser($event, $user);
 
@@ -85,11 +82,10 @@ class EventShowData extends Data
             declined_count: $event->participations->where('status', ParticipationStatus::Declined)->count(),
             participants: $participants->all(),
             own_claims: $event->claimsOf($user)->map(fn (RosterItemClaim $claim) => EventClaimData::fromClaim($claim))->all(),
-            lists: $isParticipant ? $event->rosters->map(fn (Roster $roster) => GroupListData::fromRoster($roster))->all() : [],
+            lists: $event->rosters->map(fn (Roster $roster) => GroupListData::fromRoster($roster))->all(),
             follow_up_polls: $followUpPolls->sortBy(fn (Poll $poll) => $poll->isClosed() ? 1 : 0)->map(fn (Poll $poll) => GroupPollData::fromPoll($poll))->values()->all(),
-            follow_up_audience_count: $event->followUpAudience()->count(),
             child_events: $event->childEvents->sortBy(fn (Event $child) => $child->startsAt()->getTimestamp())->map(fn (Event $child) => GroupEventData::forUser($child, $user))->values()->all(),
-            comments: $permissions->can_comment ? $event->comments->map(fn (Comment $comment) => CommentData::forUser($comment->setRelation('commentable', $event), $user))->all() : [],
+            comments: $event->comments->map(fn (Comment $comment) => CommentData::forUser($comment->setRelation('commentable', $event), $user))->all(),
             permissions: $permissions,
             invite_link: $permissions->can_manage_invite_link ? EntityInviteLinkData::fromEntity($event) : null,
         );

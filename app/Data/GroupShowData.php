@@ -14,7 +14,7 @@ use Spatie\LaravelData\Data;
 
 class GroupShowData extends Data
 {
-    private const array POLL_RELATIONS = ['event.participations', 'event.originPollOption', 'event.parentEvent.originPollOption', 'options.responses', 'options.event', 'withdrawals'];
+    private const array POLL_RELATIONS = ['event.originPollOption', 'event.parentEvent.originPollOption', 'options.responses', 'options.event', 'withdrawals'];
 
     /**
      * @param  array<int, GroupMemberData>  $members
@@ -40,8 +40,7 @@ class GroupShowData extends Data
     /**
      * Build the group page for a member (F-03, F-04, F-06, F-10, F-13).
      *
-     * Polls: open first, newest first; follow-up polls only for their
-     * audience (F-12). Events: upcoming by start, then past with the most
+     * Polls: open first, newest first, follow-up polls included (F-12). Events: upcoming by start, then past with the most
      * recent first. Lists: group lists only, event lists live in the event.
      * Invite link, friend suggestions and other members' emails only reach
      * owners and admins.
@@ -79,7 +78,7 @@ class GroupShowData extends Data
      * Build the restricted group page for a link guest (F-26, F-27).
      *
      * Holds only the polls and events a grant reaches and the lists of
-     * those events by the participation rules of F-13. Members, settings,
+     * those events (F-13). Members, settings,
      * invite link, friends and create actions stay out of the props, so a
      * hidden item or person never reaches the browser. The members are
      * still loaded, since poll counts need the audience.

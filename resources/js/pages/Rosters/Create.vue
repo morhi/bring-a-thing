@@ -80,7 +80,6 @@ const placementOptions = computed<ChoiceOption[]>(() => {
             {
                 value: 'event',
                 title: t('newList.inEvent', { event: props.form.event.title }),
-                hint: t('newList.inEventHint'),
             },
             {
                 value: 'standalone',

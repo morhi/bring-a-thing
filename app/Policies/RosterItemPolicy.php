@@ -34,10 +34,7 @@ class RosterItemPolicy
     }
 
     /**
-     * Determine whether the user can claim (or update their own claim on) the item (F-15).
-     *
-     * On event lists only participants with "accepted" claim; a pending
-     * participant gets the note to accept first.
+     * Determine whether the user can claim (or update their own claim on) the item: everyone who sees the list (F-15).
      */
     public function claim(User $user, RosterItem $item): Response
     {
@@ -45,18 +42,11 @@ class RosterItemPolicy
             return Response::denyAsNotFound();
         }
 
-        if (! $item->roster->allowsClaimsBy($user)) {
-            return Response::deny('Accept the event first to claim items.');
-        }
-
         return Response::allow();
     }
 
     /**
      * Determine whether the user can remove their own claim on the item (F-15).
-     *
-     * Needs no acceptance: a moved event resets acceptances to "pending"
-     * while claims stay, and the person must still be able to let go.
      */
     public function unclaim(User $user, RosterItem $item): bool
     {
@@ -76,7 +66,7 @@ class RosterItemPolicy
     /**
      * Determine whether the user may claim the item specifically for the given target person (F-15).
      *
-     * The target must see the list and, on event lists, have accepted.
+     * The target must see the list.
      */
     public function claimFor(User $user, RosterItem $item, User $target): bool
     {
@@ -84,7 +74,7 @@ class RosterItemPolicy
             return false;
         }
 
-        return $item->roster->isVisibleTo($target) && $item->roster->allowsClaimsBy($target);
+        return $item->roster->isVisibleTo($target);
     }
 
     /**

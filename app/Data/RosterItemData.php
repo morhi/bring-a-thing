@@ -42,22 +42,20 @@ class RosterItemData extends Data
      * Build an item of the list page for the viewing user (F-14, F-15, F-18).
      *
      * An item without a quantity is a task with at most one claimant, so
-     * a claimed task is fully claimed. can_claim combines the list-level
-     * permission with the item's state: a task claimed by someone else
-     * offers no claim. attendance_warning asks for "Claim anyway" when the
+     * a claimed task is fully claimed. can_claim follows the item's state:
+     * a task claimed by someone else offers no claim. attendance_warning asks for "Claim anyway" when the
      * user answered no or nothing for the item's effective attendance day.
      */
-    public static function forUser(RosterItem $item, User $user, bool $userMayClaim, bool $userManagesClaims): self
+    public static function forUser(RosterItem $item, User $user, bool $userManagesClaims): self
     {
         $data = self::build($item, true, $user);
         $attendanceOption = $item->effective_attendance_poll_option;
 
         $data->attendance_day = $attendanceOption ? AttendanceDayData::fromOption($attendanceOption, $user, $userManagesClaims) : null;
         $ownClaim = $item->claims->firstWhere('user_id', $user->getKey());
-        $openToUser = $ownClaim !== null || ! $data->is_fully_claimed;
 
         $data->attendance_warning = $data->attendance_day?->warns($user) ?? false;
-        $data->can_claim = $userMayClaim && $openToUser;
+        $data->can_claim = $ownClaim !== null || ! $data->is_fully_claimed;
         $data->comments = $item->comments->map(fn (Comment $comment) => CommentData::forUser($comment, $user))->all();
 
         return $data;

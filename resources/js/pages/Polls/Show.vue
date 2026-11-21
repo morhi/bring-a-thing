@@ -19,6 +19,7 @@ import {
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import { show as showEvent } from '@/actions/App/Http/Controllers/EventController';
+import { update as updateOwnParticipation } from '@/actions/App/Http/Controllers/EventParticipationController';
 import { show as showGroup } from '@/actions/App/Http/Controllers/GroupController';
 import {
     destroy as revokeInviteLink,
@@ -335,6 +336,78 @@ function showRequestError(errors: Record<string, string>): void {
     toast.error(Object.values(errors)[0] ?? t('group.requestFailed'));
 }
 
+// The first answer in a follow-up poll asks once per visit whether to accept the source event too (F-12)
+const joinPromptOpen = ref(false);
+const joinPromptAnswered = ref(false);
+const pendingAnswer = ref<(() => void) | null>(null);
+const joining = ref(false);
+
+function withJoinPrompt(submit: () => void): void {
+    const isFirstAnswer = Object.keys(props.page.own_answers).length === 0;
+
+    if (
+        !props.page.can_join_source_event ||
+        joinPromptAnswered.value ||
+        !isFirstAnswer
+    ) {
+        submit();
+
+        return;
+    }
+
+    pendingAnswer.value = submit;
+    joinPromptOpen.value = true;
+}
+
+function answerOnly(): void {
+    const submit = pendingAnswer.value;
+
+    joinPromptAnswered.value = true;
+    joinPromptOpen.value = false;
+    pendingAnswer.value = null;
+    submit?.();
+}
+
+function joinAndAnswer(): void {
+    const sourceEvent = poll.value.source_event;
+    const submit = pendingAnswer.value;
+
+    if (!sourceEvent || !submit) {
+        return;
+    }
+
+    router.put(
+        updateOwnParticipation(sourceEvent.slug).url,
+        { status: 'accepted' },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => {
+                joining.value = true;
+            },
+            onFinish: () => {
+                joining.value = false;
+            },
+            onSuccess: () => {
+                joinPromptAnswered.value = true;
+                joinPromptOpen.value = false;
+                pendingAnswer.value = null;
+                submit();
+            },
+            onError: showRequestError,
+        },
+    );
+}
+
+// Closing the prompt without a choice saves nothing and asks again on the next answer
+function onJoinPromptToggle(open: boolean): void {
+    joinPromptOpen.value = open;
+
+    if (!open) {
+        pendingAnswer.value = null;
+    }
+}
+
 function answer(optionId: PollKey, value: PollAnswer): void {
     if (!permissions.value.can_respond) {
         toast.error(t('poll.closedNote'));
@@ -342,6 +415,10 @@ function answer(optionId: PollKey, value: PollAnswer): void {
         return;
     }
 
+    withJoinPrompt(() => submitAnswer(optionId, value));
+}
+
+function submitAnswer(optionId: PollKey, value: PollAnswer): void {
     // Only the page prop reloads, so answering clicks through the grid without a toast per cell
     router.post(
         storeResponse({ poll: poll.value.slug, option: String(optionId) }).url,
@@ -368,6 +445,10 @@ function fillOpenOptions(value: PollAnswer): void {
         return;
     }
 
+    withJoinPrompt(() => submitFillOpen(value));
+}
+
+function submitFillOpen(value: PollAnswer): void {
     router.post(
         fillOpen({ poll: poll.value.slug }).url,
         { status: value },
@@ -758,33 +839,6 @@ const buttonClass = 'h-(--control-height) px-4';
                         {{ t('poll.withdraw') }}
                     </Button>
                 </div>
-            </div>
-
-            <div
-                v-if="poll.source_event"
-                class="bg-primary-soft text-primary-soft-fg flex flex-wrap items-center gap-x-3.5 gap-y-3 rounded-md px-3.5 py-3 text-sm"
-                data-feature="F-12"
-            >
-                <Users class="size-6 flex-none" aria-hidden="true" />
-                <span class="flex min-w-0 flex-1 flex-col gap-px">
-                    <b class="font-semibold">{{
-                        t(
-                            page.answers_without_acceptance
-                                ? 'poll.audienceEventDirect'
-                                : 'newPoll.audienceEvent',
-                            { event: poll.source_event.title },
-                        )
-                    }}</b>
-                    <span>{{
-                        tc('newPoll.audienceEventCount', page.audience_count)
-                    }}</span>
-                </span>
-                <Button as-child variant="secondary" size="sm" class="ml-auto">
-                    <Link :href="showEvent(poll.source_event.slug).url">
-                        {{ t('poll.openEvent') }}
-                        <ChevronRight aria-hidden="true" />
-                    </Link>
-                </Button>
             </div>
 
             <div
@@ -1247,6 +1301,44 @@ const buttonClass = 'h-(--control-height) px-4';
                         data-feature="F-09"
                         @click="confirmFix"
                         >{{ fixLabel }}</Button
+                    >
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog
+            v-if="poll.source_event"
+            :open="joinPromptOpen"
+            @update:open="onJoinPromptToggle"
+        >
+            <DialogContent class="sm:max-w-md" data-feature="F-12">
+                <DialogHeader>
+                    <DialogTitle>{{
+                        t('poll.joinPrompt.title', {
+                            event: poll.source_event.title,
+                        })
+                    }}</DialogTitle>
+                    <DialogDescription>{{
+                        t('poll.joinPrompt.text')
+                    }}</DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        :class="buttonClass"
+                        :disabled="joining"
+                        @click="answerOnly"
+                        >{{ t('poll.joinPrompt.answerOnly') }}</Button
+                    >
+                    <Button
+                        type="button"
+                        size="lg"
+                        :class="buttonClass"
+                        :disabled="joining"
+                        @click="joinAndAnswer"
+                        >{{ t('poll.joinPrompt.join') }}</Button
                     >
                 </DialogFooter>
             </DialogContent>
