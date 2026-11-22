@@ -48,7 +48,7 @@ class PasskeyLoginResponse implements PasskeyLoginResponseContract
 
         $redirect = $this->completePendingSharedClaim->handle($request, $request->user())
             ?? $this->completePendingJoin->handle($request, $request->user())
-            ?? redirect()->route('dashboard');
+            ?? redirect()->intended(route('dashboard'));
 
         return new JsonResponse(['redirect' => $redirect->getTargetUrl()]);
     }

@@ -78,6 +78,18 @@ it('F-01: sends a passkey login to the dashboard', function () {
     expect($response->getData(true))->toBe(['redirect' => route('dashboard')]);
 });
 
+it('F-01: sends a passkey login back to the page the guest was bounced from', function () {
+    $user = User::factory()->create();
+    $request = Request::create(route('passkey.login'), 'POST');
+    $request->setUserResolver(fn () => $user);
+    $request->setLaravelSession(app('session.store'));
+    session(['url.intended' => url('/events/some-event')]);
+
+    $response = app(PasskeyLoginResponse::class)->toResponse($request);
+
+    expect($response->getData(true))->toBe(['redirect' => url('/events/some-event')]);
+});
+
 it('F-02: G-4 a blocked passkey removal redirects back with the message', function () {
     $user = User::factory()->create();
     $passkey = createPasskeyFor($user);

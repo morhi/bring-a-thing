@@ -271,3 +271,39 @@ it('F-01: shows no login link note on a normal visit to the start page', functio
         ->assertOk()
         ->assertInertia(fn ($page) => $page->component('Welcome')->where('welcome.login_link_error', null));
 });
+
+it('F-01: returns to the page a guest was bounced from after a password login', function () {
+    $user = User::factory()->create(['password' => 'correct-password']);
+
+    $this->get('/events/some-event')->assertRedirect(route('login'));
+
+    $this->post(route('login.password'), ['email' => $user->email, 'password' => 'correct-password'])
+        ->assertRedirect(url('/events/some-event'));
+});
+
+it('F-01: returns to the page a guest was bounced from after using a login link, even in another browser', function () {
+    Mail::fake();
+    $user = User::factory()->create();
+
+    $this->get('/events/some-event?tab=chat');
+    $this->post(route('magic-link.store'), ['email' => $user->email]);
+
+    $url = null;
+    Mail::assertQueued(MagicLinkMail::class, function (MagicLinkMail $mail) use (&$url) {
+        $url = $mail->url;
+
+        return true;
+    });
+
+    $this->flushSession();
+
+    $this->get($url)->assertRedirect('/events/some-event?tab=chat');
+    $this->assertAuthenticatedAs($user);
+});
+
+it('F-01: ignores a return target that points to another site', function () {
+    $user = User::factory()->create();
+    $url = URL::temporarySignedRoute('login.consume', now()->addMinutes(30), ['user' => $user->id, 'return_to' => '//evil.example/x']);
+
+    $this->get($url)->assertRedirect(route('dashboard'));
+});

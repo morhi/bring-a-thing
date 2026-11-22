@@ -54,7 +54,7 @@ class AuthenticatedSessionController extends Controller
             return $redirect;
         }
 
-        return redirect()->route('dashboard');
+        return redirect()->intended(route('dashboard'));
     }
 
     /**

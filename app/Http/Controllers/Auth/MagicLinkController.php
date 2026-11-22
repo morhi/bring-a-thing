@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Actions\Auth\CompletePendingJoin;
 use App\Actions\Auth\FindOrCreateUserByEmail;
+use App\Actions\Auth\IntendedPath;
 use App\Actions\Auth\SendMagicLink;
 use App\Actions\Auth\StartLoginWindow;
 use App\Actions\Sharing\CompletePendingSharedClaim;
@@ -41,6 +42,7 @@ class MagicLinkController extends Controller
         SendMagicLink $sendMagicLink,
         StorePendingSharedClaim $storePendingSharedClaim,
         CompletePendingJoin $completePendingJoin,
+        IntendedPath $intendedPath,
     ): RedirectResponse {
         $user = $findOrCreateUser->handle($request->string('email')->value(), $request->string('name')->value() ?: null);
 
@@ -67,6 +69,7 @@ class MagicLinkController extends Controller
             $roster,
             $joinTarget instanceof Group ? $joinTarget : null,
             $joinTarget instanceof Group ? null : $joinTarget,
+            $intendedPath->fromSession($request),
         );
 
         return back()->with('success', __('ui.welcome.login.sentFlash'));
@@ -110,6 +113,7 @@ class MagicLinkController extends Controller
         CompletePendingSharedClaim $completePendingSharedClaim,
         StartLoginWindow $startLoginWindow,
         CompletePendingJoin $completePendingJoin,
+        IntendedPath $intendedPath,
     ): RedirectResponse {
         if (! URL::hasValidSignature($request)) {
             $error = URL::hasCorrectSignature($request) ? LoginLinkError::Expired : LoginLinkError::Invalid;
@@ -137,6 +141,12 @@ class MagicLinkController extends Controller
 
         if ($roster && $roster->owner_id === $user->getKey()) {
             return redirect()->route('rosters.show', $roster);
+        }
+
+        $request->session()->forget('url.intended');
+
+        if ($returnTo = $intendedPath->sanitize($request->query('return_to'))) {
+            return redirect($returnTo);
         }
 
         return redirect()->route('dashboard');

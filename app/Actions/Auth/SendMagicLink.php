@@ -27,9 +27,11 @@ class SendMagicLink
      * (F-04) carries its invite token, so following the link joins the group.
      * An event or poll passed from its invite link (F-26, F-27) carries its
      * token the same way, so following the link grants access to it.
+     * A path passed as `$returnTo` is the page the guest was bounced from;
+     * the login lands there when nothing above applies.
      * Accounts without an email (name-only joiners) receive nothing.
      */
-    public function handle(User $user, ?Roster $landOnRoster = null, ?Group $joinGroup = null, Event|Poll|null $grantAccessTo = null): void
+    public function handle(User $user, ?Roster $landOnRoster = null, ?Group $joinGroup = null, Event|Poll|null $grantAccessTo = null, ?string $returnTo = null): void
     {
         if ($user->email === null) {
             return;
@@ -44,6 +46,7 @@ class SendMagicLink
                 'join' => $joinGroup?->invite_token,
                 'join_event' => $grantAccessTo instanceof Event ? $grantAccessTo->invite_token : null,
                 'join_poll' => $grantAccessTo instanceof Poll ? $grantAccessTo->invite_token : null,
+                'return_to' => $returnTo,
             ]),
         );
 
