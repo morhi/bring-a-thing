@@ -22,6 +22,7 @@ import type {
     PollOptionTotals,
 } from '@/components/app/poll/types';
 import UserAvatar from '@/components/app/user-avatar.vue';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useI18n } from '@/composables/use-i18n';
 import { cn } from '@/lib/utils';
 
@@ -46,6 +47,9 @@ const props = withDefaults(
         editableParticipantIds?: PollKey[];
         // Notes keyed like answers (F-06); the own row edits them, other rows show a marker
         notes?: PollNotes;
+        // Fix mode (F-09): adds the row of checkboxes under the totals
+        selectable?: boolean;
+        selectedOptionIds?: PollKey[];
     }>(),
     {
         bestOptionIds: () => [],
@@ -56,6 +60,8 @@ const props = withDefaults(
         idPrefix: 'poll',
         editableParticipantIds: () => [],
         notes: () => ({}),
+        selectable: false,
+        selectedOptionIds: () => [],
     },
 );
 
@@ -63,6 +69,7 @@ const emit = defineEmits<{
     answer: [optionId: PollKey, answer: PollAnswer];
     answerFor: [participantId: PollKey, optionId: PollKey, answer: PollAnswer];
     editNote: [optionId: PollKey];
+    selectOption: [optionId: PollKey, selected: boolean];
 }>();
 
 defineSlots<{
@@ -73,6 +80,9 @@ defineSlots<{
 const { t, locale } = useI18n();
 
 const bestIds = computed(() => new Set(props.bestOptionIds.map(String)));
+const selectedIds = computed(
+    () => new Set(props.selectedOptionIds.map(String)),
+);
 
 const columns = computed(() =>
     props.options.map((option) => {
@@ -207,6 +217,15 @@ function headerTitle(column: {
         : column.description;
 }
 
+function selectionLabel(column: {
+    description: string;
+    fixed: boolean;
+}): string {
+    const label = t('poll.fix.selectOption', { date: column.description });
+
+    return column.fixed ? `${label} · ${t('poll.fix.alreadyFixed')}` : label;
+}
+
 // Fixed and best stay dominant; the weekend only gets a faint tint so it is easy to find
 function cellTint(column: {
     best: boolean;
@@ -234,15 +253,16 @@ function cellTint(column: {
         data-feature="F-06"
     >
         <!-- Box fits the table, so a few options stay left-aligned instead of stretching -->
-        <!-- The only scroll area of the app; capped in height so the header and total row can stick -->
+        <!-- The only scroll area of the app; capped in height so the header rows can stick -->
         <div
-            class="relative max-h-[75vh] max-w-full min-w-0 overflow-auto overscroll-x-contain pb-3 focus-visible:outline-offset-[-2px]"
+            class="relative max-h-[75vh] max-w-full min-w-0 overflow-auto overscroll-x-contain focus-visible:outline-offset-[-2px]"
             tabindex="0"
             role="region"
             :aria-label="t('poll.grid')"
         >
             <table class="w-max border-separate border-spacing-0 text-sm">
-                <thead class="sticky top-0 z-3">
+                <!-- Opaque base, so rows do not shine through the translucent column tints while scrolling -->
+                <thead class="sticky top-0 z-3 bg-(--box-bg)">
                     <tr>
                         <th
                             scope="col"
@@ -346,8 +366,123 @@ function cellTint(column: {
                             }}</span>
                         </th>
                     </tr>
+                    <tr>
+                        <th
+                            scope="row"
+                            class="border-border-strong bg-surface-muted text-fg-muted sticky left-0 z-2 max-w-[132px] min-w-[104px] border-b py-1.5 pr-2 pl-3 text-left text-[13px] font-semibold shadow-[1px_0_0_var(--border)] sm:max-w-[200px] sm:min-w-[150px] sm:pl-4"
+                        >
+                            {{ t('poll.totals') }}
+                        </th>
+                        <td
+                            v-for="column in columns"
+                            :key="column.key"
+                            :class="
+                                cn(
+                                    'border-border-strong border-b px-0.5 py-1.5 text-center align-top font-semibold whitespace-nowrap tabular-nums',
+                                    monthStarts.has(column.key) &&
+                                        'border-l border-l-(--border)',
+                                    column.fixed || column.best
+                                        ? cellTint(column)
+                                        : column.weekend
+                                          ? 'bg-surface-sunken/60 dark:bg-surface-sunken'
+                                          : 'bg-surface-muted',
+                                )
+                            "
+                        >
+                            <span class="sr-only">
+                                {{
+                                    [
+                                        t('poll.totals.yes', {
+                                            n: column.totals.yes,
+                                        }),
+                                        t('poll.totals.maybe', {
+                                            n: column.totals.maybe,
+                                        }),
+                                        t('poll.totals.no', {
+                                            n: column.totals.no,
+                                        }),
+                                    ].join(', ')
+                                }}
+                            </span>
+                            <!-- Stacked so three counts fit the narrow column -->
+                            <span
+                                aria-hidden="true"
+                                class="flex flex-col items-center gap-0.5"
+                            >
+                                <span
+                                    class="text-fg inline-flex items-center gap-0.5 text-sm"
+                                >
+                                    <Mark
+                                        answer="yes"
+                                        class="size-3.5! [&_svg]:size-2"
+                                    />
+                                    {{ column.totals.yes }}
+                                </span>
+                                <span
+                                    v-if="column.totals.maybe"
+                                    class="text-fg-muted inline-flex items-center gap-0.5 text-[11px]"
+                                >
+                                    <Mark
+                                        answer="maybe"
+                                        class="size-3! border-[1.5px]! [&_svg]:size-2"
+                                    />
+                                    {{ column.totals.maybe }}
+                                </span>
+                                <span
+                                    v-if="showNoTotals"
+                                    class="text-fg-muted inline-flex items-center gap-0.5 text-[11px]"
+                                >
+                                    <Mark
+                                        answer="no"
+                                        class="size-3! [&_svg]:size-2"
+                                    />
+                                    {{ column.totals.no }}
+                                </span>
+                            </span>
+                        </td>
+                    </tr>
+                    <tr v-if="selectable" data-feature="F-09">
+                        <th
+                            scope="row"
+                            class="border-border-strong text-fg-muted sticky left-0 z-2 max-w-[132px] min-w-[104px] border-b bg-(--box-bg) py-1.5 pr-2 pl-3 text-left text-[13px] font-semibold shadow-[1px_0_0_var(--border)] sm:max-w-[200px] sm:min-w-[150px] sm:pl-4"
+                        >
+                            {{ t('poll.fix.select') }}
+                        </th>
+                        <td
+                            v-for="column in columns"
+                            :key="column.key"
+                            :title="
+                                column.fixed
+                                    ? t('poll.fix.alreadyFixed')
+                                    : undefined
+                            "
+                            :class="
+                                cn(
+                                    'border-border-strong border-b px-0.5 py-1.5 text-center align-middle',
+                                    monthStarts.has(column.key) &&
+                                        'border-l border-l-(--border)',
+                                    cellTint(column),
+                                )
+                            "
+                        >
+                            <Checkbox
+                                class="bg-control border-control-border mx-auto"
+                                :model-value="selectedIds.has(column.key)"
+                                :disabled="column.fixed"
+                                :aria-label="selectionLabel(column)"
+                                @update:model-value="
+                                    emit(
+                                        'selectOption',
+                                        column.option.id,
+                                        $event === true,
+                                    )
+                                "
+                            />
+                        </td>
+                    </tr>
                 </thead>
-                <tbody>
+                <!-- The box border closes the last row -->
+                <tbody class="[&>tr:last-child>*]:border-b-0">
                     <tr
                         v-for="participant in participants"
                         :key="participant.id"
@@ -493,83 +628,6 @@ function cellTint(column: {
                         </td>
                     </tr>
                 </tbody>
-                <tfoot class="sticky bottom-0 z-3">
-                    <tr>
-                        <th
-                            scope="row"
-                            class="border-border-strong bg-surface-muted text-fg-muted sticky left-0 z-2 max-w-[132px] min-w-[104px] border-t pt-1.5 pr-2 pb-3 pl-3 text-left text-[13px] font-semibold shadow-[1px_0_0_var(--border)] sm:max-w-[200px] sm:min-w-[150px] sm:pl-4"
-                        >
-                            {{ t('poll.totals') }}
-                        </th>
-                        <td
-                            v-for="column in columns"
-                            :key="column.key"
-                            :class="
-                                cn(
-                                    'border-border-strong border-t px-0.5 pt-1.5 pb-3 text-center align-top font-semibold whitespace-nowrap tabular-nums',
-                                    monthStarts.has(column.key) &&
-                                        'border-l border-l-(--border)',
-                                    column.fixed || column.best
-                                        ? cellTint(column)
-                                        : column.weekend
-                                          ? 'bg-surface-sunken/60 dark:bg-surface-sunken'
-                                          : 'bg-surface-muted',
-                                )
-                            "
-                        >
-                            <span class="sr-only">
-                                {{
-                                    [
-                                        t('poll.totals.yes', {
-                                            n: column.totals.yes,
-                                        }),
-                                        t('poll.totals.maybe', {
-                                            n: column.totals.maybe,
-                                        }),
-                                        t('poll.totals.no', {
-                                            n: column.totals.no,
-                                        }),
-                                    ].join(', ')
-                                }}
-                            </span>
-                            <!-- Stacked so three counts fit the narrow column -->
-                            <span
-                                aria-hidden="true"
-                                class="flex flex-col items-center gap-0.5"
-                            >
-                                <span
-                                    class="text-fg inline-flex items-center gap-0.5 text-sm"
-                                >
-                                    <Mark
-                                        answer="yes"
-                                        class="size-3.5! [&_svg]:size-2"
-                                    />
-                                    {{ column.totals.yes }}
-                                </span>
-                                <span
-                                    v-if="column.totals.maybe"
-                                    class="text-fg-muted inline-flex items-center gap-0.5 text-[11px]"
-                                >
-                                    <Mark
-                                        answer="maybe"
-                                        class="size-3! border-[1.5px]! [&_svg]:size-2"
-                                    />
-                                    {{ column.totals.maybe }}
-                                </span>
-                                <span
-                                    v-if="showNoTotals"
-                                    class="text-fg-muted inline-flex items-center gap-0.5 text-[11px]"
-                                >
-                                    <Mark
-                                        answer="no"
-                                        class="size-3! [&_svg]:size-2"
-                                    />
-                                    {{ column.totals.no }}
-                                </span>
-                            </span>
-                        </td>
-                    </tr>
-                </tfoot>
             </table>
         </div>
     </div>

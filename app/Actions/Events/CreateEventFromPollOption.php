@@ -16,8 +16,8 @@ class CreateEventFromPollOption
      * Create the event for one fixed poll option and derive its participation from the responses (F-09).
      *
      * The event takes the poll's group, standalone for a standalone poll
-     * (F-29), the poll's title and the option's date, or its start and
-     * end instants for a time slot. Yes
+     * (F-29), the given title or else the poll's, and the option's date,
+     * or its start and end instants for a time slot. Yes
      * becomes "accepted", maybe becomes "pending", and no or no response
      * leaves the person without a participation status. Nobody is accepted
      * automatically, so a poll without responses yields an event without
@@ -26,13 +26,13 @@ class CreateEventFromPollOption
      * responses count there (F-12). Closing the poll and marking the
      * option as fixed stay with the caller.
      */
-    public function handle(PollOption $option, ?User $organizer = null): Event
+    public function handle(PollOption $option, ?User $organizer = null, ?string $title = null): Event
     {
         $poll = $option->poll;
 
-        return DB::transaction(function () use ($option, $poll, $organizer) {
+        return DB::transaction(function () use ($option, $poll, $organizer, $title) {
             $event = Event::query()->make([
-                'title' => $poll->title,
+                'title' => filled($title) ? $title : $poll->title,
                 'date' => $option->date?->format('Y-m-d'),
                 'starts_at' => $option->starts_at,
                 'end_date' => $option->ends_at === null ? $option->date?->format('Y-m-d') : null,

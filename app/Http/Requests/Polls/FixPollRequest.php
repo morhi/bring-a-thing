@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Polls;
 
+use App\Models\Event;
 use App\Models\Poll;
 use App\Models\PollOption;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -22,7 +23,8 @@ class FixPollRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * options holds the slugs of one or more options of this poll (F-09).
+     * options holds the slugs of one or more options of this poll; titles optionally
+     * names the events by option slug (F-09).
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -31,7 +33,29 @@ class FixPollRequest extends FormRequest
         return [
             'options' => ['required', 'array', 'min:1'],
             'options.*' => ['required', 'string', 'distinct'],
+            'titles' => ['sometimes', 'array'],
+            'titles.*' => ['nullable', 'string', 'max:'.Event::TITLE_MAX_LENGTH],
         ];
+    }
+
+    /**
+     * Get custom messages; the field reserves one line, which the default sentence exceeds on narrow screens.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['titles.*.max' => __('ui.poll.fix.titleTooLong')];
+    }
+
+    /**
+     * Get custom names for validation errors, so messages never show an option slug.
+     *
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return ['titles.*' => __('ui.poll.fix.titleAttribute')];
     }
 
     /**
@@ -72,6 +96,16 @@ class FixPollRequest extends FormRequest
     public function selectedOptions(): Collection
     {
         return $this->poll()->options()->with('event')->whereIn('slug', (array) $this->input('options'))->get();
+    }
+
+    /**
+     * The entered event titles keyed by option slug; empty ones arrive as null.
+     *
+     * @return array<string, string|null>
+     */
+    public function titles(): array
+    {
+        return $this->validated('titles', []);
     }
 
     /**

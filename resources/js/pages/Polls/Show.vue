@@ -16,7 +16,7 @@ import {
     Users,
 } from '@lucide/vue';
 import { createReusableTemplate } from '@vueuse/core';
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import { show as showEvent } from '@/actions/App/Http/Controllers/EventController';
 import { update as updateOwnParticipation } from '@/actions/App/Http/Controllers/EventParticipationController';
@@ -54,9 +54,9 @@ import ShareDialog from '@/components/app/share-dialog.vue';
 import PollCalendar from '@/components/app/poll-calendar.vue';
 import PollGrid from '@/components/app/poll-grid.vue';
 import NoteDialog from '@/components/app/poll/note-dialog.vue';
+import FixPreview from '@/components/app/poll/fix-preview.vue';
 import {
     dayOf,
-    describeOption,
     formatDate,
     formatInstant,
     timeOf,
@@ -276,8 +276,12 @@ const editableRespondentIds = computed(() =>
         : [],
 );
 
+// Fixing dates (F-09): a table mode that excludes "Edit answers"
+const fixMode = ref(false);
+
 // Forces the table without storing it, so the remembered view stays the viewer's own choice
 function startEditingAnswers(): void {
+    fixMode.value = false;
     editingAnswers.value = true;
     view.value = 'table';
 }
@@ -288,6 +292,7 @@ function chooseView(next: GridView): void {
 
     if (next !== 'table') {
         editingAnswers.value = false;
+        fixMode.value = false;
     }
 }
 
@@ -556,20 +561,72 @@ function withdraw(): void {
     });
 }
 
-// Fixing dates (F-09)
-const fixOpen = ref(false);
 const selected = ref<string[]>([]);
+// Only typed titles are kept, so untouched ones follow the poll title
+const typedTitles = ref<Record<string, string>>({});
+const titleErrors = ref<Record<string, string>>({});
+const fixing = ref(false);
 
-function openFix(): void {
+function startFixing(): void {
     selected.value = [];
-    fixOpen.value = true;
+    typedTitles.value = {};
+    titleErrors.value = {};
+    editingAnswers.value = false;
+    view.value = 'table';
+    fixMode.value = true;
 }
+
+const fixButton = useTemplateRef<InstanceType<typeof Button>>('fixButton');
+
+// Cancel disappears with the preview, so focus goes back to the button that opened it
+function cancelFixing(): void {
+    fixMode.value = false;
+    (fixButton.value?.$el as HTMLElement | undefined)?.focus();
+}
+
+function selectOption(optionId: PollKey, isSelected: boolean): void {
+    const others = selected.value.filter((slug) => slug !== String(optionId));
+
+    selected.value = isSelected ? [...others, String(optionId)] : others;
+}
+
+function titleOf(slug: string): string {
+    return typedTitles.value[slug] ?? poll.value.title;
+}
+
+function setTitle(slug: string, title: string): void {
+    typedTitles.value = { ...typedTitles.value, [slug]: title };
+    delete titleErrors.value[slug];
+}
+
+// Another manager may fix or remove options, or close the poll, while this one selects
+watch(
+    () => poll.value.options,
+    (options) => {
+        selected.value = selected.value.filter((slug) =>
+            options.some((option) => option.slug === slug && !option.is_fixed),
+        );
+    },
+);
+
+watch(
+    () => permissions.value.can_fix,
+    (canFix) => {
+        if (!canFix) {
+            fixMode.value = false;
+        }
+    },
+);
 
 const fixPreview = computed(() =>
     poll.value.options
         .filter((option) => selected.value.includes(option.slug))
         .map((option) => ({
-            option,
+            slug: option.slug,
+            date: dayOf(option),
+            when: optionWhen(option),
+            title: titleOf(option.slug),
+            error: titleErrors.value[option.slug] ?? null,
             accepted: props.page.respondents
                 .filter(
                     (respondent) => respondent.answers[option.slug] === 'yes',
@@ -589,28 +646,44 @@ const fixPreview = computed(() =>
         })),
 );
 
-const fixLabel = computed(() => {
-    if (selected.value.length === 0) {
-        return t('poll.fix.confirmNone');
+// Title errors show at their field; everything else has no field and needs the toast
+function showFixErrors(errors: Record<string, string>): void {
+    const rest = { ...errors };
+
+    selected.value.forEach((slug) => {
+        const key = `titles.${slug}`;
+
+        if (!(key in rest)) {
+            return;
+        }
+
+        titleErrors.value[slug] = rest[key];
+        delete rest[key];
+    });
+
+    if (Object.keys(rest).length) {
+        showRequestError(rest);
     }
-
-    return selected.value.length === 1
-        ? t('poll.fix.confirmOne')
-        : t('poll.fix.confirmMany', { n: selected.value.length });
-});
-
-const fixing = ref(false);
+}
 
 function confirmFix(): void {
-    if (selected.value.length === 0) {
+    if (selected.value.length === 0 || fixing.value) {
         return;
     }
 
+    titleErrors.value = {};
+
     router.post(
         fixPoll(poll.value.slug).url,
-        { options: selected.value },
+        {
+            options: selected.value,
+            titles: Object.fromEntries(
+                selected.value.map((slug) => [slug, titleOf(slug)]),
+            ),
+        },
         {
             preserveScroll: true,
+            preserveState: true,
             onStart: () => {
                 fixing.value = true;
             },
@@ -618,9 +691,9 @@ function confirmFix(): void {
                 fixing.value = false;
             },
             onSuccess: () => {
-                fixOpen.value = false;
+                fixMode.value = false;
             },
-            onError: showRequestError,
+            onError: showFixErrors,
         },
     );
 }
@@ -856,15 +929,6 @@ const outlineClass =
                     >
                         <Button
                             type="button"
-                            v-if="isDateFinder && permissions.can_fix"
-                            data-feature="F-09"
-                            @click="openFix"
-                        >
-                            <Sparkles aria-hidden="true" />
-                            {{ t('poll.actions.fix') }}
-                        </Button>
-                        <Button
-                            type="button"
                             v-if="permissions.can_close"
                             variant="outline"
                             :class="outlineClass"
@@ -1027,6 +1091,21 @@ const outlineClass =
                                     : t('poll.editAnswers')
                             }}
                         </Button>
+                        <Button
+                            v-if="isDateFinder && permissions.can_fix"
+                            ref="fixButton"
+                            type="button"
+                            :variant="fixMode ? 'default' : 'outline'"
+                            size="sm"
+                            class="h-[38px] self-center px-3.5 text-[13px] font-semibold max-sm:w-full"
+                            :aria-pressed="fixMode"
+                            :disabled="fixing"
+                            data-feature="F-09"
+                            @click="fixMode ? (fixMode = false) : startFixing()"
+                        >
+                            <Sparkles class="size-4" aria-hidden="true" />
+                            {{ t('poll.actions.fix') }}
+                        </Button>
                     </div>
                 </div>
 
@@ -1067,9 +1146,12 @@ const outlineClass =
                     :busy="saving"
                     :editable-participant-ids="editableRespondentIds"
                     :notes="notes"
+                    :selectable="fixMode"
+                    :selected-option-ids="selected"
                     @answer="answer"
                     @answer-for="answerFor"
                     @edit-note="editNote"
+                    @select-option="selectOption"
                 >
                     <template
                         v-if="permissions.can_respond && isRespondent"
@@ -1078,6 +1160,16 @@ const outlineClass =
                         <ReuseFillOpen :compact="true" />
                     </template>
                 </PollGrid>
+                <FixPreview
+                    v-if="fixMode"
+                    :id-prefix="`poll-${poll.slug}`"
+                    :entries="fixPreview"
+                    :title-max-length="page.event_title_max_length"
+                    :processing="fixing"
+                    @update:title="setTitle"
+                    @cancel="cancelFixing"
+                    @confirm="confirmFix"
+                />
                 <NoteDialog
                     v-model:open="noteDialogOpen"
                     :poll-slug="poll.slug"
@@ -1150,190 +1242,6 @@ const outlineClass =
                     </li>
                 </ul>
             </SectionBox>
-
-            <Dialog v-model:open="fixOpen">
-                <DialogContent
-                    class="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
-                >
-                    <DialogHeader>
-                        <DialogTitle>{{ t('poll.fix.title') }}</DialogTitle>
-                        <DialogDescription>{{
-                            t('poll.fix.sub')
-                        }}</DialogDescription>
-                    </DialogHeader>
-
-                    <fieldset class="flex flex-col gap-2" data-feature="F-09">
-                        <legend class="text-fg mb-2 text-sm font-semibold">
-                            {{ t('poll.fix.options') }}
-                        </legend>
-                        <label
-                            v-for="option in poll.options"
-                            :key="option.slug"
-                            :class="[
-                                'box has-focus-visible:outline-focus-ring flex flex-wrap items-center gap-3 rounded-md px-3.5 py-2.5 has-focus-visible:outline-2 has-focus-visible:outline-offset-2',
-                                option.is_fixed
-                                    ? 'opacity-70'
-                                    : 'has-checked:border-primary has-checked:bg-primary-soft cursor-pointer',
-                            ]"
-                        >
-                            <input
-                                v-model="selected"
-                                type="checkbox"
-                                class="accent-primary size-6 flex-none"
-                                :value="option.slug"
-                                :disabled="option.is_fixed"
-                            />
-                            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                                <span class="font-semibold">{{
-                                    describeOption(
-                                        {
-                                            date: dayOf(option),
-                                            start: timeOf(option.starts_at),
-                                            end: timeOf(option.ends_at),
-                                            label: option.label,
-                                        },
-                                        locale,
-                                    )
-                                }}</span>
-                                <span class="text-fg-muted text-[13px]">
-                                    {{
-                                        t('poll.totals.yes', {
-                                            n: option.yes_count,
-                                        })
-                                    }},
-                                    {{
-                                        t('poll.totals.maybe', {
-                                            n: option.maybe_count,
-                                        })
-                                    }},
-                                    {{
-                                        t('poll.totals.no', {
-                                            n: option.no_count,
-                                        })
-                                    }}
-                                </span>
-                            </span>
-                            <Badge
-                                v-if="
-                                    !option.is_fixed &&
-                                    page.best_option_slugs.includes(option.slug)
-                                "
-                                >{{ t('poll.best') }}</Badge
-                            >
-                            <Badge v-if="option.is_fixed" variant="secondary">{{
-                                t('poll.fix.alreadyFixed')
-                            }}</Badge>
-                        </label>
-                    </fieldset>
-
-                    <div
-                        class="bg-surface-muted flex flex-col gap-3 rounded-md p-3.5"
-                        aria-live="polite"
-                    >
-                        <p v-if="!fixPreview.length" class="text-fg-muted">
-                            {{ t('poll.fix.previewNone') }}
-                        </p>
-                        <template v-else>
-                            <p>
-                                <b>{{
-                                    fixPreview.length === 1
-                                        ? t('poll.fix.previewOne')
-                                        : t('poll.fix.previewMany', {
-                                              n: fixPreview.length,
-                                          })
-                                }}</b>
-                                {{ t('poll.fix.derived') }}
-                            </p>
-                            <ul class="flex flex-col gap-2.5">
-                                <li
-                                    v-for="entry in fixPreview"
-                                    :key="entry.option.slug"
-                                    class="flex items-start gap-3"
-                                >
-                                    <DateBlock
-                                        :date="dayOf(entry.option)"
-                                        fixed
-                                    />
-                                    <span class="flex min-w-0 flex-col gap-1">
-                                        <span class="font-semibold">{{
-                                            poll.title
-                                        }}</span>
-                                        <span
-                                            class="text-fg-muted text-[13px]"
-                                            >{{
-                                                optionWhen(entry.option)
-                                            }}</span
-                                        >
-                                        <span
-                                            class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]"
-                                        >
-                                            <span
-                                                v-if="entry.accepted.length"
-                                                class="inline-flex items-center gap-2"
-                                            >
-                                                <AvatarStack
-                                                    :people="entry.accepted"
-                                                    :max="5"
-                                                />
-                                                {{
-                                                    t('group.events.accepted', {
-                                                        n: entry.accepted
-                                                            .length,
-                                                    })
-                                                }}
-                                            </span>
-                                            <span
-                                                v-if="entry.pending.length"
-                                                class="inline-flex items-center gap-2"
-                                            >
-                                                <AvatarStack
-                                                    :people="entry.pending"
-                                                    :max="5"
-                                                />
-                                                {{
-                                                    t('group.events.pending', {
-                                                        n: entry.pending.length,
-                                                    })
-                                                }}
-                                            </span>
-                                            <span
-                                                v-if="
-                                                    !entry.accepted.length &&
-                                                    !entry.pending.length
-                                                "
-                                                class="text-fg-soft"
-                                                >{{
-                                                    t('poll.fix.noParticipants')
-                                                }}</span
-                                            >
-                                        </span>
-                                    </span>
-                                </li>
-                            </ul>
-                        </template>
-                    </div>
-
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="lg"
-                            :class="buttonClass"
-                            @click="fixOpen = false"
-                            >{{ t('dialog.cancel') }}</Button
-                        >
-                        <Button
-                            type="button"
-                            size="lg"
-                            :class="buttonClass"
-                            :disabled="!selected.length || fixing"
-                            data-feature="F-09"
-                            @click="confirmFix"
-                            >{{ fixLabel }}</Button
-                        >
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
 
             <Dialog
                 v-if="poll.source_event"

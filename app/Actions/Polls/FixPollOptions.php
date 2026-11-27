@@ -18,15 +18,17 @@ class FixPollOptions
      *
      * Each option becomes an event with participation derived from its
      * responses; the option then counts as fixed through that event. Events
-     * of a follow-up poll attach to the source event (F-12).
+     * of a follow-up poll attach to the source event (F-12). titles names
+     * events by option slug; options without one take the poll's title.
      *
      * @param  Collection<int, PollOption>  $options
+     * @param  array<string, string|null>  $titles
      * @return Collection<int, Event>
      */
-    public function handle(Poll $poll, Collection $options): Collection
+    public function handle(Poll $poll, Collection $options, array $titles = []): Collection
     {
-        return DB::transaction(function () use ($poll, $options) {
-            $events = $options->map(fn (PollOption $option) => $this->createEvent->handle($option->setRelation('poll', $poll)));
+        return DB::transaction(function () use ($poll, $options, $titles) {
+            $events = $options->map(fn (PollOption $option) => $this->createEvent->handle($option->setRelation('poll', $poll), title: $titles[$option->slug] ?? null));
 
             $poll->close();
 

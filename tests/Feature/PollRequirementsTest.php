@@ -319,6 +319,57 @@ it('F-09: a plain member cannot fix dates on someone else\'s poll', function () 
     $this->actingAs($member)->post(route('polls.fix', $poll), ['options' => [$option->slug]])->assertForbidden();
 });
 
+it('F-09: a malformed title is refused and creates nothing', function (bool $isMap) {
+    [, $owner, , $poll] = pollGroup();
+    $option = PollOption::factory()->create(['poll_id' => $poll->id]);
+
+    $this->actingAs($owner)->post(route('polls.fix', $poll), ['options' => [$option->slug], 'titles' => $isMap ? [$option->slug => ['Gig']] : 'Gig'])
+        ->assertSessionHasErrors($isMap ? "titles.{$option->slug}" : 'titles');
+
+    expect(Event::query()->count())->toBe(0)
+        ->and($poll->fresh()->isClosed())->toBeFalse();
+})->with([
+    'titles is not a map' => false,
+    'a title is not a string' => true,
+]);
+
+it('F-09: a title of 256 characters is refused and creates nothing, 255 are accepted', function () {
+    [, $owner, , $poll] = pollGroup();
+    $first = PollOption::factory()->create(['poll_id' => $poll->id, 'date' => '2027-03-01']);
+    $second = PollOption::factory()->create(['poll_id' => $poll->id, 'date' => '2027-03-02']);
+    $fix = fn (string $title) => $this->actingAs($owner)->post(route('polls.fix', $poll), [
+        'options' => [$first->slug, $second->slug],
+        'titles' => [$first->slug => 'Dress rehearsal', $second->slug => $title],
+    ]);
+
+    $fix(str_repeat('ü', 256))->assertSessionHasErrors("titles.{$second->slug}");
+
+    expect(Event::query()->count())->toBe(0)
+        ->and($poll->fresh()->isClosed())->toBeFalse();
+
+    $fix(str_repeat('ü', 255))->assertSessionHasNoErrors();
+
+    expect($second->fresh()->event->title)->toBe(str_repeat('ü', 255));
+});
+
+it('F-09: fixing two options with one changed title and one empty one uses the changed title and the poll title', function () {
+    [, $owner, , $poll] = pollGroup();
+    $poll->update(['title' => 'Gig date']);
+    $first = PollOption::factory()->create(['poll_id' => $poll->id, 'date' => '2027-03-01']);
+    $second = PollOption::factory()->create(['poll_id' => $poll->id, 'date' => '2027-03-02']);
+
+    // Reverse calendar order, so titles mapped by position would swap
+    $this->actingAs($owner)->post(route('polls.fix', $poll), [
+        'options' => [$second->slug, $first->slug],
+        'titles' => [$second->slug => 'Dress rehearsal', $first->slug => ''],
+    ])->assertSessionHasNoErrors()->assertSessionHas('success', 'Dates fixed');
+
+    expect(Event::query()->count())->toBe(2)
+        ->and($second->fresh()->event->title)->toBe('Dress rehearsal')
+        ->and($first->fresh()->event->title)->toBe('Gig date')
+        ->and($poll->fresh()->isClosed())->toBeTrue();
+});
+
 it('F-09: a fixed option cannot be removed and keeps its date and time', function () {
     [, $owner, , $poll] = pollGroup(pollAttributes: ['granularity' => 'hour']);
     $fixed = PollOption::factory()->slot('2027-03-01', '18:00', '20:00')->create(['poll_id' => $poll->id]);

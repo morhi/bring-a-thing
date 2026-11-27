@@ -9,6 +9,7 @@ import { useI18n } from '@/composables/use-i18n';
  * gets `${control}-hint` / `${control}-error`, so the control can reference them through
  * the slot prop `describedBy`. With `group` the label becomes the name of a role="group"
  * wrapper, for controls made of several inputs (choice cards, time segments).
+ * `reserveMessage` keeps the message line free, so an error does not shift the layout.
  */
 const props = withDefaults(
     defineProps<{
@@ -18,8 +19,15 @@ const props = withDefaults(
         error?: string | null;
         required?: boolean;
         group?: boolean;
+        reserveMessage?: boolean;
     }>(),
-    { hint: null, error: null, required: false, group: false },
+    {
+        hint: null,
+        error: null,
+        required: false,
+        group: false,
+        reserveMessage: false,
+    },
 );
 
 const { t } = useI18n();
@@ -69,6 +77,9 @@ const describedBy = computed(() =>
             :id="messageId"
             class="text-fg-soft text-[13px]"
             >{{ hint }}</span
+        >
+        <span v-else-if="reserveMessage" class="text-[13px]" aria-hidden="true"
+            >&nbsp;</span
         >
     </div>
 </template>

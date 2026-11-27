@@ -45,6 +45,8 @@ class Event extends Model
     /** @use HasFactory<EventFactory> */
     use HasEntityInviteLink, HasFactory, HasSlug;
 
+    public const int TITLE_MAX_LENGTH = 255;
+
     /**
      * The guests resolved once per instance, since audience checks run per response.
      *

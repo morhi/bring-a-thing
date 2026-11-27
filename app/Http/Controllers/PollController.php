@@ -171,7 +171,7 @@ class PollController extends Controller
      */
     public function fix(FixPollRequest $request, Poll $poll, FixPollOptions $fixPollOptions, SendInAppNotification $sendNotification, SendFixedDatesMail $sendMail): RedirectResponse
     {
-        $events = $fixPollOptions->handle($poll, $request->selectedOptions());
+        $events = $fixPollOptions->handle($poll, $request->selectedOptions(), $request->titles());
 
         OptionFixed::dispatch($poll->id, $events->pluck('origin_poll_option_id')->all(), $events->pluck('id')->all());
         DashboardChanged::forItem($poll);

@@ -37,6 +37,7 @@ class PollShowData extends Data
         public array $comments,
         public int $unread_count,
         public int $note_max_length,
+        public int $event_title_max_length,
     ) {}
 
     /**
@@ -58,6 +59,7 @@ class PollShowData extends Data
      * by others since the viewer last opened it, all of them if never (F-20).
      * note_max_length caps the notes on options, which every respondent row
      * carries for everyone; a note alone is not an answer (F-06).
+     * event_title_max_length caps the event titles entered while fixing (F-09).
      */
     public static function forUser(Poll $poll, User $user): self
     {
@@ -118,6 +120,7 @@ class PollShowData extends Data
             comments: $poll->comments->map(fn (Comment $comment) => CommentData::forUser($comment->setRelation('commentable', $poll), $user))->all(),
             unread_count: ThreadRead::unreadCount($poll, $user),
             note_max_length: PollOptionNote::MAX_LENGTH,
+            event_title_max_length: Event::TITLE_MAX_LENGTH,
         );
     }
 

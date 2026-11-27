@@ -4,8 +4,8 @@
 
 - **Project:** Bring a Thing
 - **Type:** App
-- **Version:** 1.42
-- **Approved:** 21.11.2026
+- **Version:** 1.43
+- **Approved:** 27.11.2026
 
 ## 2. Goal
 
@@ -172,9 +172,9 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - Each respondent answers each option with yes, maybe or no and can change their answers while the poll is open.
 - Answering works by keyboard: each option is one tab stop, and the arrow keys move between yes, maybe and no and save the selected answer right away.
 - "Fill open" sets yes, maybe or no on every option the person has not answered yet, in one step. Existing answers stay, so the person marks the exceptions first and fills the rest afterwards. In the table view it is a compact button under the own name, in the calendar view it sits in the toolbar next to the view toggle. The control is disabled once every option has an answer. It works in the table and the calendar view and is refused on a closed poll and for people outside the audience, like a single answer.
-- The answers area of the poll page is a plain toolbar with a single card below it. The toolbar carries the title, the count, the response count, "Fill open" (calendar view only), the view toggle styled as tabs and "Edit answers"; the grid or the calendar is the only card, because wide grids need the width.
+- The answers area of the poll page is a plain toolbar with a single card below it. The toolbar carries the title, the count, the response count, "Fill open" (calendar view only), the view toggle styled as tabs, "Edit answers" and, right of it, "Fix date" (F-09); the grid or the calendar is the only card, because wide grids need the width.
 - The view shows a grid with all responses. In the table view, the options with the most yes answers carry the label "Best option". On a tie in yes answers, only the options with the fewest no answers keep the label. Options still tied all carry the label. The calendar view shows each option's yes count and no "Best option" label.
-- The table uses compact columns with a month header row above the day columns. The person's own cell and every cell in "Edit answers" show the vertical answer group (yes, maybe, no) with the note button as fourth button. Other people's answers show as plain icons. The own name cell is top-aligned and carries "Fill open" as a compact button under the name; in the calendar view it stays in the toolbar. The name column and the total row stay sticky. The best options carry a tinted column with a star. Saturday and Sunday columns carry a faint background tint, weaker than the highlight of best and fixed options.
+- The table uses compact columns with a month header row above the day columns. The person's own cell and every cell in "Edit answers" show the vertical answer group (yes, maybe, no) with the note button as fourth button. Other people's answers show as plain icons. The own name cell is top-aligned and carries "Fill open" as a compact button under the name; in the calendar view it stays in the toolbar. The total row sits directly under the date header. The name column, the date header, the total row and the selection row (F-09) stay sticky. The best options carry a tinted column with a star. Saturday and Sunday columns carry a faint background tint, weaker than the highlight of best and fixed options.
 - In the calendar view (week blocks, month cells and day panel) the own answer group has the same four buttons including the note button as in the table. A block or cell too small for the group falls back to the day panel.
 - Both calendar views share one card. Its title shows the month or the week range in bold and the year in regular weight, separated by a space. Previous and next controls sit beside it, with a "go to first option" icon button between them that is disabled while the earliest option is shown. Weekday names are right-aligned, and the grid runs edge to edge inside the card.
 - Month cells show the day number at the top right and the answer totals and the note badge at the top left. On mobile, a month cell gets a border in the colour of the person's own answer.
@@ -251,8 +251,10 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **User goal:** Turn the responses into one or more binding dates, for example three rehearsals out of ten proposals.
 
 **Rules:**
-- Organizer, owner and admins select one or more options of a date finder poll and confirm. The poll closes.
-- Each selected option creates an event (F-10) with the poll's title, the option's date as start date and as end date, the option's time if any, and a reference to the poll.
+- "Fix date" switches to the table and adds a row with one checkbox per option directly under the total row. Options that are already fixed are disabled. Organizer, owner and admins select one or more options of a date finder poll and confirm below the preview of the events to create. The poll closes. "Cancel" changes nothing.
+- "Fix date" and "Edit answers" (F-06) exclude each other, and switching to the calendar view leaves the selection.
+- Each event gets the title entered in the preview. The title field is prefilled with the poll's title, takes at most 255 characters, and an empty field uses the poll's title.
+- Each selected option creates an event (F-10) with this title, the option's date as start date and as end date, the option's time if any, and a reference to the poll.
 - The app derives participation per event from the responses: yes results in "accepted", maybe results in "pending", no or no response results in no participation status.
 - For a follow-up poll (F-12), the events get the source event as their parent event.
 - A fixed option (one that has an event) cannot be removed, and its date and time cannot be changed on the poll.
@@ -262,6 +264,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - An event fixed from an option dated 12.03. has 12.03. as start date and as end date.
 - A person with yes on option A and maybe on option B is "accepted" for event A and "pending" for event B.
 - A person without a response appears as a participant in none of the events.
+- Fixing two options with one changed title and one empty title creates one event with the changed title and one with the poll's title. A title of 256 characters is refused and creates nothing.
 
 #### F-10 Events (Core)
 
@@ -775,7 +778,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - **New group:** name and invitations (F-03, F-04).
 - **Group:** header action bar with "Share" (F-04), members with invite (F-04), polls, upcoming and past events, group lists, actions "New poll", "New event" and "New list". Link guests see a restricted version with the group name and only the items they may open, without members, settings, "Share" and create actions (F-26, F-27).
 - **Group settings:** name, option, membership requests, roles, delete (F-03, F-04).
-- **Poll:** description, response grid, best option, fix dates, "Chat" button, "Share" in the header action bar (F-06, F-07, F-09, F-27).
+- **Poll:** description, response grid, best option, "Fix date" in the answers toolbar, "Chat" button, "Share" in the header action bar (F-06, F-07, F-09, F-27).
 - **Poll edit:** the "New poll" page in edit mode with the same components: title, description, options, close, delete (F-08).
 - **Event:** key details, participation with one's own accept or decline, follow-up polls, child events, lists, "Share" in the header action bar, edit (F-10 to F-12, F-26).
 - **Event edit:** the "New event" page in edit mode with the same components, delete (F-10).

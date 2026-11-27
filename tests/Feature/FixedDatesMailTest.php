@@ -78,6 +78,23 @@ it('F-30: fixing one date queues one mail to each accepted and pending participa
         ->and($none->fresh()->notifications()->count())->toBe(0);
 });
 
+it('F-30: the fixed-dates mail keeps the poll title when an event gets its own title', function () {
+    Mail::fake();
+    ['group' => $group, 'owner' => $owner, 'poll' => $poll] = fixedMailPoll();
+    $option = PollOption::factory()->create(['poll_id' => $poll->id, 'date' => '2027-03-12']);
+    fixedMailResponder($group, $option, PollResponseStatus::Yes);
+
+    $this->actingAs($owner)->post(route('polls.fix', $poll), ['options' => [$option->slug], 'titles' => [$option->slug => 'Dress rehearsal']])->assertSessionHas('success');
+
+    Mail::assertQueuedCount(1);
+    Mail::assertQueued(FixedDatesMail::class, function (FixedDatesMail $mail) {
+        $mail->assertHasSubject(__('Dates fixed: :title', ['title' => 'Gig date'], $mail->locale));
+        expect($mail->render())->not->toContain('Dress rehearsal');
+
+        return true;
+    });
+});
+
 it('F-30: the acting user gets no mail even when they are a participant, and the poll organizer gets one when someone else fixes', function () {
     Mail::fake();
     ['group' => $group, 'owner' => $owner, 'poll' => $poll] = fixedMailPoll();

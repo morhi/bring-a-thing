@@ -1,0 +1,168 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import AvatarStack from '@/components/app/avatar-stack.vue';
+import DateBlock from '@/components/app/date-block.vue';
+import FormField from '@/components/app/form-field.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useI18n } from '@/composables/use-i18n';
+
+type Person = { id: number; name: string | null };
+
+/**
+ * Preview the events the selected options create, with their titles, and confirm (F-09).
+ */
+const props = defineProps<{
+    idPrefix: string;
+    entries: {
+        slug: string;
+        date: string;
+        when: string;
+        title: string;
+        error: string | null;
+        accepted: Person[];
+        pending: Person[];
+    }[];
+    titleMaxLength: number;
+    processing: boolean;
+}>();
+
+const emit = defineEmits<{
+    'update:title': [slug: string, title: string];
+    cancel: [];
+    confirm: [];
+}>();
+
+const { t } = useI18n();
+
+const confirmLabel = computed(() => {
+    if (props.entries.length === 0) {
+        return t('poll.fix.confirmNone');
+    }
+
+    return props.entries.length === 1
+        ? t('poll.fix.confirmOne')
+        : t('poll.fix.confirmMany', { n: props.entries.length });
+});
+</script>
+
+<template>
+    <div class="box flex flex-col gap-4 p-4 sm:p-5" data-feature="F-09">
+        <p aria-live="polite">
+            <span v-if="!entries.length" class="text-fg-muted">{{
+                t('poll.fix.previewNone')
+            }}</span>
+            <template v-else>
+                <b>{{
+                    entries.length === 1
+                        ? t('poll.fix.previewOne')
+                        : t('poll.fix.previewMany', { n: entries.length })
+                }}</b>
+                {{ t('poll.fix.derived') }}
+            </template>
+        </p>
+
+        <ul v-if="entries.length" class="flex flex-col gap-4">
+            <li
+                v-for="entry in entries"
+                :key="entry.slug"
+                class="flex items-start gap-3"
+            >
+                <DateBlock :date="entry.date" fixed />
+                <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <span
+                        :id="`${idPrefix}-fix-when-${entry.slug}`"
+                        class="text-fg-muted text-[13px]"
+                        >{{ entry.when }}</span
+                    >
+                    <div
+                        class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]"
+                    >
+                        <span
+                            v-if="entry.accepted.length"
+                            class="inline-flex items-center gap-2"
+                        >
+                            <AvatarStack :people="entry.accepted" :max="5" />
+                            {{
+                                t('group.events.accepted', {
+                                    n: entry.accepted.length,
+                                })
+                            }}
+                        </span>
+                        <span
+                            v-if="entry.pending.length"
+                            class="inline-flex items-center gap-2"
+                        >
+                            <AvatarStack :people="entry.pending" :max="5" />
+                            {{
+                                t('group.events.pending', {
+                                    n: entry.pending.length,
+                                })
+                            }}
+                        </span>
+                        <span
+                            v-if="
+                                !entry.accepted.length && !entry.pending.length
+                            "
+                            class="text-fg-soft"
+                            >{{ t('poll.fix.noParticipants') }}</span
+                        >
+                    </div>
+                    <FormField
+                        :label="t('poll.fix.titleField')"
+                        :control="`${idPrefix}-fix-title-${entry.slug}`"
+                        :error="entry.error"
+                        reserve-message
+                        class="max-w-md"
+                    >
+                        <template #default="{ id, describedBy, invalid }">
+                            <Input
+                                :id="id"
+                                :model-value="entry.title"
+                                :maxlength="titleMaxLength"
+                                autocomplete="off"
+                                :aria-describedby="
+                                    [
+                                        `${idPrefix}-fix-when-${entry.slug}`,
+                                        describedBy,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' ')
+                                "
+                                :aria-invalid="invalid || undefined"
+                                class="bg-control border-control-border hover:border-fg-soft focus-visible:border-primary-ring h-(--control-height) rounded-(--control-radius) px-3.5 text-[15px]"
+                                @update:model-value="
+                                    emit(
+                                        'update:title',
+                                        entry.slug,
+                                        String($event),
+                                    )
+                                "
+                            />
+                        </template>
+                    </FormField>
+                </div>
+            </li>
+        </ul>
+
+        <div class="flex flex-wrap justify-end gap-2">
+            <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                class="h-(--control-height) px-4"
+                :disabled="processing"
+                @click="emit('cancel')"
+                >{{ t('dialog.cancel') }}</Button
+            >
+            <Button
+                type="button"
+                size="lg"
+                class="h-(--control-height) px-4"
+                :disabled="!entries.length || processing"
+                @click="emit('confirm')"
+                >{{ confirmLabel }}</Button
+            >
+        </div>
+    </div>
+</template>

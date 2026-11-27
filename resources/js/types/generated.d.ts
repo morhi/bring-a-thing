@@ -465,6 +465,7 @@ invite_link: App.Data.EntityInviteLinkData | null,
 comments: App.Data.CommentData[],
 unread_count: number,
 note_max_length: number,
+event_title_max_length: number,
 };
 export type PollsFiltersData = {
 unanswered: boolean,

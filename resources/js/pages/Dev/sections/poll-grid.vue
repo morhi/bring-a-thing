@@ -124,6 +124,13 @@ const emptyTotals: Record<string, PollOptionTotals> = Object.fromEntries(
 );
 
 const lastAnswer = ref('');
+const fixSelection = ref<PollKey[]>(['c']);
+
+function selectOption(optionId: PollKey, selected: boolean): void {
+    const others = fixSelection.value.filter((id) => id !== optionId);
+
+    fixSelection.value = selected ? [...others, optionId] : others;
+}
 
 function answer(optionId: PollKey, value: PollAnswer): void {
     dayAnswers.value = {
@@ -212,6 +219,24 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                     :totals="dayTotals"
                     :current-participant-id="me"
                     closed
+                />
+            </div>
+
+            <div class="flex min-w-0 flex-col gap-3">
+                <h3 class="text-base">
+                    Fix mode: checkbox row under the totals, fixed options
+                    disabled
+                </h3>
+                <PollGrid
+                    :id-prefix="`fixing-${theme}`"
+                    :options="fixedOptions"
+                    :participants="people"
+                    :answers="dayAnswers"
+                    :totals="dayTotals"
+                    :current-participant-id="me"
+                    selectable
+                    :selected-option-ids="fixSelection"
+                    @select-option="selectOption"
                 />
             </div>
 
