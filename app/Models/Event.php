@@ -161,11 +161,12 @@ class Event extends Model
     }
 
     /**
-     * Remove the event's read marks with it: they are polymorphic and have no foreign key (F-20).
+     * Remove the event's comments and read marks with it: they are polymorphic and have no foreign key (F-20).
      */
     protected static function booted(): void
     {
         static::deleting(function (Event $event): void {
+            $event->comments()->delete();
             $event->threadReads()->delete();
         });
     }

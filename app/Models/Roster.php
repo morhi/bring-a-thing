@@ -124,11 +124,14 @@ class Roster extends Model
     }
 
     /**
-     * Remove the list's read marks with it: they are polymorphic and have no foreign key (F-20).
+     * Remove the list's comments, those of its items and its read marks with it: they are polymorphic and have no foreign key (F-20).
      */
     protected static function booted(): void
     {
         static::deleting(function (Roster $roster): void {
+            // The database cascade removes the items without running their hooks.
+            $roster->items()->get()->each(fn (RosterItem $item) => $item->comments()->delete());
+            $roster->comments()->delete();
             $roster->threadReads()->delete();
         });
     }

@@ -12,10 +12,10 @@ class DeleteEvent
     /**
      * Delete the event together with its lists, follow-up polls and child events (F-10).
      *
-     * Child events go first with everything attached to them. Comments are
-     * polymorphic and have no foreign key, so they are removed explicitly;
-     * items, claims, options, responses and participations follow through
-     * their cascading foreign keys.
+     * Child events go first with everything attached to them. Lists, polls and
+     * events are deleted as models, so their hooks remove the polymorphic
+     * records that have no foreign key; items, claims, options, responses and
+     * participations follow through their cascading foreign keys.
      */
     public function handle(Event $event): void
     {
@@ -24,23 +24,9 @@ class DeleteEvent
                 $this->handle($childEvent);
             }
 
-            $event->rosters->each(fn (Roster $roster) => $this->deleteRoster($roster));
+            $event->rosters->each(fn (Roster $roster) => $roster->delete());
             $event->polls->each(fn (Poll $poll) => $poll->delete());
-            $event->comments()->delete();
             $event->delete();
         });
-    }
-
-    /**
-     * Delete a list with the comments on it and on its items.
-     */
-    private function deleteRoster(Roster $roster): void
-    {
-        foreach ($roster->items as $item) {
-            $item->comments()->delete();
-        }
-
-        $roster->comments()->delete();
-        $roster->delete();
     }
 }

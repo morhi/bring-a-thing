@@ -96,6 +96,16 @@ class RosterItem extends Model
     }
 
     /**
+     * Remove the item's comments with it: they are polymorphic and have no foreign key (F-20).
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (RosterItem $item): void {
+            $item->comments()->delete();
+        });
+    }
+
+    /**
      * The item's own comment thread.
      *
      * @return MorphMany<Comment, $this>

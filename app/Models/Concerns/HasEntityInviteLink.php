@@ -27,6 +27,16 @@ trait HasEntityInviteLink
     protected ?Collection $preloadedGrants = null;
 
     /**
+     * Remove the grants on the entity with it: they are polymorphic and have no foreign key (F-26, F-27).
+     */
+    protected static function bootHasEntityInviteLink(): void
+    {
+        static::deleting(function (self $entity): void {
+            $entity->accessGrants()->delete();
+        });
+    }
+
+    /**
      * The grant sources that open this entity, as [morph alias, id] pairs.
      *
      * @return array<int, array{0: string, 1: int}>

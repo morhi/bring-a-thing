@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Groups\DeleteGroup;
 use App\Actions\Groups\InviteMemberToGroup;
 use App\Data\GroupFormData;
 use App\Data\GroupSettingsData;
@@ -108,11 +109,11 @@ class GroupController extends Controller
     /**
      * Delete the group.
      */
-    public function destroy(Group $group): RedirectResponse
+    public function destroy(Group $group, DeleteGroup $deleteGroup): RedirectResponse
     {
         $this->authorize('delete', $group);
 
-        $group->delete();
+        $deleteGroup->handle($group);
 
         return to_route('dashboard')->with('success', __('ui.groupSettings.deleted'));
     }
