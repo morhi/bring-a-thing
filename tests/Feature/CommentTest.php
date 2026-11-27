@@ -131,8 +131,7 @@ it('returns 404 deleting an item comment through the wrong item', function () {
 });
 
 it('broadcasts added and deleted comment events on the roster private channel', function () {
-    config(['broadcasting.default' => 'reverb']);
-    require base_path('routes/channels.php');
+    useReverbBroadcaster();
 
     $owner = User::factory()->create();
     $roster = rosterWithGroupMembers($owner, []);

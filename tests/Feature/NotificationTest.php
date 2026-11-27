@@ -325,9 +325,7 @@ it('F-23: guests cannot reach the notification endpoints and see no unread count
 
 describe('channel authorization', function () {
     beforeEach(function () {
-        // The "null" broadcaster authorizes every channel, so switch to the real driver and re-register the callbacks.
-        config(['broadcasting.default' => 'reverb']);
-        require base_path('routes/channels.php');
+        useReverbBroadcaster();
     });
 
     it('F-23: only the account itself listens on its notification channel', function () {

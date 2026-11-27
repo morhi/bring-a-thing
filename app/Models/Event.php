@@ -244,7 +244,7 @@ class Event extends Model
     {
         $direction = $direction === 'desc' ? 'desc' : 'asc';
 
-        $query->orderByRaw('coalesce('.$query->qualifyColumn('starts_at').', '.$query->qualifyColumn('date').') '.$direction);
+        $query->orderByRaw('coalesce(events.starts_at, events.date) '.$direction);
     }
 
     /**

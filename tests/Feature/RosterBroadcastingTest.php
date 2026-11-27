@@ -6,12 +6,7 @@ use App\Models\Roster;
 use App\Models\User;
 
 beforeEach(function () {
-    // The "null" broadcaster used in testing trivially authorizes every
-    // channel; switch to the real driver so /broadcasting/auth actually
-    // evaluates the channels.php callbacks, then re-register those
-    // callbacks since they were bound to the "null" driver at boot.
-    config(['broadcasting.default' => 'reverb']);
-    require base_path('routes/channels.php');
+    useReverbBroadcaster();
 });
 
 it('authorizes the roster owner on the roster private and presence channels', function () {

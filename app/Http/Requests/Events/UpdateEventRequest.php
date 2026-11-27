@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Events;
 
 use App\Actions\Events\UpdateEvent;
+use App\Models\Event;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
@@ -34,7 +35,10 @@ class UpdateEventRequest extends StoreEventRequest
      */
     public function rules(): array
     {
-        $moved = $this->hasValidStart() && app(UpdateEvent::class)->hasMoved($this->route('event'), Arr::only($this->schedule([
+        /** @var Event $event */
+        $event = $this->route('event');
+
+        $moved = $this->hasValidStart() && app(UpdateEvent::class)->hasMoved($event, Arr::only($this->schedule([
             'date' => $this->string('date')->value(),
             'starts_at' => $this->input('starts_at') ?: null,
         ]), ['date', 'starts_at']));

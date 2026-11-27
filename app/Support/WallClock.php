@@ -18,7 +18,7 @@ class WallClock
      */
     public static function zoneOf(?User $user): string
     {
-        return $user?->timezone ?? self::DEFAULT_ZONE;
+        return $user->timezone ?? self::DEFAULT_ZONE;
     }
 
     /**

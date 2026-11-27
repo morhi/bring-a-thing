@@ -6,7 +6,6 @@ use App\Enums\ParticipationStatus;
 use App\Enums\PollResponseStatus;
 use App\Models\Event;
 use App\Models\EventParticipation;
-use App\Models\Group;
 use App\Models\Poll;
 use App\Models\PollOption;
 use App\Models\Roster;
@@ -15,28 +14,6 @@ use App\Models\RosterItemClaim;
 use App\Models\User;
 use App\Support\WallClock;
 use Inertia\Testing\AssertableInertia as Assert;
-
-/**
- * Create a group with an owner, an admin and the given number of plain members.
- *
- * @return array{0: Group, 1: User, 2: User, 3: array<int, User>}
- */
-function eventGroup(int $memberCount = 2): array
-{
-    $owner = User::factory()->create();
-    $admin = User::factory()->create();
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-    $group->addMember($owner, GroupRole::Owner, now());
-    $group->addMember($admin, GroupRole::Admin, now());
-
-    $members = User::factory()->count($memberCount)->create()->all();
-
-    foreach ($members as $member) {
-        $group->addMember($member, GroupRole::Member, now());
-    }
-
-    return [$group, $owner, $admin, $members];
-}
 
 /**
  * Valid input for the event form.

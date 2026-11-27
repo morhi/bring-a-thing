@@ -20,6 +20,7 @@ class PollOptionController extends Controller
      */
     public function store(StorePollOptionRequest $request, Poll $poll): RedirectResponse
     {
+        /** @var array{date: string, starts_at?: string|null, ends_at?: string|null, label?: string|null} $row */
         $row = $request->safe()->only(['date', 'starts_at', 'ends_at', 'label']);
         $poll->options()->create([
             ...PollOption::scheduleFrom($row, WallClock::zoneOf($request->user())),

@@ -91,6 +91,46 @@ function pollGroup(int $memberCount = 2, array $pollAttributes = []): array
 }
 
 /**
+ * Create a group with an owner, an admin and the given number of plain members.
+ *
+ * @return array{0: Group, 1: User, 2: User, 3: array<int, User>}
+ */
+function eventGroup(int $memberCount = 2): array
+{
+    $owner = User::factory()->create();
+    $admin = User::factory()->create();
+    $group = Group::factory()->create(['owner_id' => $owner->id]);
+    $group->addMember($owner, GroupRole::Owner, now());
+    $group->addMember($admin, GroupRole::Admin, now());
+
+    $members = User::factory()->count($memberCount)->create()->all();
+
+    foreach ($members as $member) {
+        $group->addMember($member, GroupRole::Member, now());
+    }
+
+    return [$group, $owner, $admin, $members];
+}
+
+/**
+ * Switch to the Reverb broadcaster, so channel authorization really runs the channel callbacks.
+ *
+ * The "null" broadcaster authorizes every channel, and the callbacks bound to it at boot need registering again.
+ * Dummy credentials keep the tests independent of the local .env; authorizing signs locally and contacts no server.
+ */
+function useReverbBroadcaster(): void
+{
+    config([
+        'broadcasting.default' => 'reverb',
+        'broadcasting.connections.reverb.key' => 'test-key',
+        'broadcasting.connections.reverb.secret' => 'test-secret',
+        'broadcasting.connections.reverb.app_id' => 'test-app',
+    ]);
+
+    require base_path('routes/channels.php');
+}
+
+/**
  * Add a fresh admin to the group.
  */
 function groupAdminOf(Group $group): User

@@ -51,7 +51,7 @@ class ClaimReleased extends Notification implements InAppNotification
     /**
      * @return array{name: string, item: string}
      */
-    public function params(): array
+    public function params(?User $notifiable = null): array
     {
         return ['name' => $this->actorName(), 'item' => $this->item->name];
     }

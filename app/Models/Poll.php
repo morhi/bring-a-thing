@@ -241,7 +241,7 @@ class Poll extends Model
      */
     public function setAnswerDeadline(?CarbonInterface $deadline, bool $autoClose): void
     {
-        $this->answer_deadline = $deadline?->copy()->utc();
+        $this->answer_deadline = $deadline?->toImmutable()->utc();
         $this->auto_close = $deadline !== null && $autoClose;
     }
 

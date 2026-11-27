@@ -49,7 +49,7 @@ class PollCreated extends Notification implements InAppNotification
     /**
      * @return array{name: string, title: string}
      */
-    public function params(): array
+    public function params(?User $notifiable = null): array
     {
         return ['name' => $this->actorName(), 'title' => $this->poll->title];
     }

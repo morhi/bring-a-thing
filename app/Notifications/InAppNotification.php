@@ -40,7 +40,9 @@ interface InAppNotification
     /**
      * The text placeholders, stored with the notification.
      *
+     * The recipient matters only for placeholders that depend on their settings, such as the time zone.
+     *
      * @return array<string, string|null>
      */
-    public function params(): array;
+    public function params(?User $notifiable = null): array;
 }

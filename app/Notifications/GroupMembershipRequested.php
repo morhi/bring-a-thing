@@ -49,7 +49,7 @@ class GroupMembershipRequested extends Notification implements InAppNotification
     /**
      * @return array{name: string, group: string}
      */
-    public function params(): array
+    public function params(?User $notifiable = null): array
     {
         return ['name' => $this->actorName(), 'group' => $this->group->name];
     }

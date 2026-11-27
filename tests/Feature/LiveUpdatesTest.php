@@ -57,10 +57,7 @@ function authorizeChannel(User $user, string $channelName): int
 
 describe('channel authorization', function () {
     beforeEach(function () {
-        // The "null" broadcaster authorizes every channel, so switch to the real
-        // driver and re-register the callbacks bound to the "null" one at boot.
-        config(['broadcasting.default' => 'reverb']);
-        require base_path('routes/channels.php');
+        useReverbBroadcaster();
     });
 
     it('authorizes group members on the event channel and denies outsiders', function () {
