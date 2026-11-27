@@ -124,6 +124,18 @@ const emptyTotals: Record<string, PollOptionTotals> = Object.fromEntries(
 );
 
 const lastAnswer = ref('');
+const orderedPeople = ref<PollGridParticipant[]>([...people]);
+
+// The own row is pinned, so it stays in front of the reordered ones
+function reorder(participantIds: PollKey[]): void {
+    orderedPeople.value = [
+        people[0],
+        ...participantIds.map((id) =>
+            people.find((person) => person.id === id)!,
+        ),
+    ];
+}
+
 const fixSelection = ref<PollKey[]>(['c']);
 
 function selectOption(optionId: PollKey, selected: boolean): void {
@@ -206,6 +218,39 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                     :best-option-ids="['s1']"
                     :current-participant-id="me"
                     busy
+                />
+            </div>
+
+            <div class="flex min-w-0 flex-col gap-3">
+                <h3 class="text-base">
+                    Row order for editors: drag handles, own row pinned
+                </h3>
+                <PollGrid
+                    :id-prefix="`order-${theme}`"
+                    :options="dayOptions"
+                    :participants="orderedPeople"
+                    :answers="dayAnswers"
+                    :totals="dayTotals"
+                    :current-participant-id="me"
+                    reorderable
+                    :pinned-participant-id="me"
+                    @reorder="reorder"
+                    @answer="answer"
+                />
+            </div>
+
+            <div class="flex min-w-0 flex-col gap-3">
+                <h3 class="text-base">
+                    Own row done: plain icons in its shared place
+                </h3>
+                <PollGrid
+                    :id-prefix="`done-${theme}`"
+                    :options="dayOptions"
+                    :participants="[people[1], people[0], people[2]]"
+                    :answers="dayAnswers"
+                    :totals="dayTotals"
+                    :current-participant-id="me"
+                    own-done
                 />
             </div>
 

@@ -29,6 +29,7 @@ class PollShowData extends Data
         public int $audience_count,
         public bool $can_join_source_event,
         public array $own_answers,
+        public bool $own_done,
         public array $best_option_slugs,
         public bool $show_no_counts,
         public array $fixed_events,
@@ -43,8 +44,10 @@ class PollShowData extends Data
     /**
      * Build the poll page for the given user (F-06 to F-09).
      *
-     * respondents holds one row per person in the poll's audience, with the
-     * current user first, plus former members whose responses stay (F-04).
+     * respondents holds one row per person in the poll's audience plus former
+     * members whose responses stay (F-04), in the shared row order that every
+     * viewer gets; the page pins the own row. own_done is the viewer's own
+     * done flag, which nobody else receives (F-06).
      * On a follow-up poll the audience is everyone who may open the source
      * event, whatever their participation; anyone who left it drops out of
      * the grid and the totals (F-12). can_join_source_event asks a viewer
@@ -63,7 +66,7 @@ class PollShowData extends Data
      */
     public static function forUser(Poll $poll, User $user): self
     {
-        $poll->loadMissing('group.members', 'options.responses.user', 'options.notes', 'options.event', 'event.participations', 'comments.user');
+        $poll->loadMissing('group.members', 'options.responses.user', 'options.notes', 'options.event', 'event.participations', 'comments.user', 'rows');
         $pollData = PollData::fromPoll($poll);
         $optionCount = $poll->options->count();
 
@@ -86,16 +89,8 @@ class PollShowData extends Data
 
         $audience = $poll->audience();
         $permissions = PollPermissionsData::forUser($poll, $user);
-        $formerResponders = $poll->options
-            ->flatMap(fn (PollOption $option) => $option->responses)
-            ->filter(fn (PollResponse $response) => $poll->countsResponseFrom($response->user_id))
-            ->reject(fn (PollResponse $response) => $audience->contains('id', $response->user_id))
-            ->map(fn (PollResponse $response) => $response->user)
-            ->filter()
-            ->unique('id');
 
-        $respondents = $audience->concat($formerResponders)
-            ->sortBy(fn (User $person) => $person->id === $user->id ? 0 : 1)
+        $respondents = $poll->rowPeople()->toBase()
             ->map(fn (User $person) => new PollRespondentData(
                 user_id: $person->id,
                 name: $person->name,
@@ -103,8 +98,7 @@ class PollShowData extends Data
                 notes: $notesByUser->get($person->id, []),
                 is_complete: count($answersByUser->get($person->id, [])) >= $optionCount,
                 in_audience: $audience->contains('id', $person->id),
-            ))
-            ->values();
+            ));
 
         return new self(
             poll: $pollData,
@@ -112,6 +106,7 @@ class PollShowData extends Data
             audience_count: $audience->count(),
             can_join_source_event: self::canJoinSourceEvent($poll, $user),
             own_answers: $answersByUser->get($user->id, []),
+            own_done: $poll->rows->firstWhere('user_id', $user->id)?->done_at !== null,
             best_option_slugs: $poll->bestOptions()->pluck('slug')->all(),
             show_no_counts: $poll->bestIsDecidedByNoAnswers(),
             fixed_events: $poll->fixedEvents()->with('group')->get()->map(fn (Event $event) => EventSummaryData::fromEvent($event))->all(),

@@ -5,7 +5,6 @@ use App\Enums\ParticipationStatus;
 use App\Enums\PollResponseStatus;
 use App\Models\Event;
 use App\Models\EventParticipation;
-use App\Models\Group;
 use App\Models\PollResponse;
 use App\Models\PollWithdrawal;
 use App\Models\Roster;
@@ -186,14 +185,3 @@ it('F-11: withdrawing from an event is refused for its managers, on a past event
         return $user;
     },
 ]);
-
-/**
- * Add a fresh admin to the group.
- */
-function groupAdminOf(Group $group): User
-{
-    $admin = User::factory()->create();
-    $group->addMember($admin, GroupRole::Admin, now());
-
-    return $admin;
-}

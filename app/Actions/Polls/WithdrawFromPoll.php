@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 class WithdrawFromPoll
 {
     /**
-     * Delete the person's responses and notes on the poll and record the withdrawal (F-08).
+     * Delete the person's responses, notes and row on the poll and record the withdrawal (F-08).
      *
      * The responses go, so totals and the best option no longer count them;
      * the withdrawal keeps the poll off the person's dashboard (F-22).
@@ -30,6 +30,7 @@ class WithdrawFromPoll
                 ->where('user_id', $person->getKey())
                 ->whereIn('poll_option_id', $optionIds)
                 ->delete();
+            $poll->rows()->where('user_id', $person->getKey())->delete();
 
             $poll->withdrawals()->firstOrCreate(['user_id' => $person->getKey()]);
         });

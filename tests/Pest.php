@@ -91,6 +91,17 @@ function pollGroup(int $memberCount = 2, array $pollAttributes = []): array
 }
 
 /**
+ * Add a fresh admin to the group.
+ */
+function groupAdminOf(Group $group): User
+{
+    $admin = User::factory()->create();
+    $group->addMember($admin, GroupRole::Admin, now());
+
+    return $admin;
+}
+
+/**
  * Record answers on an option, one per given user.
  *
  * @param  array<int, User>  $users

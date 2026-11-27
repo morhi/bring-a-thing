@@ -5,6 +5,7 @@ import {
     ArrowLeft,
     CalendarDays,
     Check,
+    CheckCheck,
     ChevronDown,
     ChevronRight,
     Clock,
@@ -43,6 +44,11 @@ import {
     store as storeResponse,
     storeFor as storeResponseFor,
 } from '@/actions/App/Http/Controllers/PollResponseController';
+import {
+    markDone,
+    reopenDone,
+    reorder,
+} from '@/actions/App/Http/Controllers/PollRowController';
 import { dashboard } from '@/routes';
 import ChatButton from '@/components/app/chat-button.vue';
 import ChatDock from '@/components/app/chat-dock.vue';
@@ -296,21 +302,43 @@ function chooseView(next: GridView): void {
     }
 }
 
-// The own row always comes first so it can be answered; others only appear once they answered, or all of them while editing
-const rows = computed<PollGridParticipant[]>(() => {
-    const own = props.page.respondents.find(
-        (respondent) => respondent.user_id === currentUserId.value,
-    );
-    const shown = editableRespondentIds.value.length
-        ? props.page.respondents.filter(
-              (respondent) => respondent.in_audience || hasAnswered(respondent),
-          )
-        : answered.value;
-    const others = shown
-        .filter((respondent) => respondent.user_id !== currentUserId.value)
-        .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
+// A dropped order shows right away; the server's order takes over once the request is over
+const pendingOrder = ref<number[] | null>(null);
 
-    return [...(own ? [own] : []), ...others].map((respondent) => ({
+// The moved people trade the slots they already hold, as the server saves it
+const sharedRespondents = computed(() => {
+    const respondents = props.page.respondents;
+    const byId = new Map(respondents.map((person) => [person.user_id, person]));
+    const moved = (pendingOrder.value ?? []).filter((id) => byId.has(id));
+    const movedIds = new Set(moved);
+    let next = 0;
+
+    return respondents.map((person) =>
+        movedIds.has(person.user_id) ? byId.get(moved[next++])! : person,
+    );
+});
+
+// The own row comes first while there is something to answer; done or closed, it takes its shared place (F-06)
+const pinnedRowId = computed(() =>
+    isOpen.value && !props.page.own_done ? currentUserId.value : null,
+);
+
+// The own row always shows; others only appear once they answered, or all of them while editing
+const rows = computed<PollGridParticipant[]>(() => {
+    const isEditing = editableRespondentIds.value.length > 0;
+    const shown = sharedRespondents.value.filter(
+        (respondent) =>
+            respondent.user_id === currentUserId.value ||
+            hasAnswered(respondent) ||
+            (isEditing && respondent.in_audience),
+    );
+    const isPinned = (respondent: App.Data.PollRespondentData) =>
+        respondent.user_id === pinnedRowId.value;
+
+    return [
+        ...shown.filter(isPinned),
+        ...shown.filter((respondent) => !isPinned(respondent)),
+    ].map((respondent) => ({
         id: respondent.user_id,
         name: respondent.name,
     }));
@@ -532,6 +560,71 @@ function answerFor(
     );
 }
 
+// Beside validation errors, a refused or lost request needs a toast too, so the rows never fail silently
+function showRequestFailure(): false {
+    toast.error(t('group.requestFailed'));
+
+    return false;
+}
+
+const rowVisit = {
+    only: ['page'],
+    preserveScroll: true,
+    preserveState: true,
+    onError: showRequestError,
+    onHttpException: showRequestFailure,
+    onNetworkError: showRequestFailure,
+};
+
+let latestReorder = 0;
+
+function reorderRows(participantIds: PollKey[]): void {
+    const request = ++latestReorder;
+    const people = participantIds.map(Number);
+
+    pendingOrder.value = people;
+
+    router.put(
+        reorder(poll.value.slug).url,
+        { people },
+        {
+            ...rowVisit,
+            // A newer drop cancels this visit and must keep its own order on screen
+            onFinish: () => {
+                if (request === latestReorder) {
+                    pendingOrder.value = null;
+                }
+            },
+        },
+    );
+}
+
+const togglingDone = ref(false);
+
+function toggleDone(): void {
+    if (togglingDone.value) {
+        return;
+    }
+
+    const options = {
+        ...rowVisit,
+        onStart: () => {
+            togglingDone.value = true;
+        },
+        onFinish: () => {
+            togglingDone.value = false;
+        },
+    };
+
+    if (props.page.own_done) {
+        router.delete(reopenDone(poll.value.slug).url, options);
+
+        return;
+    }
+
+    router.post(markDone(poll.value.slug).url, {}, options);
+}
+
 function close(): void {
     router.post(
         closePoll(poll.value.slug).url,
@@ -738,6 +831,29 @@ function deleteComment(id: number): void {
     });
 }
 
+// A reload under a dragged row would pull the list apart, so it waits for the drop
+let isDraggingRow = false;
+let isReloadWaiting = false;
+
+function reloadPage(): void {
+    if (isDraggingRow) {
+        isReloadWaiting = true;
+
+        return;
+    }
+
+    isReloadWaiting = false;
+    router.reload({ only: ['page'] });
+}
+
+function setDraggingRow(active: boolean): void {
+    isDraggingRow = active;
+
+    if (!active && isReloadWaiting) {
+        reloadPage();
+    }
+}
+
 // Live updates (F-21): every change reloads the page prop; a deleted poll sends people back
 useEcho<{ deleted?: boolean }>(
     `poll.${props.page.poll.id}`,
@@ -759,7 +875,7 @@ useEcho<{ deleted?: boolean }>(
             return;
         }
 
-        router.reload({ only: ['page'] });
+        reloadPage();
     },
 );
 
@@ -1066,6 +1182,36 @@ const outlineClass =
                             :compact="false"
                         />
                         <Button
+                            v-if="
+                                view === 'table' &&
+                                permissions.can_respond &&
+                                isRespondent
+                            "
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="h-[38px] self-center px-3.5 text-[13px] font-semibold max-sm:w-full"
+                            :disabled="togglingDone"
+                            data-feature="F-06"
+                            @click="toggleDone"
+                        >
+                            <Pencil
+                                v-if="page.own_done"
+                                class="size-4"
+                                aria-hidden="true"
+                            />
+                            <CheckCheck
+                                v-else
+                                class="size-4"
+                                aria-hidden="true"
+                            />
+                            {{
+                                page.own_done
+                                    ? t('poll.done.reopen')
+                                    : t('poll.done.mark')
+                            }}
+                        </Button>
+                        <Button
                             v-if="permissions.can_edit_answers"
                             type="button"
                             :variant="editingAnswers ? 'default' : 'outline'"
@@ -1148,6 +1294,11 @@ const outlineClass =
                     :notes="notes"
                     :selectable="fixMode"
                     :selected-option-ids="selected"
+                    :reorderable="permissions.can_reorder"
+                    :pinned-participant-id="pinnedRowId"
+                    :own-done="page.own_done"
+                    @reorder="reorderRows"
+                    @dragging="setDraggingRow"
                     @answer="answer"
                     @answer-for="answerFor"
                     @edit-note="editNote"
@@ -1186,7 +1337,11 @@ const outlineClass =
                 <EmptyState
                     v-if="!answered.length"
                     :title="t('poll.empty.title')"
-                    :text="t('poll.empty.text')"
+                    :text="
+                        page.own_done
+                            ? t('poll.empty.textDone')
+                            : t('poll.empty.text')
+                    "
                 />
                 <div
                     v-else-if="missing.length"

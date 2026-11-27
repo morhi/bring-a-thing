@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -140,6 +141,16 @@ class Poll extends Model
     public function options(): HasMany
     {
         return $this->hasMany(PollOption::class)->orderByRaw('coalesce(poll_options.starts_at, poll_options.date)')->orderBy('id');
+    }
+
+    /**
+     * The saved positions and done flags of the person rows (F-06).
+     *
+     * @return HasMany<PollRow, $this>
+     */
+    public function rows(): HasMany
+    {
+        return $this->hasMany(PollRow::class);
     }
 
     /**
@@ -471,6 +482,38 @@ class Poll extends Model
             ->toBase()
             ->concat($this->guests())
             ->values();
+    }
+
+    /**
+     * Everyone with a row in the grid, in the shared order (F-06).
+     *
+     * That is the audience plus former members whose responses stay (F-04).
+     * People without a saved position follow the placed ones by name.
+     *
+     * @return EloquentCollection<int, User>
+     */
+    public function rowPeople(): EloquentCollection
+    {
+        $this->loadMissing('options.responses.user', 'rows');
+        $audience = $this->audience();
+        $formerResponders = $this->options
+            ->flatMap(fn (PollOption $option) => $option->responses)
+            ->filter(fn (PollResponse $response) => $this->countsResponseFrom($response->user_id))
+            ->reject(fn (PollResponse $response) => $audience->contains('id', $response->user_id))
+            ->map(fn (PollResponse $response) => $response->user)
+            ->filter()
+            ->unique('id');
+        $positions = $this->rows->pluck('position', 'user_id');
+
+        return new EloquentCollection($audience->concat($formerResponders)
+            // Transliterated and lowercased, so "anna" and "Ärger" sort where a reader looks for them
+            ->sortBy(fn (User $person) => [
+                $positions->get($person->getKey()) ?? PHP_INT_MAX,
+                Str::lower(Str::ascii((string) $person->name)),
+                $person->getKey(),
+            ])
+            ->values()
+            ->all());
     }
 
     /**

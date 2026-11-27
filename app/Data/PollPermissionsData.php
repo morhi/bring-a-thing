@@ -19,6 +19,7 @@ class PollPermissionsData extends Data
         public bool $can_view_group,
         public bool $can_withdraw,
         public bool $can_edit_answers,
+        public bool $can_reorder,
     ) {}
 
     /**
@@ -32,6 +33,7 @@ class PollPermissionsData extends Data
      * for guests who reach the poll through a grant, who open the
      * restricted group page (F-26, F-27). can_withdraw shows "Withdraw" (F-08).
      * can_edit_answers offers "Edit answers" in the table (F-06).
+     * can_reorder shows the drag handles, also on a closed poll (F-06).
      */
     public static function forUser(Poll $poll, User $user): self
     {
@@ -49,6 +51,7 @@ class PollPermissionsData extends Data
             can_view_group: $poll->group !== null && $user->can('view', $poll->group),
             can_withdraw: $user->can('withdraw', $poll),
             can_edit_answers: $user->can('editAnswers', $poll),
+            can_reorder: $canEdit,
         );
     }
 }

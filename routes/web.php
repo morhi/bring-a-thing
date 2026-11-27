@@ -29,6 +29,7 @@ use App\Http\Controllers\PollController;
 use App\Http\Controllers\PollInviteLinkController;
 use App\Http\Controllers\PollOptionController;
 use App\Http\Controllers\PollResponseController;
+use App\Http\Controllers\PollRowController;
 use App\Http\Controllers\PollsController;
 use App\Http\Controllers\RosterCommentController;
 use App\Http\Controllers\RosterController;
@@ -171,6 +172,9 @@ Route::middleware('auth')->group(function () {
     Route::put('/polls/{poll}/options/{option}/responses/note', [PollResponseController::class, 'note'])->name('polls.responses.note');
     Route::post('/polls/{poll}/options/{option}/responses/{member}', [PollResponseController::class, 'storeFor'])->name('polls.responses.store-for');
     Route::post('/polls/{poll}/responses/fill-open', [PollResponseController::class, 'fillOpen'])->name('polls.responses.fill-open');
+    Route::put('/polls/{poll}/rows/order', [PollRowController::class, 'reorder'])->name('polls.rows.reorder');
+    Route::post('/polls/{poll}/done', [PollRowController::class, 'markDone'])->name('polls.done.store');
+    Route::delete('/polls/{poll}/done', [PollRowController::class, 'reopenDone'])->name('polls.done.destroy');
 });
 
 // Component catalogue for developers; never registered outside local.

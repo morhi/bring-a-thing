@@ -547,3 +547,38 @@
         }
     }
 }
+
+/* The ghost that follows a finger while dragging a table row: only its first cell, outside the table on <body>.
+   Sortable sets width and opacity inline; a full-width ghost could widen the page. */
+tr.sortable-fallback {
+    display: flex;
+    width: max-content !important;
+    opacity: 1 !important;
+    font-size: var(--text-sm);
+}
+
+tr.sortable-fallback > td {
+    display: none;
+}
+
+tr.sortable-fallback > th {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin-left: var(--ghost-offset);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background-color: var(--surface-raised);
+    box-shadow: var(--elevation-md);
+}
+
+/* The drop placeholder of a dragged table row. The tint lies over an opaque base, so the sticky cell hides what scrolls under it */
+tbody tr.sortable-ghost > * {
+    background-color: var(--box-bg);
+    background-image: linear-gradient(var(--primary-soft), var(--primary-soft));
+}
+
+tbody tr.sortable-ghost > * > * {
+    opacity: 0.4;
+}

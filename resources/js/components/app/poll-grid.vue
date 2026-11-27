@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { CalendarCheck, Star } from '@lucide/vue';
-import { computed } from 'vue';
+import { CalendarCheck, GripVertical, Star } from '@lucide/vue';
+import { computed, nextTick, useTemplateRef, watch } from 'vue';
 import Mark from '@/components/app/mark.vue';
 import PollAnswerCell from '@/components/app/poll-answer-cell.vue';
 import {
@@ -24,12 +24,13 @@ import type {
 import UserAvatar from '@/components/app/user-avatar.vue';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useI18n } from '@/composables/use-i18n';
+import { useRowSorting } from '@/composables/use-row-sorting';
 import { cn } from '@/lib/utils';
 
 const props = withDefaults(
     defineProps<{
         options: PollGridOption[];
-        // Rows in display order; the caller puts the current person first
+        // Rows in display order; the caller decides whether the current person is pinned first
         participants: PollGridParticipant[];
         answers: PollAnswers;
         totals: Record<string, PollOptionTotals>;
@@ -50,6 +51,12 @@ const props = withDefaults(
         // Fix mode (F-09): adds the row of checkboxes under the totals
         selectable?: boolean;
         selectedOptionIds?: PollKey[];
+        // Shared row order (F-06): adds a drag handle that also takes the arrow keys
+        reorderable?: boolean;
+        // This row stays where it is: no handle, and no row moves in front of it
+        pinnedParticipantId?: PollKey | null;
+        // The own row is done (F-06), so it reads like everyone else's
+        ownDone?: boolean;
     }>(),
     {
         bestOptionIds: () => [],
@@ -62,6 +69,9 @@ const props = withDefaults(
         notes: () => ({}),
         selectable: false,
         selectedOptionIds: () => [],
+        reorderable: false,
+        pinnedParticipantId: null,
+        ownDone: false,
     },
 );
 
@@ -70,6 +80,9 @@ const emit = defineEmits<{
     answerFor: [participantId: PollKey, optionId: PollKey, answer: PollAnswer];
     editNote: [optionId: PollKey];
     selectOption: [optionId: PollKey, selected: boolean];
+    // The unpinned rows in their new order
+    reorder: [participantIds: PollKey[]];
+    dragging: [active: boolean];
 }>();
 
 defineSlots<{
@@ -170,6 +183,70 @@ const isCurrent = (participant: PollGridParticipant): boolean =>
     props.currentParticipantId !== null &&
     String(participant.id) === String(props.currentParticipantId);
 
+// The own row takes answers directly until it is done or the poll takes none
+const isAnswering = (participant: PollGridParticipant): boolean =>
+    isCurrent(participant) && !props.closed && !props.ownDone;
+
+const isPinned = (participant: PollGridParticipant): boolean =>
+    props.pinnedParticipantId !== null &&
+    String(participant.id) === String(props.pinnedParticipantId);
+
+function moveRow(from: number, to: number): void {
+    const ids = props.participants
+        .filter((participant) => !isPinned(participant))
+        .map((participant) => participant.id);
+
+    if (to < 0 || to >= ids.length) {
+        return;
+    }
+
+    const [moved] = ids.splice(from, 1);
+    ids.splice(to, 0, moved);
+    emit('reorder', ids);
+}
+
+function moveByKey(participant: PollGridParticipant, step: -1 | 1): void {
+    const from = props.participants
+        .filter((row) => !isPinned(row))
+        .findIndex((row) => row.id === participant.id);
+
+    moveRow(from, from + step);
+}
+
+const head = useTemplateRef<HTMLTableSectionElement>('head');
+const body = useTemplateRef<HTMLTableSectionElement>('body');
+
+useRowSorting(body, () => props.reorderable, {
+    move: moveRow,
+    dragging: (active) => emit('dragging', active),
+});
+
+// Moving a row in the DOM drops focus, so the focused handle gets it back after a new order renders
+watch(
+    () => props.participants.map((participant) => participant.id).join(),
+    async () => {
+        const focused = document.activeElement;
+
+        if (
+            !(focused instanceof HTMLElement) ||
+            !body.value?.contains(focused)
+        ) {
+            return;
+        }
+
+        await nextTick();
+        focused.focus();
+
+        if (!focused.hasAttribute('data-row-handle')) {
+            return;
+        }
+
+        // Focusing counts a row under the sticky header as visible, so the scroll margin keeps the handle below it
+        focused.style.scrollMarginTop = `${Math.ceil(head.value?.getBoundingClientRect().height ?? 0)}px`;
+        focused.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    },
+);
+
 function answerOf(
     participant: PollGridParticipant,
     optionId: PollKey,
@@ -262,7 +339,7 @@ function cellTint(column: {
         >
             <table class="w-max border-separate border-spacing-0 text-sm">
                 <!-- Opaque base, so rows do not shine through the translucent column tints while scrolling -->
-                <thead class="sticky top-0 z-3 bg-(--box-bg)">
+                <thead ref="head" class="sticky top-0 z-3 bg-(--box-bg)">
                     <tr>
                         <th
                             scope="col"
@@ -482,10 +559,15 @@ function cellTint(column: {
                     </tr>
                 </thead>
                 <!-- The box border closes the last row -->
-                <tbody class="[&>tr:last-child>*]:border-b-0">
+                <tbody ref="body" class="[&>tr:last-child>*]:border-b-0">
                     <tr
                         v-for="participant in participants"
                         :key="participant.id"
+                        :data-sortable-row="
+                            reorderable && !isPinned(participant)
+                                ? ''
+                                : undefined
+                        "
                         :class="
                             isCurrent(participant) ? 'bg-surface-raised' : ''
                         "
@@ -495,10 +577,12 @@ function cellTint(column: {
                             :class="
                                 cn(
                                     'border-border sticky left-0 z-2 max-w-[132px] min-w-[104px] border-b py-1.5 pr-2 pl-3 text-left font-semibold shadow-[1px_0_0_var(--border)] sm:max-w-[200px] sm:min-w-[150px] sm:pl-4',
-                                    // The own cells are tall from the stacked answers, so the name starts at the top
                                     isCurrent(participant)
-                                        ? 'bg-surface-raised pt-2.5 align-top'
+                                        ? 'bg-surface-raised'
                                         : 'bg-(--box-bg)',
+                                    // Answer groups make the cells tall, so the name starts at the top
+                                    isAnswering(participant) &&
+                                        'pt-2.5 align-top',
                                 )
                             "
                         >
@@ -513,15 +597,20 @@ function cellTint(column: {
                                     class="max-sm:hidden"
                                 />
                                 <span
-                                    class="min-w-0 truncate"
+                                    class="min-w-0 flex-1"
                                     :title="displayName(participant)"
                                 >
-                                    {{ displayName(participant) }}
-                                    <span
-                                        v-if="isCurrent(participant)"
-                                        class="text-fg-soft font-normal"
-                                        >({{ t('group.member.you') }})</span
-                                    >
+                                    <!-- Only the name truncates, so "(you)" stays readable -->
+                                    <span class="flex min-w-0 gap-1">
+                                        <span class="truncate">{{
+                                            displayName(participant)
+                                        }}</span>
+                                        <span
+                                            v-if="isCurrent(participant)"
+                                            class="text-fg-soft flex-none font-normal"
+                                            >({{ t('group.member.you') }})</span
+                                        >
+                                    </span>
                                     <span
                                         v-if="
                                             isEditable(participant) &&
@@ -533,10 +622,36 @@ function cellTint(column: {
                                         }}</span
                                     >
                                 </span>
+                                <!-- Behind the name, so a row without a handle needs no empty slot; the margins take room from the padding -->
+                                <!-- A span, because a button does not start a drag in every browser -->
+                                <span
+                                    v-if="reorderable && !isPinned(participant)"
+                                    role="button"
+                                    tabindex="0"
+                                    data-row-handle
+                                    class="text-fg-soft hover:bg-surface-muted hover:text-fg focus-visible:outline-focus-ring -mr-2 -ml-1 inline-flex h-9 w-6 flex-none cursor-grab touch-none items-center justify-center rounded-md select-none focus-visible:outline-offset-[-2px] active:cursor-grabbing"
+                                    :aria-label="
+                                        t('poll.rows.move', {
+                                            name: displayName(participant),
+                                        })
+                                    "
+                                    @keydown.up.prevent="
+                                        moveByKey(participant, -1)
+                                    "
+                                    @keydown.down.prevent="
+                                        moveByKey(participant, 1)
+                                    "
+                                >
+                                    <GripVertical
+                                        class="size-4"
+                                        aria-hidden="true"
+                                    />
+                                </span>
                             </span>
                             <div
                                 v-if="
                                     isCurrent(participant) &&
+                                    !ownDone &&
                                     $slots['own-actions']
                                 "
                                 class="mt-1.5 max-w-[112px] sm:max-w-[176px]"
@@ -557,7 +672,7 @@ function cellTint(column: {
                         >
                             <!-- Stacked so the three choices and the note button keep 36px targets in the narrow column -->
                             <PollAnswerCell
-                                v-if="isCurrent(participant) && !closed"
+                                v-if="isAnswering(participant)"
                                 :answer="
                                     answerOf(participant, column.option.id)
                                 "
