@@ -654,7 +654,7 @@ events: App.Data.DashboardEventData[],
 };
 }
 namespace Enums {
-export type CredentialHint = 'email' | 'no_email';
+export type CredentialHint = 'email';
 export type DashboardPollStatus = 'answered' | 'partial' | 'unanswered';
 export type DashboardWaitingKind = 'poll' | 'event';
 export type GroupJoinMethod = 'invite' | 'link';

@@ -8,5 +8,4 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 enum CredentialHint: string
 {
     case Email = 'email';
-    case NoEmail = 'no_email';
 }

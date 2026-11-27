@@ -1,22 +1,14 @@
 <script setup lang="ts">
 import { Link, http } from '@inertiajs/vue3';
 import { InfoIcon, XIcon } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { toast } from 'vue-sonner';
 import dismissCredentialHint from '@/actions/App/Http/Controllers/CredentialHintController';
 import { edit as editSettings } from '@/actions/App/Http/Controllers/SettingsController';
 import { useI18n } from '@/composables/use-i18n';
 
-const props = defineProps<{ hint: App.Enums.CredentialHint }>();
-
 const { t } = useI18n();
 const hidden = ref(false);
-
-const text = computed(() =>
-    props.hint === 'email'
-        ? t('credentialHint.email')
-        : t('credentialHint.noEmail'),
-);
 
 async function dismissHint(): Promise<void> {
     hidden.value = true;
@@ -44,7 +36,7 @@ async function dismissHint(): Promise<void> {
     >
         <InfoIcon class="mt-2.5 size-4 shrink-0 sm:mt-0" aria-hidden="true" />
         <span class="flex flex-col gap-0.5 py-1.5 sm:flex-row sm:gap-2 sm:py-0">
-            <span>{{ text }}</span>
+            <span>{{ t('credentialHint.email') }}</span>
             <Link
                 :href="editSettings.url()"
                 class="font-medium whitespace-nowrap underline underline-offset-2"

@@ -44,7 +44,7 @@ it('F-06: an admin sets maybe for a member without answers and it counts in tota
             ->where('page.permissions.can_edit_answers', true)
             ->where('page.respondents', fn ($respondents) => collect($respondents)->contains(fn ($row) => $row['user_id'] === $member->id && $row['answers'] === [] && $row['in_audience'])));
 
-    $this->actingAs($admin)->post(route('polls.responses.store-for', [$poll, $first, $member]), ['status' => 'maybe'])
+    $this->actingAs($admin)->post(route('polls.responses.store-for', [$poll, $first, $member]), ['status' => 'maybe', 'note' => 'depends on work'])
         ->assertSessionHas('success', 'Answer saved for '.$member->name);
 
     expect($first->responses()->where('user_id', $member->id)->value('status'))->toBe(PollResponseStatus::Maybe);
@@ -117,9 +117,9 @@ it('F-06: on a follow-up poll every member of the audience is a target, whatever
     $poll = Poll::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id, 'event_id' => $event->id]);
     $option = PollOption::factory()->create(['poll_id' => $poll->id]);
 
-    $this->actingAs($owner)->post(route('polls.responses.store-for', [$poll, $option, $member]), ['status' => 'maybe'])->assertSessionHasNoErrors();
-    $this->actingAs($owner)->post(route('polls.responses.store-for', [$poll, $option, $declined]), ['status' => 'maybe'])->assertSessionHasNoErrors();
-    $this->actingAs($owner)->post(route('polls.responses.store-for', [$poll, $option, $former]), ['status' => 'maybe'])->assertSessionHasErrors('status');
+    $this->actingAs($owner)->post(route('polls.responses.store-for', [$poll, $option, $member]), ['status' => 'maybe', 'note' => 'depends on work'])->assertSessionHasNoErrors();
+    $this->actingAs($owner)->post(route('polls.responses.store-for', [$poll, $option, $declined]), ['status' => 'maybe', 'note' => 'depends on work'])->assertSessionHasNoErrors();
+    $this->actingAs($owner)->post(route('polls.responses.store-for', [$poll, $option, $former]), ['status' => 'maybe', 'note' => 'depends on work'])->assertSessionHasErrors('status');
 
     expect($option->responses()->pluck('user_id')->all())->toEqualCanonicalizing([$member->id, $declined->id]);
 });

@@ -24,8 +24,10 @@ const props = withDefaults(
         notes?: PollOptionNote[];
         // Several options in one bubble, each under its heading; replaces notes
         groups?: NoteGroup[] | null;
+        // Keeps the wrapper without notes, so a first note never remounts the slot and drops its focus
+        keepMounted?: boolean;
     }>(),
-    { notes: () => [], groups: null },
+    { notes: () => [], groups: null, keepMounted: false },
 );
 
 const { t } = useI18n();
@@ -89,8 +91,12 @@ function focusOut(event: FocusEvent): void {
 </script>
 
 <template>
-    <TooltipProvider v-if="hasNotes" :delay-duration="150">
-        <Tooltip v-model:open="open" disable-closing-trigger>
+    <TooltipProvider v-if="hasNotes || keepMounted" :delay-duration="150">
+        <Tooltip
+            :open="open && hasNotes"
+            disable-closing-trigger
+            @update:open="open = $event"
+        >
             <TooltipTrigger as-child>
                 <div v-bind="$attrs" @focusin="focusIn" @focusout="focusOut">
                     <slot />

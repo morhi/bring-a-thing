@@ -74,3 +74,10 @@ export type PollRowMove = {
     target: PollKey;
     place: 'before' | 'after';
 };
+
+// A maybe that waits for its note; submit saves the answer together with it (F-06)
+export type MaybeNoteRequest = {
+    title: string;
+    text: string;
+    submit: (note: string) => void;
+};

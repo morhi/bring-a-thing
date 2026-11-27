@@ -11,14 +11,6 @@ it('F-02: shares the email hint with an account that has no password and no pass
         ->assertInertia(fn (Assert $page) => $page->where('credentialHint', 'email'));
 });
 
-it('F-02: shares the no-email variant with a name-only account', function () {
-    $user = User::factory()->create(['email' => null, 'password' => null]);
-
-    $this->actingAs($user)
-        ->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page->where('credentialHint', 'no_email'));
-});
-
 it('F-02: shares no hint when :dataset', function (string $case) {
     $user = match ($case) {
         'dismissed' => User::factory()->create(['password' => null, 'credential_hint_dismissed_at' => now()]),

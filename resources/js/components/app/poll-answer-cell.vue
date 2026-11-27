@@ -1,8 +1,15 @@
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core';
 import { RadioGroupItem, RadioGroupRoot } from 'reka-ui';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowRef, useId, watch } from 'vue';
 import Mark from '@/components/app/mark.vue';
 import type { PollAnswer } from '@/components/app/poll/types';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useI18n } from '@/composables/use-i18n';
 import { cn } from '@/lib/utils';
 
@@ -26,6 +33,8 @@ const props = withDefaults(
         locked?: boolean;
         // Tints the whole pill in the answer colour, so a picked answer reads at a glance
         tinted?: boolean;
+        // Whether a note is saved for this answer; without one, maybe asks for it first (F-06)
+        hasNote?: boolean;
     }>(),
     {
         answer: null,
@@ -37,10 +46,15 @@ const props = withDefaults(
         stacked: false,
         locked: false,
         tinted: false,
+        hasNote: false,
     },
 );
 
-const emit = defineEmits<{ 'update:answer': [answer: PollAnswer] }>();
+const emit = defineEmits<{
+    'update:answer': [answer: PollAnswer];
+    // Maybe was picked without a note; the caller asks for one and saves both together
+    needsNote: [];
+}>();
 
 defineSlots<{
     // Extra control after the choices, like the note button; arrow keys skip it
@@ -90,8 +104,62 @@ function choose(value: unknown): void {
         return;
     }
 
+    // Arrow keys also land here, so only an explicit pick asks for the note; until then the answer stays
+    if (needsNote(next)) {
+        return;
+    }
+
     pending.value = next;
     emit('update:answer', next);
+}
+
+const needsNote = (value: PollAnswer): boolean =>
+    value === 'maybe' && !props.hasNote;
+
+// Reka clicks a radio that gets focus while an arrow key is held, which must not count as a pick
+let isArrowKeyHeld = false;
+
+useEventListener('keyup', () => {
+    isArrowKeyHeld = false;
+});
+
+// Click, tap and Space arrive as a click; Reka swallows Enter, so it is bound on its own
+function pick(value: PollAnswer): void {
+    if (
+        !needsNote(value) ||
+        isArrowKeyHeld ||
+        props.locked ||
+        props.disabled ||
+        value === shown.value
+    ) {
+        return;
+    }
+
+    emit('needsNote');
+}
+
+const noteHintId = useId();
+
+// Keyboard focus on a maybe that is not saved yet shows how to pick it
+const hintAnchor = shallowRef<HTMLElement>();
+
+function showHint(event: FocusEvent, value: PollAnswer): void {
+    const target = event.target as HTMLElement;
+
+    if (
+        !needsNote(value) ||
+        props.locked ||
+        value === shown.value ||
+        !target.matches(':focus-visible')
+    ) {
+        return;
+    }
+
+    hintAnchor.value = target;
+}
+
+function hideHint(): void {
+    hintAnchor.value = undefined;
 }
 
 // Idle choices take the answer colour on hover and a stronger tint while pressed
@@ -131,6 +199,7 @@ function arrowSelect(event: KeyboardEvent): void {
     const index = props.choices.indexOf(current);
     const length = props.choices.length;
 
+    isArrowKeyHeld = true;
     choose(props.choices[(index + step + length) % length]);
 }
 </script>
@@ -160,6 +229,15 @@ function arrowSelect(event: KeyboardEvent): void {
             :value="value"
             :data-answer="value"
             :aria-label="t(`poll.answer.${value}`)"
+            :aria-describedby="
+                needsNote(value) && !locked && shown !== value
+                    ? noteHintId
+                    : undefined
+            "
+            @click="pick(value)"
+            @keydown.enter="pick(value)"
+            @focus="showHint($event, value)"
+            @blur="hideHint"
             :class="
                 cn(
                     'group relative grid shrink-0 place-items-center rounded-full p-0',
@@ -194,6 +272,24 @@ function arrowSelect(event: KeyboardEvent): void {
             />
         </RadioGroupItem>
         <slot />
+        <span :id="noteHintId" class="sr-only">{{
+            t('poll.maybeNote.keyHint')
+        }}</span>
+        <!-- Anchored to the focused radio from outside, so showing it never remounts or moves the radios -->
+        <TooltipProvider
+            v-if="hintAnchor && needsNote('maybe') && shown !== 'maybe'"
+        >
+            <Tooltip :open="true">
+                <TooltipTrigger
+                    as="span"
+                    class="hidden"
+                    :reference="hintAnchor"
+                />
+                <TooltipContent side="top" :collision-padding="8">
+                    {{ t('poll.maybeNote.keyHint') }}
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
     </RadioGroupRoot>
     <Mark
         v-else

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from '@/composables/use-i18n';
 
 const props = defineProps<{
@@ -7,6 +7,8 @@ const props = defineProps<{
     editable: boolean;
     personName: string;
     maxLength: number;
+    // The pixel size of the name above, so the role always matches it; tables use 14px
+    fontSize?: number;
 }>();
 
 const emit = defineEmits<{
@@ -17,6 +19,14 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+
+const size = computed(() => props.fontSize ?? 14);
+
+// Below md the field renders at 16px, or iOS zooms into it, and shrinks back to the name size from the left edge
+const sizeStyle = computed(() => ({
+    '--role-size': `${size.value}px`,
+    '--role-scale': String(size.value / 16),
+}));
 
 const draft = ref(props.role ?? '');
 // A value on its way to the server counts as the stored one, so leaving the field again sends nothing
@@ -103,22 +113,21 @@ onBeforeUnmount(() => setEditing(false));
 <template>
     <!-- One fixed height in every state, so rows never move -->
     <span
-        class="text-fg-muted relative block h-5 min-w-0 text-xs leading-5 font-normal"
+        class="text-fg-muted relative block h-5 min-w-0 text-(length:--role-size) leading-5 font-normal"
+        :style="sizeStyle"
         data-feature="F-35"
     >
         <template v-if="editable">
             <!-- Sized by the stored role, so typing never changes a column width -->
-            <span
-                class="invisible block truncate text-base/5 md:text-xs/5"
-                aria-hidden="true"
-                >{{ role || t('role.add') }}</span
-            >
-            <!-- 16px below md, or iOS zooms into the focused field -->
+            <span class="invisible block truncate" aria-hidden="true">{{
+                role || t('role.add')
+            }}</span>
+            <!-- Below md every box value is divided by the scale, so the scaled field covers exactly the box it has above md -->
             <input
                 v-model="draft"
                 type="text"
                 data-role-field
-                class="placeholder:text-fg-soft hover:bg-surface-muted focus:bg-control focus:text-fg focus-visible:outline-focus-ring absolute inset-y-0 -left-1 w-[calc(100%+0.5rem)] min-w-0 cursor-text rounded-sm bg-transparent px-1 text-base/5 text-ellipsis placeholder:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] md:text-xs/5"
+                class="placeholder:text-fg-soft hover:bg-surface-muted focus:bg-control focus:text-fg focus-visible:outline-focus-ring absolute top-0 -left-1 h-5 w-[calc(100%+0.5rem)] min-w-0 cursor-text rounded-sm bg-transparent px-1 text-(length:--role-size) leading-5 text-ellipsis placeholder:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] max-md:h-[calc(1.25rem/var(--role-scale))] max-md:w-[calc((100%+0.5rem)/var(--role-scale))] max-md:origin-top-left max-md:scale-(--role-scale) max-md:rounded-[calc(0.25rem/var(--role-scale))] max-md:px-[calc(0.25rem/var(--role-scale))] max-md:text-base max-md:leading-[calc(1.25rem/var(--role-scale))] max-md:focus-visible:outline-[length:calc(2px/var(--role-scale))] max-md:focus-visible:outline-offset-[calc(-2px/var(--role-scale))]"
                 :maxlength="maxLength"
                 :placeholder="t('role.add')"
                 :aria-label="t('role.label', { name: personName })"

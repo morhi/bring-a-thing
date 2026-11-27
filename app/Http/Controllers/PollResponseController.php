@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Polls\FillOpenOptions;
+use App\Actions\Polls\SaveAnswer;
+use App\Actions\Polls\SaveNote;
 use App\Enums\PollResponseStatus;
 use App\Events\DashboardChanged;
 use App\Events\PollResponseUpdated;
@@ -21,16 +23,13 @@ class PollResponseController extends Controller
     /**
      * Create or update the current user's yes/no/maybe response to the option.
      */
-    public function store(StorePollResponseRequest $request, Poll $poll, PollOption $option): RedirectResponse
+    public function store(StorePollResponseRequest $request, Poll $poll, PollOption $option, SaveAnswer $saveAnswer): RedirectResponse
     {
         if ($option->poll_id !== $poll->getKey()) {
             throw new NotFoundHttpException;
         }
 
-        $option->responses()->updateOrCreate(
-            ['user_id' => $request->user()->getKey()],
-            ['status' => $request->enum('status', PollResponseStatus::class)],
-        );
+        $saveAnswer->handle($option, $request->user(), $request->enum('status', PollResponseStatus::class), $request->validated('note'), replaceNote: true);
 
         PollResponseUpdated::dispatch($poll->id, $option->id, $request->user()->id);
         DashboardChanged::dispatch($poll->group_id, [$request->user()->id]);
@@ -41,7 +40,7 @@ class PollResponseController extends Controller
     /**
      * Set or clear the current user's note on the option, with or without an answer there (F-06).
      */
-    public function note(StorePollResponseNoteRequest $request, Poll $poll, PollOption $option): RedirectResponse
+    public function note(StorePollResponseNoteRequest $request, Poll $poll, PollOption $option, SaveNote $saveNote): RedirectResponse
     {
         if ($option->poll_id !== $poll->getKey()) {
             throw new NotFoundHttpException;
@@ -49,13 +48,7 @@ class PollResponseController extends Controller
 
         $note = trim((string) $request->validated('note'));
 
-        $userId = $request->user()->getKey();
-
-        if ($note === '') {
-            $option->notes()->where('user_id', $userId)->delete();
-        } else {
-            $option->notes()->updateOrCreate(['user_id' => $userId], ['note' => $note]);
-        }
+        $saveNote->handle($option, $request->user(), $note);
 
         PollResponseUpdated::dispatch($poll->id, $option->id, $request->user()->id);
 
@@ -65,16 +58,13 @@ class PollResponseController extends Controller
     /**
      * Set an audience member's yes/no/maybe response to the option on their behalf ("Edit answers", F-06).
      */
-    public function storeFor(StorePollResponseForRequest $request, Poll $poll, PollOption $option, User $member): RedirectResponse
+    public function storeFor(StorePollResponseForRequest $request, Poll $poll, PollOption $option, User $member, SaveAnswer $saveAnswer): RedirectResponse
     {
         if ($option->poll_id !== $poll->getKey()) {
             throw new NotFoundHttpException;
         }
 
-        $option->responses()->updateOrCreate(
-            ['user_id' => $member->getKey()],
-            ['status' => $request->enum('status', PollResponseStatus::class)],
-        );
+        $saveAnswer->handle($option, $member, $request->enum('status', PollResponseStatus::class), $request->validated('note'), replaceNote: false);
 
         PollResponseUpdated::dispatch($poll->id, $option->id, $member->id);
         DashboardChanged::dispatch($poll->group_id, [$member->id]);
@@ -88,7 +78,7 @@ class PollResponseController extends Controller
     public function fillOpen(FillOpenPollOptionsRequest $request, Poll $poll, FillOpenOptions $fillOpenOptions): RedirectResponse
     {
         $status = $request->enum('status', PollResponseStatus::class);
-        $optionIds = $fillOpenOptions->handle($poll, $request->user(), $status);
+        $optionIds = $fillOpenOptions->handle($poll, $request->user(), $status, $request->validated('note'));
 
         if ($optionIds === []) {
             return back()->with('error', __('ui.poll.answer.noneOpen'));

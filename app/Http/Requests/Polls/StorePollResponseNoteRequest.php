@@ -26,7 +26,7 @@ class StorePollResponseNoteRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * An empty note clears it.
+     * An empty note clears it, except while the answer on the option is maybe.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */

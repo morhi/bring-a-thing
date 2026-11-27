@@ -68,6 +68,7 @@ const emit = defineEmits<{
     answer: [answer: PollAnswer];
     select: [];
     editNote: [];
+    needsNote: [];
 }>();
 
 const { t, locale } = useI18n();
@@ -170,6 +171,8 @@ const compactLabel = computed(() =>
             :participant-name="t('group.member.you')"
             size="sm"
             tinted
+            :has-note="!!note"
+            @needs-note="emit('needsNote')"
             @update:answer="emit('answer', $event)"
         >
             <NoteButton
@@ -268,6 +271,8 @@ const compactLabel = computed(() =>
             :participant-name="t('group.member.you')"
             size="sm"
             tinted
+            :has-note="!!note"
+            @needs-note="emit('needsNote')"
             @update:answer="emit('answer', $event)"
         >
             <NoteButton

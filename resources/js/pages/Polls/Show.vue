@@ -61,6 +61,8 @@ import ShareDialog from '@/components/app/share-dialog.vue';
 import PollCalendar from '@/components/app/poll-calendar.vue';
 import PollGrid from '@/components/app/poll-grid.vue';
 import NoteDialog from '@/components/app/poll/note-dialog.vue';
+import MaybeNoteDialog from '@/components/app/poll/maybe-note-dialog.vue';
+import AnswerLegend from '@/components/app/poll/answer-legend.vue';
 import FixPreview from '@/components/app/poll/fix-preview.vue';
 import {
     dayOf,
@@ -69,6 +71,7 @@ import {
     timeOf,
 } from '@/components/app/poll/dates';
 import type {
+    MaybeNoteRequest,
     PollAnswer,
     PollAnswers,
     PollGridOption,
@@ -382,6 +385,16 @@ const hasOpenOptions = computed(() =>
     ),
 );
 
+const saving = ref(false);
+
+// A disabled button would drop the focus returned to it, so it stays focusable and only refuses to open
+const fillMenuOpen = ref(false);
+const isFillBlocked = computed(() => saving.value || !hasOpenOptions.value);
+
+function toggleFillMenu(open: boolean): void {
+    fillMenuOpen.value = open && !isFillBlocked.value;
+}
+
 // The table shows "fill open" in the own name cell, the calendar in the toolbar; one template serves both
 const [DefineFillOpen, ReuseFillOpen] = createReusableTemplate<{
     compact: boolean;
@@ -422,10 +435,29 @@ function rememberView(next: GridView): void {
 
 const view = ref<GridView>(storedView());
 
-const saving = ref(false);
-
 function showRequestError(errors: Record<string, string>): void {
     toast.error(Object.values(errors)[0] ?? t('group.requestFailed'));
+}
+
+// The join prompt has no trigger of its own, so the radio or button that started the answer is remembered
+let answerOrigin: HTMLElement | null = null;
+
+// An arrow key answers while the focus is still on the radio before, so the picked one is looked up
+function rememberAnswerOrigin(value?: PollAnswer): void {
+    const focused = document.activeElement as HTMLElement | null;
+
+    answerOrigin =
+        focused
+            ?.closest('[role="radiogroup"]')
+            ?.querySelector<HTMLElement>(`[data-answer="${value}"]`) ?? focused;
+}
+
+function returnToAnswerOrigin(event: Event): void {
+    event.preventDefault();
+
+    if (answerOrigin?.isConnected) {
+        answerOrigin.focus();
+    }
 }
 
 // The first answer in a follow-up poll asks once per visit whether to accept the source event too (F-12)
@@ -500,21 +532,74 @@ function onJoinPromptToggle(open: boolean): void {
     }
 }
 
-function answer(optionId: PollKey, value: PollAnswer): void {
+// A maybe without a note asks for it first, ahead of the join prompt, so accepting never loses the answer (F-06)
+const maybeNoteOpen = ref(false);
+const maybeNoteRequest = ref<MaybeNoteRequest | null>(null);
+
+function askMaybeNote(request: MaybeNoteRequest): void {
+    maybeNoteRequest.value = request;
+    maybeNoteOpen.value = true;
+}
+
+function optionDate(optionId: PollKey): string {
+    const option = poll.value.options.find(
+        (candidate) => candidate.slug === String(optionId),
+    );
+
+    return option ? optionWhen(option) : '';
+}
+
+function askNoteFor(optionId: PollKey, participantId?: PollKey): void {
+    rememberAnswerOrigin('maybe');
+
+    const date = optionDate(optionId);
+
+    if (participantId === undefined) {
+        askMaybeNote({
+            title: t('poll.maybeNote.title', { date }),
+            text: t('poll.maybeNote.text'),
+            submit: (note) => answer(optionId, 'maybe', note),
+        });
+
+        return;
+    }
+
+    const name =
+        props.page.respondents.find(
+            (respondent) => respondent.user_id === Number(participantId),
+        )?.name ?? t('common.noName');
+
+    askMaybeNote({
+        title: t('poll.maybeNote.titleFor', { name, date }),
+        text: t('poll.maybeNote.textFor', { name }),
+        submit: (note) => answerFor(participantId, optionId, 'maybe', note),
+    });
+}
+
+function answer(optionId: PollKey, value: PollAnswer, note?: string): void {
     if (!permissions.value.can_respond) {
         toast.error(t('poll.closedNote'));
 
         return;
     }
 
-    withJoinPrompt(() => submitAnswer(optionId, value));
+    // With a note the answer comes from its dialog, and the origin is already known
+    if (note === undefined) {
+        rememberAnswerOrigin(value);
+    }
+
+    withJoinPrompt(() => submitAnswer(optionId, value, note));
 }
 
-function submitAnswer(optionId: PollKey, value: PollAnswer): void {
+function submitAnswer(
+    optionId: PollKey,
+    value: PollAnswer,
+    note?: string,
+): void {
     // Only the page prop reloads, so answering clicks through the grid without a toast per cell
     router.post(
         storeResponse({ poll: poll.value.slug, option: String(optionId) }).url,
-        { status: value },
+        { status: value, note },
         {
             only: ['page'],
             preserveScroll: true,
@@ -530,6 +615,28 @@ function submitAnswer(optionId: PollKey, value: PollAnswer): void {
     );
 }
 
+// One note covers all filled options, and none is needed when each open option has its own already
+const fillNeedsNote = (value: PollAnswer): boolean =>
+    value === 'maybe' &&
+    poll.value.options.some(
+        (option) =>
+            !(option.slug in (ownRespondent.value?.answers ?? {})) &&
+            !(option.slug in (ownRespondent.value?.notes ?? {})),
+    );
+
+// Dialogs wait for the closed menu, so closing them puts the focus back on the menu button
+let afterFillMenuCloses: (() => void) | null = null;
+
+function onFillMenuClosed(): void {
+    const next = afterFillMenuCloses;
+    afterFillMenuCloses = null;
+
+    if (next) {
+        // The menu focuses its button in a timeout of its own, which has to run first
+        setTimeout(() => setTimeout(next));
+    }
+}
+
 function fillOpenOptions(value: PollAnswer): void {
     if (!permissions.value.can_respond) {
         toast.error(t('poll.closedNote'));
@@ -537,13 +644,28 @@ function fillOpenOptions(value: PollAnswer): void {
         return;
     }
 
-    withJoinPrompt(() => submitFillOpen(value));
+    afterFillMenuCloses = () => {
+        rememberAnswerOrigin();
+
+        if (fillNeedsNote(value)) {
+            askMaybeNote({
+                title: t('poll.maybeNote.titleFill'),
+                text: t('poll.maybeNote.textFill'),
+                submit: (note) =>
+                    withJoinPrompt(() => submitFillOpen(value, note)),
+            });
+
+            return;
+        }
+
+        withJoinPrompt(() => submitFillOpen(value));
+    };
 }
 
-function submitFillOpen(value: PollAnswer): void {
+function submitFillOpen(value: PollAnswer, note?: string): void {
     router.post(
         fillOpen({ poll: poll.value.slug }).url,
-        { status: value },
+        { status: value, note },
         {
             only: ['page'],
             preserveScroll: true,
@@ -563,6 +685,7 @@ function answerFor(
     participantId: PollKey,
     optionId: PollKey,
     value: PollAnswer,
+    note?: string,
 ): void {
     router.post(
         storeResponseFor({
@@ -570,7 +693,7 @@ function answerFor(
             option: String(optionId),
             member: Number(participantId),
         }).url,
-        { status: value },
+        { status: value, note },
         {
             only: ['page'],
             preserveScroll: true,
@@ -929,18 +1052,23 @@ const outlineClass =
     <Head :title="poll.title" />
 
     <DefineFillOpen v-slot="{ compact }">
-        <DropdownMenu v-if="permissions.can_respond && isRespondent">
+        <DropdownMenu
+            v-if="permissions.can_respond && isRespondent"
+            :open="fillMenuOpen"
+            @update:open="toggleFillMenu"
+        >
             <DropdownMenuTrigger as-child>
                 <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    :class="
+                    :class="[
+                        'aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
                         compact
                             ? 'h-7 max-w-full gap-1 px-2 text-xs font-semibold'
-                            : 'h-[38px] self-center px-3.5 text-[13px] font-semibold max-sm:w-full'
-                    "
-                    :disabled="saving || !hasOpenOptions"
+                            : 'h-[38px] self-center px-3.5 text-[13px] font-semibold max-sm:w-full',
+                    ]"
+                    :aria-disabled="isFillBlocked || undefined"
                 >
                     <span class="truncate">{{
                         t('poll.answer.fillOpen')
@@ -951,6 +1079,7 @@ const outlineClass =
             <DropdownMenuContent
                 :align="compact ? 'start' : 'end'"
                 class="min-w-48"
+                @close-auto-focus="onFillMenuClosed"
             >
                 <DropdownMenuLabel>{{
                     t('poll.answer.fillOpenWith')
@@ -1273,6 +1402,9 @@ const outlineClass =
                     </div>
                 </div>
 
+                <AnswerLegend />
+
+                <!-- Cells count as busy under the join prompt, so a dismissed one drops the picked answer again -->
                 <!-- The calendar draws its own card -->
                 <PollCalendar
                     v-if="view === 'calendar'"
@@ -1286,10 +1418,11 @@ const outlineClass =
                     "
                     :show-answers="isRespondent"
                     :closed="!permissions.can_respond"
-                    :busy="saving"
+                    :busy="saving || joinPromptOpen"
                     :notes="ownRespondent?.notes ?? {}"
                     :other-notes="otherNotes"
                     @answer="answer"
+                    @needs-note="askNoteFor"
                     @edit-note="editNote"
                 />
                 <PollGrid
@@ -1307,7 +1440,7 @@ const outlineClass =
                     "
                     :current-participant-id="currentUserId"
                     :closed="!permissions.can_respond"
-                    :busy="saving"
+                    :busy="saving || joinPromptOpen"
                     :editable-participant-ids="editableRespondentIds"
                     :notes="notes"
                     :selectable="fixMode"
@@ -1323,6 +1456,7 @@ const outlineClass =
                     @dragging="heldReload.hold('drag', $event)"
                     @answer="answer"
                     @answer-for="answerFor"
+                    @needs-note="askNoteFor"
                     @edit-note="editNote"
                     @select-option="selectOption"
                 >
@@ -1353,6 +1487,15 @@ const outlineClass =
                             : (ownRespondent?.notes[String(noteOptionId)] ??
                               null)
                     "
+                    :max-length="page.note_max_length"
+                    :required="
+                        noteOptionId !== null &&
+                        ownRespondent?.answers[String(noteOptionId)] === 'maybe'
+                    "
+                />
+                <MaybeNoteDialog
+                    v-model:open="maybeNoteOpen"
+                    :request="maybeNoteRequest"
                     :max-length="page.note_max_length"
                 />
 
@@ -1425,7 +1568,11 @@ const outlineClass =
                 :open="joinPromptOpen"
                 @update:open="onJoinPromptToggle"
             >
-                <DialogContent class="sm:max-w-md" data-feature="F-12">
+                <DialogContent
+                    class="sm:max-w-md"
+                    data-feature="F-12"
+                    @close-auto-focus="returnToAnswerOrigin"
+                >
                     <DialogHeader>
                         <DialogTitle>{{
                             t('poll.joinPrompt.title', {

@@ -36,6 +36,8 @@ const props = defineProps<{
     option: PollGridOption | null;
     note: string | null;
     maxLength: number;
+    // True while the own answer is maybe, whose note can change but not go (F-06)
+    required?: boolean;
 }>();
 
 const open = defineModel<boolean>('open', { required: true });
@@ -96,8 +98,15 @@ function submit(): void {
 
 function save(): void {
     // An emptied field would delete the note, so it takes the same confirmation as Remove
-    if (props.note && form.note.trim() === '') {
+    if (!props.required && props.note && form.note.trim() === '') {
         confirmRemoveOpen.value = true;
+
+        return;
+    }
+
+    // The description already says why the note stays, so the field only asks for one
+    if (props.required && form.note.trim() === '') {
+        form.setError('note', t('poll.maybeNote.empty'));
 
         return;
     }
@@ -120,8 +129,8 @@ function remove(): void {
                 <DialogTitle class="font-display text-xl">{{
                     title
                 }}</DialogTitle>
-                <DialogDescription class="sr-only">{{
-                    title
+                <DialogDescription :class="!required && 'sr-only'">{{
+                    required ? t('poll.note.requiredForMaybe') : title
                 }}</DialogDescription>
             </DialogHeader>
             <form
@@ -136,6 +145,7 @@ function remove(): void {
                     control="poll-note"
                     :hint="counter"
                     :error="form.errors.note"
+                    :required="required"
                 >
                     <template #default="{ describedBy, invalid }">
                         <Input
@@ -145,14 +155,14 @@ function remove(): void {
                             autocomplete="off"
                             :aria-describedby="describedBy"
                             :aria-invalid="invalid || undefined"
-                            class="bg-control border-control-border hover:border-fg-soft focus-visible:border-primary-ring h-(--control-height) rounded-(--control-radius) px-3.5 text-[15px]"
+                            class="bg-control border-control-border hover:border-fg-soft focus-visible:border-primary-ring h-(--control-height) rounded-(--control-radius) px-3.5 text-base md:text-[15px]"
                         />
                     </template>
                 </FormField>
             </form>
             <DialogFooter class="-mx-6 -mb-6 flex-wrap gap-2 px-6">
                 <Button
-                    v-if="note"
+                    v-if="note && !required"
                     type="button"
                     variant="ghost"
                     class="text-danger sm:mr-auto"

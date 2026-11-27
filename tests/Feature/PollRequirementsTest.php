@@ -466,7 +466,7 @@ it('F-06: an answer chosen with the arrow keys is saved right away and shown aft
     [, , [$member], $poll] = pollGroup(1);
     $option = PollOption::factory()->create(['poll_id' => $poll->id]);
 
-    $this->actingAs($member)->post(route('polls.responses.store', [$poll, $option]), ['status' => 'maybe'])
+    $this->actingAs($member)->post(route('polls.responses.store', [$poll, $option]), ['status' => 'maybe', 'note' => 'depends on work'])
         ->assertSessionHasNoErrors();
 
     $this->actingAs($member)->get(route('polls.show', $poll))

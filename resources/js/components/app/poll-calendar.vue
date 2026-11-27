@@ -69,6 +69,7 @@ const props = withDefaults(
 const emit = defineEmits<{
     answer: [optionId: PollKey, answer: PollAnswer];
     editNote: [optionId: PollKey];
+    needsNote: [optionId: PollKey];
 }>();
 
 const { t, locale } = useI18n();
@@ -539,6 +540,17 @@ function selectDay(day: string): void {
     pickedDay.value = day;
 }
 
+// The fallback day moves on once its options are answered, so answering pins the day and keeps the focus
+function answerInPanel(optionId: PollKey, value: PollAnswer): void {
+    selectDay(selectedDay.value);
+    emit('answer', optionId, value);
+}
+
+function needsNoteInPanel(optionId: PollKey): void {
+    selectDay(selectedDay.value);
+    emit('needsNote', optionId);
+}
+
 function shiftWeek(delta: number): void {
     weekAnchor.value = addDays(weekStart.value, delta * visibleDayCount.value);
 }
@@ -739,6 +751,7 @@ function name(entry: Entry): string {
                                 "
                                 @answer="answer(entry, $event)"
                                 @edit-note="emit('editNote', entry.option.id)"
+                                @needs-note="emit('needsNote', entry.option.id)"
                             />
                         </div>
                     </div>
@@ -801,6 +814,7 @@ function name(entry: Entry): string {
                                 @answer="answer(entry, $event)"
                                 @select="selectDay(day.value)"
                                 @edit-note="emit('editNote', entry.option.id)"
+                                @needs-note="emit('needsNote', entry.option.id)"
                             />
                         </div>
                     </div>
@@ -831,7 +845,8 @@ function name(entry: Entry): string {
                 :closed="closed"
                 :busy="busy"
                 :id-prefix="idPrefix"
-                @answer="(optionId, value) => emit('answer', optionId, value)"
+                @answer="answerInPanel"
+                @needs-note="needsNoteInPanel"
             >
                 <template #note="{ option }">
                     <!-- Always open; without an answer the dialog explains that a note needs one (F-06) -->

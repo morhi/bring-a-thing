@@ -160,7 +160,7 @@ it('lets a member record and update their response to an option', function () {
         ->assertSessionHas('success', 'Answer saved');
     expect($option->responses()->where('user_id', $member->id)->value('status'))->toBe(PollResponseStatus::Yes);
 
-    $this->actingAs($member)->post(route('polls.responses.store', [$poll, $option]), ['status' => 'maybe']);
+    $this->actingAs($member)->post(route('polls.responses.store', [$poll, $option]), ['status' => 'maybe', 'note' => 'depends on work']);
 
     expect($option->responses()->where('user_id', $member->id)->count())->toBe(1);
     expect($option->responses()->where('user_id', $member->id)->value('status'))->toBe(PollResponseStatus::Maybe);
@@ -173,7 +173,7 @@ it('F-06: fills only the open options of the respondent with the chosen status',
     $options[0]->responses()->create(['user_id' => $member->id, 'status' => PollResponseStatus::No]);
     $options[1]->responses()->create(['user_id' => $owner->id, 'status' => PollResponseStatus::Yes]);
 
-    $this->actingAs($member)->post(route('polls.responses.fill-open', $poll), ['status' => 'maybe'])
+    $this->actingAs($member)->post(route('polls.responses.fill-open', $poll), ['status' => 'maybe', 'note' => 'depends on work'])
         ->assertSessionHas('success', 'Set 2 open options to Maybe');
 
     $statuses = $options->map(fn (PollOption $option) => $option->responses()->where('user_id', $member->id)->sole()->status);

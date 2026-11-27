@@ -370,7 +370,7 @@ function logOut(): void {
                                 required
                                 :aria-describedby="describedBy"
                                 :aria-invalid="invalid || undefined"
-                                :class="inputClass"
+                                :class="[inputClass, 'scroll-mt-32']"
                             />
                         </template>
                     </FormField>

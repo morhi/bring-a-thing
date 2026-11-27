@@ -45,10 +45,11 @@ class SharedPropsData extends Data
      * Pick the hint to set a password or passkey (F-02); null when none applies.
      *
      * Cheap checks come first so dismissed and password accounts cost no passkey query.
+     * An account without an email gets none: its permanent warning banner covers it.
      */
     private static function credentialHintFor(?User $user): ?CredentialHint
     {
-        if (! $user || $user->credential_hint_dismissed_at || $user->password) {
+        if (! $user || ! $user->email || $user->credential_hint_dismissed_at || $user->password) {
             return null;
         }
 
@@ -56,6 +57,6 @@ class SharedPropsData extends Data
             return null;
         }
 
-        return $user->email ? CredentialHint::Email : CredentialHint::NoEmail;
+        return CredentialHint::Email;
     }
 }

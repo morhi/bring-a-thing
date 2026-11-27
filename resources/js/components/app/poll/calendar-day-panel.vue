@@ -21,6 +21,7 @@ const props = withDefaults(
             key: string;
             answer: PollAnswer | null;
             totals: PollOptionTotals;
+            note: string | null;
         }[];
         showAnswers?: boolean;
         closed?: boolean;
@@ -30,7 +31,10 @@ const props = withDefaults(
     { showAnswers: true, closed: false, busy: false, idPrefix: 'poll' },
 );
 
-const emit = defineEmits<{ answer: [optionId: PollKey, answer: PollAnswer] }>();
+const emit = defineEmits<{
+    answer: [optionId: PollKey, answer: PollAnswer];
+    needsNote: [optionId: PollKey];
+}>();
 
 defineSlots<{
     note?: (props: { option: PollGridOption }) => unknown;
@@ -100,6 +104,8 @@ function subtitle(option: PollGridOption): string {
                     :participant-name="t('group.member.you')"
                     size="lg"
                     tinted
+                    :has-note="!!entry.note"
+                    @needs-note="emit('needsNote', entry.option.id)"
                     @update:answer="emit('answer', entry.option.id, $event)"
                 >
                     <!-- The note button joins the group as its fourth button -->

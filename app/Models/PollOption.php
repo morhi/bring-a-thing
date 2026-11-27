@@ -94,6 +94,14 @@ class PollOption extends Model
     }
 
     /**
+     * Whether the person wrote a note on this option (F-06).
+     */
+    public function hasNoteFrom(User $person): bool
+    {
+        return $this->notes()->where('user_id', $person->getKey())->exists();
+    }
+
+    /**
      * The event fixed from this option (F-09), if any.
      *
      * @return HasOne<Event, $this>

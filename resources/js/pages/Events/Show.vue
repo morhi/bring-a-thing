@@ -864,6 +864,7 @@ const badgeLinkClass =
                                         :editable="canEditRole(person)"
                                         :person-name="personName(person.name)"
                                         :max-length="page.role_max_length"
+                                        :font-size="15"
                                         @save="
                                             (role, done) =>
                                                 setRole(

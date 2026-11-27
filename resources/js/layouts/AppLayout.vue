@@ -6,6 +6,7 @@ import FlashToasts from '@/components/FlashToasts.vue';
 import AppHeader from '@/components/app/shell/app-header.vue';
 import CredentialHintBanner from '@/components/app/shell/credential-hint-banner.vue';
 import ConnectionNote from '@/components/app/shell/connection-note.vue';
+import NoEmailBanner from '@/components/app/shell/no-email-banner.vue';
 import NotificationsPanel from '@/components/app/shell/notifications-panel.vue';
 import SiteFooter from '@/components/app/shell/site-footer.vue';
 import SkipLink from '@/components/app/shell/skip-link.vue';
@@ -100,9 +101,9 @@ function openNotification(entry: App.Data.NotificationData): void {
                 />
             </template>
         </AppHeader>
+        <NoEmailBanner />
         <CredentialHintBanner
             v-if="page.props.credentialHint && page.component !== 'Settings'"
-            :hint="page.props.credentialHint"
         />
         <main
             id="main"

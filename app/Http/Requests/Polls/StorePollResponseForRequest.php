@@ -4,6 +4,7 @@ namespace App\Http\Requests\Polls;
 
 use App\Enums\PollResponseStatus;
 use App\Models\Poll;
+use App\Models\PollOptionNote;
 use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -31,6 +32,7 @@ class StorePollResponseForRequest extends FormRequest
     {
         return [
             'status' => ['required', new Enum(PollResponseStatus::class)],
+            'note' => ['exclude_unless:status,maybe', 'nullable', 'string', 'max:'.PollOptionNote::MAX_LENGTH],
         ];
     }
 

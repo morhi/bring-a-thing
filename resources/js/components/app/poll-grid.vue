@@ -27,6 +27,7 @@ import type {
 import UserAvatar from '@/components/app/user-avatar.vue';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useI18n } from '@/composables/use-i18n';
+import { useNameColumnWidth } from '@/composables/use-name-column-width';
 import { useRowSorting } from '@/composables/use-row-sorting';
 import { cn } from '@/lib/utils';
 
@@ -92,6 +93,8 @@ const emit = defineEmits<{
     dragging: [active: boolean];
     setRole: [participantId: PollKey, role: string, done: () => void];
     editingRole: [active: boolean];
+    // Maybe was picked without a note; the participant is only set in "Edit answers"
+    needsNote: [optionId: PollKey, participantId?: PollKey];
 }>();
 
 defineSlots<{
@@ -234,11 +237,64 @@ function moveByKey(participant: PollGridParticipant, step: -1 | 1): void {
     moveRow(from, from + step);
 }
 
-// The name column grows with its content, so the sticky month label follows its real width
+// The name column grows with its content or is resized, so the sticky month label follows its real width
 const nameColumn = useTemplateRef<HTMLTableCellElement>('nameColumn');
 const { width: nameColumnWidth } = useElementSize(nameColumn, undefined, {
     box: 'border-box',
 });
+
+const root = useTemplateRef<HTMLDivElement>('root');
+const {
+    width: savedNameWidth,
+    min: minNameWidth,
+    max: maxNameWidth,
+    startResize,
+    resize,
+    endResize,
+    resizeByKey,
+} = useNameColumnWidth(
+    computed(() => root.value?.parentElement ?? null),
+    nameColumnWidth,
+);
+
+// Set on each cell, because the drag ghost clones a row outside the table
+const nameStyle = computed(() =>
+    savedNameWidth.value === null
+        ? undefined
+        : { '--name-col': `${savedNameWidth.value}px` },
+);
+
+// Without a saved width the column follows its content within these bounds
+const nameCellClass = computed(() =>
+    savedNameWidth.value === null
+        ? 'max-w-[132px] min-w-[104px] sm:max-w-[200px] sm:min-w-[150px]'
+        : 'w-(--name-col) max-w-(--name-col) min-w-(--name-col)',
+);
+
+// Cells ignore max-width, so their content carries it; a set width subtracts the cell padding
+const nameContentClass = computed(() =>
+    savedNameWidth.value === null
+        ? 'max-w-[112px] sm:max-w-[176px]'
+        : 'w-[calc(var(--name-col)-20px)] sm:w-[calc(var(--name-col)-24px)]',
+);
+
+// A set width truncates the header row labels, so narrowing never wraps them into taller rows
+const nameLabelClass = computed(() =>
+    savedNameWidth.value === null
+        ? ''
+        : cn('block truncate', nameContentClass.value),
+);
+
+// Padding 24, avatar with gap 32, drag handle 20 and "(you)" 30 leave less than a short name below this
+const AVATAR_MIN_COLUMN_WIDTH = 180;
+
+// Phones never show the avatar; a narrow set width drops it in all rows, so the names stay aligned
+const avatarClass = computed(() =>
+    savedNameWidth.value !== null &&
+    savedNameWidth.value < AVATAR_MIN_COLUMN_WIDTH
+        ? 'hidden'
+        : 'max-sm:hidden',
+);
 
 const head = useTemplateRef<HTMLTableSectionElement>('head');
 const body = useTemplateRef<HTMLTableSectionElement>('body');
@@ -384,6 +440,7 @@ function cellTint(column: {
 
 <template>
     <div
+        ref="root"
         class="box w-fit max-w-full min-w-0 overflow-hidden"
         data-feature="F-06"
     >
@@ -403,9 +460,43 @@ function cellTint(column: {
                             ref="nameColumn"
                             scope="col"
                             rowspan="2"
-                            class="border-border sticky left-0 z-2 max-w-[132px] min-w-[104px] border-b bg-(--box-bg) pl-3 shadow-[1px_0_0_var(--border)] sm:max-w-[200px] sm:min-w-[150px] sm:pl-4"
+                            :class="
+                                cn(
+                                    'border-border sticky left-0 z-2 border-b bg-(--box-bg) pl-3 shadow-[1px_0_0_var(--border)] sm:pl-4',
+                                    nameCellClass,
+                                )
+                            "
+                            :style="nameStyle"
+                            :aria-label="t('poll.who')"
                         >
                             <span class="sr-only">{{ t('poll.who') }}</span>
+                            <!-- Inside the edge, as the next header cell would cover an overhang -->
+                            <div
+                                role="separator"
+                                tabindex="0"
+                                aria-orientation="vertical"
+                                :aria-label="t('poll.nameColumn.resize')"
+                                :aria-valuenow="
+                                    savedNameWidth ??
+                                    Math.max(
+                                        minNameWidth,
+                                        Math.round(nameColumnWidth),
+                                    )
+                                "
+                                :aria-valuemin="minNameWidth"
+                                :aria-valuemax="maxNameWidth"
+                                class="group focus-visible:outline-focus-ring absolute inset-y-0 right-0 flex w-6 cursor-col-resize touch-none items-center justify-end pr-1 select-none focus-visible:outline-offset-[-2px]"
+                                @pointerdown="startResize"
+                                @pointermove="resize"
+                                @lostpointercapture="endResize"
+                                @keydown.left.prevent="resizeByKey(-1)"
+                                @keydown.right.prevent="resizeByKey(1)"
+                            >
+                                <span
+                                    class="bg-border-strong group-hover:bg-primary group-focus-visible:bg-primary group-active:bg-primary h-6 w-0.5 rounded-full"
+                                    aria-hidden="true"
+                                />
+                            </div>
                         </th>
                         <th
                             v-for="(group, index) in monthGroups"
@@ -508,9 +599,17 @@ function cellTint(column: {
                     <tr>
                         <th
                             scope="row"
-                            class="border-border-strong bg-surface-muted text-fg-muted sticky left-0 z-2 max-w-[132px] min-w-[104px] border-b py-1.5 pr-2 pl-3 text-left text-[13px] font-semibold shadow-[1px_0_0_var(--border)] sm:max-w-[200px] sm:min-w-[150px] sm:pl-4"
+                            :class="
+                                cn(
+                                    'border-border-strong bg-surface-muted text-fg-muted sticky left-0 z-2 border-b py-1.5 pr-2 pl-3 text-left text-[13px] font-semibold shadow-[1px_0_0_var(--border)] sm:pl-4',
+                                    nameCellClass,
+                                )
+                            "
+                            :style="nameStyle"
                         >
-                            {{ t('poll.totals') }}
+                            <span :class="nameLabelClass">{{
+                                t('poll.totals')
+                            }}</span>
                         </th>
                         <td
                             v-for="column in columns"
@@ -583,9 +682,17 @@ function cellTint(column: {
                     <tr v-if="selectable" data-feature="F-09">
                         <th
                             scope="row"
-                            class="border-border-strong text-fg-muted sticky left-0 z-2 max-w-[132px] min-w-[104px] border-b bg-(--box-bg) py-1.5 pr-2 pl-3 text-left text-[13px] font-semibold shadow-[1px_0_0_var(--border)] sm:max-w-[200px] sm:min-w-[150px] sm:pl-4"
+                            :class="
+                                cn(
+                                    'border-border-strong text-fg-muted sticky left-0 z-2 border-b bg-(--box-bg) py-1.5 pr-2 pl-3 text-left text-[13px] font-semibold shadow-[1px_0_0_var(--border)] sm:pl-4',
+                                    nameCellClass,
+                                )
+                            "
+                            :style="nameStyle"
                         >
-                            {{ t('poll.fix.select') }}
+                            <span :class="nameLabelClass">{{
+                                t('poll.fix.select')
+                            }}</span>
                         </th>
                         <td
                             v-for="column in columns"
@@ -642,7 +749,8 @@ function cellTint(column: {
                             scope="row"
                             :class="
                                 cn(
-                                    'border-border sticky left-0 z-2 max-w-[132px] min-w-[104px] border-b py-1.5 pr-2 pl-3 text-left font-semibold shadow-[1px_0_0_var(--border)] sm:max-w-[200px] sm:min-w-[150px] sm:pl-4',
+                                    'border-border sticky left-0 z-2 border-b py-1.5 pr-2 pl-3 text-left font-semibold shadow-[1px_0_0_var(--border)] sm:pl-4',
+                                    nameCellClass,
                                     isCurrent(participant)
                                         ? 'bg-(--own-row-bg) shadow-[inset_3px_0_0_var(--primary),1px_0_0_var(--border)]'
                                         : 'bg-(--box-bg)',
@@ -651,16 +759,21 @@ function cellTint(column: {
                                         'pt-2.5 align-top',
                                 )
                             "
+                            :style="nameStyle"
                         >
-                            <!-- Cells ignore max-width, so the cap sits here to keep long names truncated -->
                             <span
-                                class="flex max-w-[112px] min-w-0 items-center gap-2 sm:max-w-[176px]"
+                                :class="
+                                    cn(
+                                        'flex min-w-0 items-center gap-2',
+                                        nameContentClass,
+                                    )
+                                "
                             >
                                 <UserAvatar
                                     :name="participant.name"
                                     :email="participant.email"
                                     size="sm"
-                                    class="max-sm:hidden"
+                                    :class="avatarClass"
                                 />
                                 <span class="min-w-0 flex-1">
                                     <!-- Only the name truncates; on phones "(you)" leaves it the room, as the own row is tinted and edged -->
@@ -740,7 +853,7 @@ function cellTint(column: {
                                     !ownDone &&
                                     $slots['own-actions']
                                 "
-                                class="mt-1.5 max-w-[112px] sm:max-w-[176px]"
+                                :class="cn('mt-1.5', nameContentClass)"
                             >
                                 <slot name="own-actions" />
                             </div>
@@ -769,6 +882,12 @@ function cellTint(column: {
                                 :disabled="busy"
                                 :name="`${idPrefix}-answer-${column.key}`"
                                 :option-label="column.description"
+                                :has-note="
+                                    !!noteOf(participant, column.option.id)
+                                "
+                                @needs-note="
+                                    emit('needsNote', column.option.id)
+                                "
                                 @update:answer="
                                     emit('answer', column.option.id, $event)
                                 "
@@ -789,6 +908,7 @@ function cellTint(column: {
                                 :notes="
                                     cellNotes(participant, column.option.id)
                                 "
+                                :keep-mounted="isEditable(participant)"
                                 class="relative mx-auto w-fit"
                             >
                                 <PollAnswerCell
@@ -804,6 +924,16 @@ function cellTint(column: {
                                     :name="`${idPrefix}-answer-${participant.id}-${column.key}`"
                                     :option-label="column.description"
                                     :participant-name="displayName(participant)"
+                                    :has-note="
+                                        !!noteOf(participant, column.option.id)
+                                    "
+                                    @needs-note="
+                                        emit(
+                                            'needsNote',
+                                            column.option.id,
+                                            participant.id,
+                                        )
+                                    "
                                     @update:answer="
                                         emit(
                                             'answerFor',

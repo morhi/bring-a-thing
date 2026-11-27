@@ -3,6 +3,7 @@ import { usePage } from '@inertiajs/vue3';
 import 'vue-sonner/style.css';
 import FlashToasts from '@/components/FlashToasts.vue';
 import AppHeader from '@/components/app/shell/app-header.vue';
+import NoEmailBanner from '@/components/app/shell/no-email-banner.vue';
 import SiteFooter from '@/components/app/shell/site-footer.vue';
 import SkipLink from '@/components/app/shell/skip-link.vue';
 import { Toaster } from '@/components/ui/sonner';
@@ -18,6 +19,7 @@ const page = usePage();
             :user="page.props.auth.user"
             :current-url="page.url"
         />
+        <NoEmailBanner />
         <main
             id="main"
             tabindex="-1"

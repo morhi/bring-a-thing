@@ -132,7 +132,7 @@ it('F-12/F-27: a follow-up poll link guest opens the source event and its poll, 
 
     $secondOption = PollOption::factory()->create(['poll_id' => $second->id]);
     $this->get(route('polls.show', $second))->assertOk();
-    $this->post(route('polls.responses.store', [$second, $secondOption]), ['status' => 'maybe'])->assertSessionHasNoErrors();
+    $this->post(route('polls.responses.store', [$second, $secondOption]), ['status' => 'maybe', 'note' => 'depends on work'])->assertSessionHasNoErrors();
 
     expect($secondOption->responses()->where('user_id', $guest->id)->exists())->toBeTrue()
         ->and($c['fixed']->fresh()->statusOf($guest))->toBeNull();

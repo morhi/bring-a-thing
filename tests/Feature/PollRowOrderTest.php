@@ -309,7 +309,7 @@ it('F-06: a done row stays done after reload at its shared position, and reopeni
         ->assertSessionHasNoErrors();
     expect($pageOf($poll, $ben)['own_done'])->toBeTrue();
 
-    $this->actingAs($anna)->post(route('polls.responses.store-for', [$poll, $second, $ben]), ['status' => 'maybe'])
+    $this->actingAs($anna)->post(route('polls.responses.store-for', [$poll, $second, $ben]), ['status' => 'maybe', 'note' => 'depends on work'])
         ->assertSessionHasNoErrors();
     expect($pageOf($poll, $ben)['own_done'])->toBeTrue();
     $answers = answerSnapshot();
