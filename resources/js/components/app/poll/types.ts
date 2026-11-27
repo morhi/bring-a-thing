@@ -20,6 +20,8 @@ export type PollGridParticipant = {
     id: PollKey;
     name: string | null;
     email?: string | null;
+    // What the person does (F-35)
+    role?: string | null;
 };
 
 /**

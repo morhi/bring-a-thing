@@ -2,6 +2,7 @@
 
 namespace App\Data;
 
+use App\Actions\Access\ResolveTopmostAncestor;
 use App\Models\Poll;
 use App\Models\User;
 use Spatie\LaravelData\Data;
@@ -20,6 +21,7 @@ class PollPermissionsData extends Data
         public bool $can_withdraw,
         public bool $can_edit_answers,
         public bool $can_reorder,
+        public bool $can_manage_roles,
     ) {}
 
     /**
@@ -34,6 +36,7 @@ class PollPermissionsData extends Data
      * restricted group page (F-26, F-27). can_withdraw shows "Withdraw" (F-08).
      * can_edit_answers offers "Edit answers" in the table (F-06).
      * can_reorder shows the drag handles, also on a closed poll (F-06).
+     * can_manage_roles lets the viewer set other people's roles; it follows the topmost ancestor (F-35).
      */
     public static function forUser(Poll $poll, User $user): self
     {
@@ -52,6 +55,7 @@ class PollPermissionsData extends Data
             can_withdraw: $user->can('withdraw', $poll),
             can_edit_answers: $user->can('editAnswers', $poll),
             can_reorder: $canEdit,
+            can_manage_roles: $user->can('update', app(ResolveTopmostAncestor::class)->handle($poll)),
         );
     }
 }

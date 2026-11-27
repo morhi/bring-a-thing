@@ -24,6 +24,7 @@ use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\ListsController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PersonRoleController;
 use App\Http\Controllers\PollCommentController;
 use App\Http\Controllers\PollController;
 use App\Http\Controllers\PollInviteLinkController;
@@ -175,6 +176,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/polls/{poll}/rows/order', [PollRowController::class, 'reorder'])->name('polls.rows.reorder');
     Route::post('/polls/{poll}/done', [PollRowController::class, 'markDone'])->name('polls.done.store');
     Route::delete('/polls/{poll}/done', [PollRowController::class, 'reopenDone'])->name('polls.done.destroy');
+    Route::put('/polls/{poll}/people/{member}/role', [PersonRoleController::class, 'updateForPoll'])->name('polls.roles.update');
 });
 
 // Component catalogue for developers; never registered outside local.
@@ -198,6 +200,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/events/{event}/participation', [EventParticipationController::class, 'withdraw'])->name('events.withdraw');
     Route::put('/events/{event}/participants/{member}', [EventParticipationController::class, 'updateFor'])->name('events.participants.update');
     Route::delete('/events/{event}/participants/{member}', [EventParticipationController::class, 'destroy'])->name('events.participants.destroy');
+    Route::put('/events/{event}/people/{member}/role', [PersonRoleController::class, 'updateForEvent'])->name('events.roles.update');
 });
 
 // Poll create page and fixing dates (F-06, F-09).

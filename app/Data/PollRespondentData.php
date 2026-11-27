@@ -19,5 +19,6 @@ class PollRespondentData extends Data
         public array $notes,
         public bool $is_complete,
         public bool $in_audience,
+        public ?string $role,
     ) {}
 }

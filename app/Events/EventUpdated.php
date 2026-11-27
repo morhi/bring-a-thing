@@ -14,7 +14,7 @@ class EventUpdated implements ShouldBroadcast, ShouldDispatchAfterCommit
     use Dispatchable, InteractsWithSockets;
 
     /**
-     * Create a new event instance for an event edited or deleted, or whose lists, follow-up polls or child events changed (F-10, F-21).
+     * Create a new event instance for an event edited or deleted, or whose lists, follow-up polls, child events or roles changed (F-10, F-21, F-35).
      */
     public function __construct(
         public int $eventId,

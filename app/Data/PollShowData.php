@@ -2,10 +2,12 @@
 
 namespace App\Data;
 
+use App\Actions\Access\ResolveTopmostAncestor;
 use App\Enums\ParticipationStatus;
 use App\Enums\PollResponseStatus;
 use App\Models\Comment;
 use App\Models\Event;
+use App\Models\PersonRole;
 use App\Models\Poll;
 use App\Models\PollOption;
 use App\Models\PollOptionNote;
@@ -39,6 +41,7 @@ class PollShowData extends Data
         public int $unread_count,
         public int $note_max_length,
         public int $event_title_max_length,
+        public int $role_max_length,
     ) {}
 
     /**
@@ -63,6 +66,7 @@ class PollShowData extends Data
      * note_max_length caps the notes on options, which every respondent row
      * carries for everyone; a note alone is not an answer (F-06).
      * event_title_max_length caps the event titles entered while fixing (F-09).
+     * Every respondent carries the role saved on the topmost ancestor (F-35).
      */
     public static function forUser(Poll $poll, User $user): self
     {
@@ -90,6 +94,8 @@ class PollShowData extends Data
         $audience = $poll->audience();
         $permissions = PollPermissionsData::forUser($poll, $user);
 
+        $roles = app(ResolveTopmostAncestor::class)->handle($poll)->personRoles()->pluck('role', 'user_id');
+
         $respondents = $poll->rowPeople()->toBase()
             ->map(fn (User $person) => new PollRespondentData(
                 user_id: $person->id,
@@ -98,6 +104,7 @@ class PollShowData extends Data
                 notes: $notesByUser->get($person->id, []),
                 is_complete: count($answersByUser->get($person->id, [])) >= $optionCount,
                 in_audience: $audience->contains('id', $person->id),
+                role: $roles->get($person->id),
             ));
 
         return new self(
@@ -116,6 +123,7 @@ class PollShowData extends Data
             unread_count: ThreadRead::unreadCount($poll, $user),
             note_max_length: PollOptionNote::MAX_LENGTH,
             event_title_max_length: Event::TITLE_MAX_LENGTH,
+            role_max_length: PersonRole::MAX_LENGTH,
         );
     }
 

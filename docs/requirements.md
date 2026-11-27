@@ -174,7 +174,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - "Fill open" sets yes, maybe or no on every option the person has not answered yet, in one step. Existing answers stay, so the person marks the exceptions first and fills the rest afterwards. In the table view it is a compact button under the own name, in the calendar view it sits in the toolbar next to the view toggle. The control is disabled once every option has an answer. It works in the table and the calendar view and is refused on a closed poll and for people outside the audience, like a single answer.
 - The answers area of the poll page is a plain toolbar with a single card below it. The toolbar carries the title, the count, the response count, "Fill open" (calendar view only), the view toggle styled as tabs, then "Mark as done" or "Edit my answers" (table view only), then "Edit answers", then "Fix date" (F-09); the grid or the calendar is the only card, because wide grids need the width.
 - The view shows a grid with all responses. In the table view, the options with the most yes answers carry the label "Best option". On a tie in yes answers, only the options with the fewest no answers keep the label. Options still tied all carry the label. The calendar view shows each option's yes count and no "Best option" label.
-- The table uses compact columns with a month header row above the day columns. The person's own cell, unless the row is done or the poll is closed, and every cell in "Edit answers" show the vertical answer group (yes, maybe, no) with the note button as fourth button. Other people's answers show as plain icons. The own name cell is top-aligned and carries "Fill open" as a compact button under the name; in the calendar view it stays in the toolbar. The total row sits directly under the date header. The name column, the date header, the total row and the selection row (F-09) stay sticky. The best options carry a tinted column with a star. Saturday and Sunday columns carry a faint background tint, weaker than the highlight of best and fixed options.
+- The table uses compact columns with a month header row above the day columns. The person's own cell, unless the row is done or the poll is closed, and every cell in "Edit answers" show the vertical answer group (yes, maybe, no) with the note button as fourth button. Other people's answers show as plain icons. The own name cell is top-aligned and carries "Fill open" as a compact button under the name; in the calendar view it stays in the toolbar. The total row sits directly under the date header. The name column, the date header, the total row and the selection row (F-09) stay sticky. In date finder and attendance polls, each name shows the person's role (F-35). The best options carry a tinted column with a star. Saturday and Sunday columns carry a faint background tint, weaker than the highlight of best and fixed options.
 - In the calendar view (week blocks, month cells and day panel) the own answer group has the same four buttons including the note button as in the table. A block or cell too small for the group falls back to the day panel.
 - Both calendar views share one card. Its title shows the month or the week range in bold and the year in regular weight, separated by a space. Previous and next controls sit beside it, with a "go to first option" icon button between them that is disabled while the earliest option is shown. Weekday names are right-aligned, and the grid runs edge to edge inside the card.
 - Month cells show the day number at the top right and the answer totals and the note badge at the top left. On mobile, a month cell gets a border in the colour of the person's own answer.
@@ -283,7 +283,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - Organizer, owner and admins edit and delete the event. The delete action sits only on the event edit page, never in the event header. Deleting removes its lists, follow-up polls and child events after a confirmation.
 - Only a real change of the date or the start time can reset acceptances. Saving with an unchanged date and start time, for example after changing only the description, keeps all answers.
 - When the date or start time changes, the edit form asks before saving whether to reset all acceptances to "pending", because the acceptance applied to the old date, or to keep them.
-- The event shows acceptances, pending responses and declines with counts, then its follow-up polls, its child events and its lists, in this order (F-22).
+- The event shows acceptances, pending responses and declines with counts, then its follow-up polls, its child events and its lists, in this order (F-22). Each name in these lists shows the person's role (F-35).
 - Organizer, owner and admins of an event add a sub-event directly under it with "Add sub-event", without a follow-up poll. The sub-event is an event of the same group, or standalone under a standalone event, with the source event as parent. Its participants start as the source event's participants ("accepted" and "pending") with "pending", and the organizer is "accepted". A child event has no sub-events of its own.
 - On the group page, a child event shows the hint "Part of <parent event>" next to its title, and a top-level event shows none. On the restricted group page (F-26) the hint appears only when the parent event is listed there too, so the page never names a parent the guest cannot open.
 - An event whose start has passed counts as past. There is no other status.
@@ -769,6 +769,27 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - Closing the poll or fixing the option removes the reserved entry. The fixed event appears instead when the person accepted it or has it pending.
 - An option without a time appears as an all-day entry.
 - For a person in Europe/Zurich, an event at 19:00 Zurich time appears at 19:00 with time zone Europe/Zurich, and the feed declares Europe/Zurich.
+
+#### F-35 Roles (Secondary)
+
+**User goal:** See who does what, for example who plays drums and who plays keyboard.
+
+**Rules:**
+- Each person has at most one free-text role of at most 50 characters per topmost parent. A follow-up poll belongs to its source event, a sub-event to its parent event and a fixed event to its origin poll, and this chain leads up until an item has no parent. The group is never a parent. A poll without a parent holds its own roles.
+- All polls and events under the same topmost parent show the same role.
+- A muted line under the name shows the role in date finder and attendance poll tables and in the participant lists of the event page. The calendar view shows no roles.
+- Owner, admins and organizer of the topmost parent set the role of everyone on the lists of the page; for a standalone topmost parent, only its organizer sets other people's roles. Everyone else who may open the item sets only their own. A role is set only for a person on the lists of that poll or event.
+- People who may edit a line click it and type. Enter or leaving the field saves, Esc cancels, and an empty field removes the role. They see a faint "Add role" on an empty line, everyone else sees an empty line. Editing and saving keep the row height.
+- Roles can also be set on closed polls, done rows (F-06) and past events.
+- Deleting a topmost parent poll or event also deletes its roles, even when events fixed from a poll remain. Deleting an item below it keeps them.
+- Other viewers of the same page see a change right away (F-21). A live update that arrives while someone types a role applies after they leave the field.
+
+**Acceptance criteria:**
+- A role set on a concert event also shows in its follow-up poll and its sub-event and not in an unrelated poll of the same group.
+- A role set in a poll without a parent shows on an event fixed from it.
+- A regular member sets their own role and is refused for someone else's, and a manager of the topmost parent can change it.
+- A role of 51 characters is refused.
+- Saving an empty field removes the role.
 
 ## 6. Structure
 

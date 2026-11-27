@@ -2,6 +2,7 @@
 
 namespace App\Data;
 
+use App\Actions\Access\ResolveTopmostAncestor;
 use App\Models\Event;
 use App\Models\Roster;
 use App\Models\User;
@@ -20,6 +21,7 @@ class EventPermissionsData extends Data
         public bool $can_manage_invite_link,
         public bool $can_view_group,
         public bool $can_withdraw,
+        public bool $can_manage_roles,
     ) {}
 
     /**
@@ -33,6 +35,7 @@ class EventPermissionsData extends Data
      * can_view_group is also true for guests who reach the event through a
      * grant; they open the restricted group page (F-26, F-27).
      * can_withdraw shows "Withdraw" (F-11).
+     * can_manage_roles lets the viewer set other people's roles; it follows the topmost ancestor (F-35).
      */
     public static function forUser(Event $event, User $user): self
     {
@@ -47,6 +50,7 @@ class EventPermissionsData extends Data
             can_manage_invite_link: $user->can('manageInviteLink', $event),
             can_view_group: $event->group !== null && $user->can('view', $event->group),
             can_withdraw: $user->can('withdraw', $event),
+            can_manage_roles: $user->can('update', app(ResolveTopmostAncestor::class)->handle($event)),
         );
     }
 }

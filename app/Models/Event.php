@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ParticipationStatus;
 use App\Models\Concerns\HasEntityInviteLink;
+use App\Models\Concerns\HasPersonRoles;
 use App\Models\Concerns\HasSlug;
 use App\Support\WallClock;
 use Carbon\CarbonInterface;
@@ -43,7 +44,7 @@ use Illuminate\Support\Carbon;
 class Event extends Model
 {
     /** @use HasFactory<EventFactory> */
-    use HasEntityInviteLink, HasFactory, HasSlug;
+    use HasEntityInviteLink, HasFactory, HasPersonRoles, HasSlug;
 
     public const int TITLE_MAX_LENGTH = 255;
 
@@ -286,6 +287,26 @@ class Event extends Model
         return $this->resolvedGuests = $this->grantHolders()
             ->reject(fn (User $holder) => $insiders->contains('id', $holder->getKey()))
             ->values();
+    }
+
+    /**
+     * Everyone on the participant lists, in list order (F-10, F-35).
+     *
+     * That is the insiders, former members who keep a status (F-04) and guests without one.
+     *
+     * @return EloquentCollection<int, User>
+     */
+    public function rowPeople(): EloquentCollection
+    {
+        $this->loadMissing('participations.user');
+
+        return new EloquentCollection($this->insiders()
+            ->toBase()
+            ->concat($this->participations->map(fn (EventParticipation $participation) => $participation->user)->filter())
+            ->concat($this->guests())
+            ->unique('id')
+            ->values()
+            ->all());
     }
 
     /**

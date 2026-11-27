@@ -11,6 +11,7 @@ import {
 import NoteButton from '@/components/app/poll/note-button.vue';
 import NoteBadge from '@/components/app/poll/note-badge.vue';
 import NoteMarker from '@/components/app/poll/note-marker.vue';
+import RoleLine from '@/components/app/role-line.vue';
 import type {
     PollAnswer,
     PollAnswers,
@@ -57,6 +58,9 @@ const props = withDefaults(
         pinnedParticipantId?: PollKey | null;
         // The own row is done (F-06), so it reads like everyone else's
         ownDone?: boolean;
+        // Role lines under the names (F-35): these rows take typing, also when closed or done
+        editableRoleIds?: PollKey[];
+        roleMaxLength: number;
     }>(),
     {
         bestOptionIds: () => [],
@@ -72,6 +76,7 @@ const props = withDefaults(
         reorderable: false,
         pinnedParticipantId: null,
         ownDone: false,
+        editableRoleIds: () => [],
     },
 );
 
@@ -83,6 +88,8 @@ const emit = defineEmits<{
     // The unpinned rows in their new order
     reorder: [participantIds: PollKey[]];
     dragging: [active: boolean];
+    setRole: [participantId: PollKey, role: string, done: () => void];
+    editingRole: [active: boolean];
 }>();
 
 defineSlots<{
@@ -179,6 +186,10 @@ const editableIds = computed(
 const isEditable = (participant: PollGridParticipant): boolean =>
     editableIds.value.has(String(participant.id));
 
+const editableRoles = computed(
+    () => new Set(props.editableRoleIds.map(String)),
+);
+
 const isCurrent = (participant: PollGridParticipant): boolean =>
     props.currentParticipantId !== null &&
     String(participant.id) === String(props.currentParticipantId);
@@ -221,6 +232,38 @@ useRowSorting(body, () => props.reorderable, {
     dragging: (active) => emit('dragging', active),
 });
 
+// The scroll margin keeps the element below the sticky header rows, which a plain scroll would ignore
+function reveal(element: HTMLElement): void {
+    element.style.scrollMarginTop = `${Math.ceil(head.value?.getBoundingClientRect().height ?? 0)}px`;
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+// Asks what is painted at the top and bottom edge, so any overlay and the scroll areas' edges count
+function isCovered(element: HTMLElement): boolean {
+    const { left, width, top, bottom } = element.getBoundingClientRect();
+
+    return [top + 1, bottom - 1].some(
+        (y) =>
+            !element.contains(document.elementFromPoint(left + width / 2, y)),
+    );
+}
+
+// Focusing counts a field or handle under a sticky header as visible, so the browser does not scroll to it
+function revealFocused(event: FocusEvent): void {
+    const target = event.target as HTMLElement;
+
+    if (!target.matches('[data-row-handle], [data-role-field]')) {
+        return;
+    }
+
+    // After the browser's own focus scroll; a visible element stays put, so a click never moves the page
+    requestAnimationFrame(() => {
+        if (document.activeElement === target && isCovered(target)) {
+            reveal(target);
+        }
+    });
+}
+
 // Moving a row in the DOM drops focus, so the focused handle gets it back after a new order renders
 watch(
     () => props.participants.map((participant) => participant.id).join(),
@@ -237,13 +280,9 @@ watch(
         await nextTick();
         focused.focus();
 
-        if (!focused.hasAttribute('data-row-handle')) {
-            return;
+        if (focused.hasAttribute('data-row-handle')) {
+            reveal(focused);
         }
-
-        // Focusing counts a row under the sticky header as visible, so the scroll margin keeps the handle below it
-        focused.style.scrollMarginTop = `${Math.ceil(head.value?.getBoundingClientRect().height ?? 0)}px`;
-        focused.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     },
 );
 
@@ -559,7 +598,11 @@ function cellTint(column: {
                     </tr>
                 </thead>
                 <!-- The box border closes the last row -->
-                <tbody ref="body" class="[&>tr:last-child>*]:border-b-0">
+                <tbody
+                    ref="body"
+                    class="[&>tr:last-child>*]:border-b-0"
+                    @focusin="revealFocused"
+                >
                     <tr
                         v-for="participant in participants"
                         :key="participant.id"
@@ -596,12 +639,12 @@ function cellTint(column: {
                                     size="sm"
                                     class="max-sm:hidden"
                                 />
-                                <span
-                                    class="min-w-0 flex-1"
-                                    :title="displayName(participant)"
-                                >
+                                <span class="min-w-0 flex-1">
                                     <!-- Only the name truncates, so "(you)" stays readable -->
-                                    <span class="flex min-w-0 gap-1">
+                                    <span
+                                        class="flex min-w-0 gap-1"
+                                        :title="displayName(participant)"
+                                    >
                                         <span class="truncate">{{
                                             displayName(participant)
                                         }}</span>
@@ -611,6 +654,26 @@ function cellTint(column: {
                                             >({{ t('group.member.you') }})</span
                                         >
                                     </span>
+                                    <RoleLine
+                                        :role="participant.role ?? null"
+                                        :editable="
+                                            editableRoles.has(
+                                                String(participant.id),
+                                            )
+                                        "
+                                        :person-name="displayName(participant)"
+                                        :max-length="roleMaxLength"
+                                        @save="
+                                            (role, done) =>
+                                                emit(
+                                                    'setRole',
+                                                    participant.id,
+                                                    role,
+                                                    done,
+                                                )
+                                        "
+                                        @editing="emit('editingRole', $event)"
+                                    />
                                     <span
                                         v-if="
                                             isEditable(participant) &&

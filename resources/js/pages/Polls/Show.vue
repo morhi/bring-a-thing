@@ -49,6 +49,7 @@ import {
     reopenDone,
     reorder,
 } from '@/actions/App/Http/Controllers/PollRowController';
+import { updateForPoll as updateRole } from '@/actions/App/Http/Controllers/PersonRoleController';
 import { dashboard } from '@/routes';
 import ChatButton from '@/components/app/chat-button.vue';
 import ChatDock from '@/components/app/chat-dock.vue';
@@ -110,7 +111,9 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useChatPanel } from '@/composables/use-chat-panel';
+import { useHeldReload } from '@/composables/use-held-reload';
 import { useI18n } from '@/composables/use-i18n';
+import { useRoleSaving } from '@/composables/use-role-saving';
 import AppLayout from '@/layouts/AppLayout.vue';
 
 defineOptions({ layout: AppLayout });
@@ -341,8 +344,30 @@ const rows = computed<PollGridParticipant[]>(() => {
     ].map((respondent) => ({
         id: respondent.user_id,
         name: respondent.name,
+        role: respondent.role,
     }));
 });
+
+// Everyone sets their own role, managers of the topmost event or poll anyone's (F-35)
+const editableRoleIds = computed(() =>
+    props.page.respondents
+        .map((respondent) => respondent.user_id)
+        .filter(
+            (id) =>
+                permissions.value.can_manage_roles ||
+                id === currentUserId.value,
+        ),
+);
+
+const saveRole = useRoleSaving();
+
+function setRole(participantId: PollKey, role: string, done: () => void): void {
+    saveRole(
+        updateRole([poll.value.slug, Number(participantId)]).url,
+        role,
+        done,
+    );
+}
 
 const ownRespondent = computed(() =>
     props.page.respondents.find(
@@ -831,28 +856,8 @@ function deleteComment(id: number): void {
     });
 }
 
-// A reload under a dragged row would pull the list apart, so it waits for the drop
-let isDraggingRow = false;
-let isReloadWaiting = false;
-
-function reloadPage(): void {
-    if (isDraggingRow) {
-        isReloadWaiting = true;
-
-        return;
-    }
-
-    isReloadWaiting = false;
-    router.reload({ only: ['page'] });
-}
-
-function setDraggingRow(active: boolean): void {
-    isDraggingRow = active;
-
-    if (!active && isReloadWaiting) {
-        reloadPage();
-    }
-}
+// A reload under a dragged row would pull the list apart, and under a typed role could move the field away
+const heldReload = useHeldReload();
 
 // Live updates (F-21): every change reloads the page prop; a deleted poll sends people back
 useEcho<{ deleted?: boolean }>(
@@ -875,7 +880,7 @@ useEcho<{ deleted?: boolean }>(
             return;
         }
 
-        reloadPage();
+        heldReload.reload();
     },
 );
 
@@ -1297,8 +1302,12 @@ const outlineClass =
                     :reorderable="permissions.can_reorder"
                     :pinned-participant-id="pinnedRowId"
                     :own-done="page.own_done"
+                    :editable-role-ids="editableRoleIds"
+                    :role-max-length="page.role_max_length"
+                    @set-role="setRole"
+                    @editing-role="heldReload.hold('role', $event)"
                     @reorder="reorderRows"
-                    @dragging="setDraggingRow"
+                    @dragging="heldReload.hold('drag', $event)"
                     @answer="answer"
                     @answer-for="answerFor"
                     @edit-note="editNote"

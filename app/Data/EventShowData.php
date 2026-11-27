@@ -2,10 +2,11 @@
 
 namespace App\Data;
 
+use App\Actions\Access\ResolveTopmostAncestor;
 use App\Enums\ParticipationStatus;
 use App\Models\Comment;
 use App\Models\Event;
-use App\Models\EventParticipation;
+use App\Models\PersonRole;
 use App\Models\Poll;
 use App\Models\Roster;
 use App\Models\RosterItemClaim;
@@ -38,6 +39,7 @@ class EventShowData extends Data
         public int $unread_count,
         public EventPermissionsData $permissions,
         public ?EntityInviteLinkData $invite_link,
+        public int $role_max_length,
     ) {}
 
     /**
@@ -55,22 +57,16 @@ class EventShowData extends Data
      * opened it, all of them if never (F-20).
      * Guests with a grant on the event (F-26, F-27) join the participants
      * after the group members. invite_link is only set for managers (F-26).
+     * Every participant carries the role saved on the topmost ancestor (F-35).
      */
     public static function forUser(Event $event, User $user): self
     {
         $event->loadMissing('group.members', 'organizer', 'originPollOption.poll', 'parentEvent', 'participations.user', 'childEvents.participations', 'rosters.items.claims', 'polls.options.responses', 'polls.withdrawals', 'comments.user');
 
         $statuses = $event->participations->keyBy('user_id');
-        $insiders = $event->insiders();
-        $participants = $insiders
-            ->map(fn (User $member) => new ParticipationData($member->id, $member->name, $statuses->get($member->id)?->status))
-            ->concat($event->participations
-                ->reject(fn (EventParticipation $participation) => $insiders->contains('id', $participation->user_id))
-                ->map(fn (EventParticipation $participation) => new ParticipationData($participation->user_id, $participation->user?->name, $participation->status)))
-            ->concat($event->guests()
-                ->reject(fn (User $guest) => $statuses->has($guest->id))
-                ->map(fn (User $guest) => new ParticipationData($guest->id, $guest->name, null)))
-            ->values();
+        $roles = app(ResolveTopmostAncestor::class)->handle($event)->personRoles()->pluck('role', 'user_id');
+        $participants = $event->rowPeople()->toBase()
+            ->map(fn (User $person) => new ParticipationData($person->id, $person->name, $statuses->get($person->id)?->status, $roles->get($person->id)));
 
         $followUpPolls = $event->polls
             ->each(fn (Poll $poll) => $poll->setRelation('event', $event)->setRelation('group', $event->group))
@@ -93,6 +89,7 @@ class EventShowData extends Data
             unread_count: ThreadRead::unreadCount($event, $user),
             permissions: $permissions,
             invite_link: $permissions->can_manage_invite_link ? EntityInviteLinkData::fromEntity($event) : null,
+            role_max_length: PersonRole::MAX_LENGTH,
         );
     }
 }

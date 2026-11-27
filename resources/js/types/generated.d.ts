@@ -185,6 +185,7 @@ can_create_list: boolean,
 can_manage_invite_link: boolean,
 can_view_group: boolean,
 can_withdraw: boolean,
+can_manage_roles: boolean,
 };
 export type EventShowData = {
 event: App.Data.EventData,
@@ -201,6 +202,7 @@ comments: App.Data.CommentData[],
 unread_count: number,
 permissions: App.Data.EventPermissionsData,
 invite_link: App.Data.EntityInviteLinkData | null,
+role_max_length: number,
 };
 export type EventSummaryData = {
 slug: string,
@@ -378,6 +380,7 @@ export type ParticipationData = {
 user_id: number,
 name: string | null,
 status: App.Enums.ParticipationStatus | null,
+role: string | null,
 };
 export type PasskeyData = {
 id: number,
@@ -443,6 +446,7 @@ can_view_group: boolean,
 can_withdraw: boolean,
 can_edit_answers: boolean,
 can_reorder: boolean,
+can_manage_roles: boolean,
 };
 export type PollRespondentData = {
 user_id: number,
@@ -451,6 +455,7 @@ answers: Record<string, App.Enums.PollResponseStatus>,
 notes: Record<string, string>,
 is_complete: boolean,
 in_audience: boolean,
+role: string | null,
 };
 export type PollShowData = {
 poll: App.Data.PollData,
@@ -468,6 +473,7 @@ comments: App.Data.CommentData[],
 unread_count: number,
 note_max_length: number,
 event_title_max_length: number,
+role_max_length: number,
 };
 export type PollsFiltersData = {
 unanswered: boolean,

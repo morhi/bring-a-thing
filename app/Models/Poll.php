@@ -6,6 +6,7 @@ use App\Enums\PollGranularity;
 use App\Enums\PollResponseStatus;
 use App\Enums\PollType;
 use App\Models\Concerns\HasEntityInviteLink;
+use App\Models\Concerns\HasPersonRoles;
 use App\Models\Concerns\HasSlug;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -47,7 +48,7 @@ use Illuminate\Support\Str;
 class Poll extends Model
 {
     /** @use HasFactory<PollFactory> */
-    use HasEntityInviteLink, HasFactory, HasSlug;
+    use HasEntityInviteLink, HasFactory, HasPersonRoles, HasSlug;
 
     /**
      * The guests resolved once per instance, since audience checks run per response.

@@ -14,7 +14,7 @@ class PollChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
     use Dispatchable, InteractsWithSockets;
 
     /**
-     * Create a new event instance for a poll renamed, closed, reopened, deleted or with changed options (F-08, F-21).
+     * Create a new event instance for a poll renamed, closed, reopened, deleted or with changed options, row order or roles (F-08, F-21, F-35).
      */
     public function __construct(
         public int $pollId,

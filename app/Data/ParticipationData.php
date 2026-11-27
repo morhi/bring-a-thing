@@ -11,5 +11,6 @@ class ParticipationData extends Data
         public int $user_id,
         public ?string $name,
         public ?ParticipationStatus $status,
+        public ?string $role,
     ) {}
 }

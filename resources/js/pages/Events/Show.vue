@@ -44,6 +44,7 @@ import {
 import { show as showGroup } from '@/actions/App/Http/Controllers/GroupController';
 import { event as readEventThread } from '@/actions/App/Http/Controllers/ThreadReadController';
 import { show as showPoll } from '@/actions/App/Http/Controllers/PollController';
+import { updateForEvent as updateRole } from '@/actions/App/Http/Controllers/PersonRoleController';
 import {
     create as createList,
     show as showList,
@@ -53,6 +54,7 @@ import ChatDock from '@/components/app/chat-dock.vue';
 import ChatPanel from '@/components/app/chat-panel.vue';
 import DateBlock from '@/components/app/date-block.vue';
 import EmptyState from '@/components/app/empty-state.vue';
+import RoleLine from '@/components/app/role-line.vue';
 import {
     dayOf,
     formatDate,
@@ -90,6 +92,8 @@ import {
 import LinkifiedText from '@/components/app/linkified-text.vue';
 import { useChatPanel } from '@/composables/use-chat-panel';
 import { useI18n } from '@/composables/use-i18n';
+import { useHeldReload } from '@/composables/use-held-reload';
+import { useRoleSaving } from '@/composables/use-role-saving';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { dashboard } from '@/routes';
 
@@ -275,6 +279,17 @@ const columns = computed(() => {
     return groups;
 });
 
+// Everyone sets their own role, managers of the topmost event or poll anyone's (F-35)
+const canEditRole = (person: App.Data.ParticipationData): boolean =>
+    permissions.value.can_manage_roles ||
+    person.user_id === currentUserId.value;
+
+const saveRole = useRoleSaving();
+
+function setRole(userId: number, role: string, done: () => void): void {
+    saveRole(updateRole([event.value.slug, userId]).url, role, done);
+}
+
 const responding = ref(false);
 
 function showError(errors: Record<string, string>): void {
@@ -420,7 +435,10 @@ function deleteComment(id: number): void {
     });
 }
 
-// Live updates (F-21): participation, details and comments of this event
+// A status change moves a person to another column, which would drop a role being typed, so reloads wait
+const heldReload = useHeldReload();
+
+// Live updates (F-21): participation, details, roles and comments of this event
 useEcho<{ deleted?: boolean }>(
     `event.${props.page.event.id}`,
     [
@@ -440,7 +458,7 @@ useEcho<{ deleted?: boolean }>(
             return;
         }
 
-        router.reload({ only: ['page'] });
+        heldReload.reload();
     },
 );
 
@@ -830,15 +848,34 @@ const badgeLinkClass =
                                     size="sm"
                                     aria-hidden="true"
                                 />
-                                <span
-                                    class="min-w-0 flex-auto truncate text-[15px]"
-                                >
-                                    {{ personName(person.name) }}
-                                    <span
-                                        v-if="person.user_id === currentUserId"
-                                        class="text-fg-soft text-sm"
-                                        >({{ t('group.member.you') }})</span
-                                    >
+                                <span class="flex min-w-0 flex-auto flex-col">
+                                    <span class="truncate text-[15px]">
+                                        {{ personName(person.name) }}
+                                        <span
+                                            v-if="
+                                                person.user_id === currentUserId
+                                            "
+                                            class="text-fg-soft text-sm"
+                                            >({{ t('group.member.you') }})</span
+                                        >
+                                    </span>
+                                    <RoleLine
+                                        :role="person.role"
+                                        :editable="canEditRole(person)"
+                                        :person-name="personName(person.name)"
+                                        :max-length="page.role_max_length"
+                                        @save="
+                                            (role, done) =>
+                                                setRole(
+                                                    person.user_id,
+                                                    role,
+                                                    done,
+                                                )
+                                        "
+                                        @editing="
+                                            heldReload.hold('role', $event)
+                                        "
+                                    />
                                 </span>
                                 <span
                                     v-if="

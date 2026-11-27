@@ -262,7 +262,7 @@ it('F-06: a done row stays done after reload at its shared position, and reopeni
 
     $seenByAnna = $pageOf($poll, $anna);
     expect($seenByAnna['own_done'])->toBeFalse()
-        ->and(collect($seenByAnna['respondents'])->firstWhere('user_id', $ben->id))->toHaveKeys(['user_id', 'name', 'answers', 'notes', 'is_complete', 'in_audience'])->toHaveCount(6);
+        ->and(collect($seenByAnna['respondents'])->firstWhere('user_id', $ben->id))->toHaveKeys(['user_id', 'name', 'answers', 'notes', 'is_complete', 'in_audience', 'role'])->toHaveCount(7);
 
     $this->actingAs($anna)->post(route('polls.options.store', $poll), ['date' => now()->addMonths(2)->toDateString()])
         ->assertSessionHasNoErrors();

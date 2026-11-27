@@ -15,6 +15,7 @@ import type {
 const { t } = useI18n();
 
 const me = 1;
+const roleMaxLength = 50;
 
 const dayOptions: PollGridOption[] = [
     { id: 'a', date: '2026-11-06', start: null, end: null, label: null },
@@ -49,7 +50,7 @@ const slotOptions: PollGridOption[] = [
 
 const people: PollGridParticipant[] = [
     { id: me, name: 'Maurice Hildebrandt' },
-    { id: 2, name: 'Anna Keller' },
+    { id: 2, name: 'Anna Keller', role: 'Drums' },
     { id: 3, name: null, email: 'ben@example.com' },
     { id: 4, name: 'Chiara Bernasconi-Rüegg' },
 ];
@@ -129,11 +130,18 @@ const orderedPeople = ref<PollGridParticipant[]>([...people]);
 // The own row is pinned, so it stays in front of the reordered ones
 function reorder(participantIds: PollKey[]): void {
     orderedPeople.value = [
-        people[0],
+        orderedPeople.value[0],
         ...participantIds.map((id) =>
-            people.find((person) => person.id === id)!,
+            orderedPeople.value.find((person) => person.id === id)!,
         ),
     ];
+}
+
+function setRole(participantId: PollKey, role: string, done: () => void): void {
+    orderedPeople.value = orderedPeople.value.map((person) =>
+        person.id === participantId ? { ...person, role } : person,
+    );
+    done();
 }
 
 const fixSelection = ref<PollKey[]>(['c']);
@@ -158,9 +166,10 @@ function answer(optionId: PollKey, value: PollAnswer): void {
         <h2 id="poll-grid" class="text-xl">Poll grid</h2>
         <p class="text-fg-muted">
             Participants by options. The own row is editable with a three-state
-            radio group (arrow keys move between yes, maybe and no). Best option
-            ids, totals and the no-count flag come from the backend; the grid
-            only renders them. Only the grid scrolls sideways.
+            radio group (arrow keys move between yes, maybe and no). Under each
+            name sits the role line, typed into where editable. Best option ids,
+            totals and the no-count flag come from the backend; the grid only
+            renders them. Only the grid scrolls sideways.
         </p>
         <div
             v-for="theme in ['', 'dark']"
@@ -177,6 +186,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                     By day, open, best option decided by fewest no
                 </h3>
                 <PollGrid
+                    :role-max-length="roleMaxLength"
                     :id-prefix="`day-${theme}`"
                     :options="dayOptions"
                     :participants="people"
@@ -197,6 +207,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                     Time slots on one day, tie: both carry the label
                 </h3>
                 <PollGrid
+                    :role-max-length="roleMaxLength"
                     :id-prefix="`tie-${theme}`"
                     :options="slotOptions"
                     :participants="people"
@@ -210,6 +221,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
             <div class="flex min-w-0 flex-col gap-3">
                 <h3 class="text-base">Saving (own row busy)</h3>
                 <PollGrid
+                    :role-max-length="roleMaxLength"
                     :id-prefix="`busy-${theme}`"
                     :options="slotOptions"
                     :participants="people"
@@ -223,9 +235,11 @@ function answer(optionId: PollKey, value: PollAnswer): void {
 
             <div class="flex min-w-0 flex-col gap-3">
                 <h3 class="text-base">
-                    Row order for editors: drag handles, own row pinned
+                    Row order and roles for editors: drag handles, own row
+                    pinned, role lines editable
                 </h3>
                 <PollGrid
+                    :role-max-length="roleMaxLength"
                     :id-prefix="`order-${theme}`"
                     :options="dayOptions"
                     :participants="orderedPeople"
@@ -234,6 +248,10 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                     :current-participant-id="me"
                     reorderable
                     :pinned-participant-id="me"
+                    :editable-role-ids="
+                        orderedPeople.map((person) => person.id)
+                    "
+                    @set-role="setRole"
                     @reorder="reorder"
                     @answer="answer"
                 />
@@ -244,6 +262,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                     Own row done: plain icons in its shared place
                 </h3>
                 <PollGrid
+                    :role-max-length="roleMaxLength"
                     :id-prefix="`done-${theme}`"
                     :options="dayOptions"
                     :participants="[people[1], people[0], people[2]]"
@@ -257,6 +276,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
             <div class="flex min-w-0 flex-col gap-3">
                 <h3 class="text-base">Closed with fixed options</h3>
                 <PollGrid
+                    :role-max-length="roleMaxLength"
                     :id-prefix="`fixed-${theme}`"
                     :options="fixedOptions"
                     :participants="people"
@@ -273,6 +293,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                     disabled
                 </h3>
                 <PollGrid
+                    :role-max-length="roleMaxLength"
                     :id-prefix="`fixing-${theme}`"
                     :options="fixedOptions"
                     :participants="people"
@@ -290,6 +311,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                     Attendance poll: no best option, many participants
                 </h3>
                 <PollGrid
+                    :role-max-length="roleMaxLength"
                     :id-prefix="`many-${theme}`"
                     :options="[...dayOptions, ...slotOptions]"
                     :participants="manyPeople"
@@ -302,6 +324,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
             <div class="flex min-w-0 flex-col gap-3">
                 <h3 class="text-base">No answers yet</h3>
                 <PollGrid
+                    :role-max-length="roleMaxLength"
                     :id-prefix="`empty-${theme}`"
                     :options="dayOptions"
                     :participants="[people[0]]"
