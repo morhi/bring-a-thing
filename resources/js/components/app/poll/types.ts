@@ -67,3 +67,10 @@ export type PollOptionNote = {
     name: string;
     note: string;
 };
+
+// One drag or key step: the person lands directly before or after the target row (F-06)
+export type PollRowMove = {
+    person: PollKey;
+    target: PollKey;
+    place: 'before' | 'after';
+};

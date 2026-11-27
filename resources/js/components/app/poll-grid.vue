@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { CalendarCheck, GripVertical, Star } from '@lucide/vue';
+import { useElementSize } from '@vueuse/core';
 import { computed, nextTick, useTemplateRef, watch } from 'vue';
 import Mark from '@/components/app/mark.vue';
 import PollAnswerCell from '@/components/app/poll-answer-cell.vue';
@@ -21,6 +22,7 @@ import type {
     PollNotes,
     PollOptionNote,
     PollOptionTotals,
+    PollRowMove,
 } from '@/components/app/poll/types';
 import UserAvatar from '@/components/app/user-avatar.vue';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -85,8 +87,8 @@ const emit = defineEmits<{
     answerFor: [participantId: PollKey, optionId: PollKey, answer: PollAnswer];
     editNote: [optionId: PollKey];
     selectOption: [optionId: PollKey, selected: boolean];
-    // The unpinned rows in their new order
-    reorder: [participantIds: PollKey[]];
+    // The unpinned rows in their new order, and the move that led there
+    reorder: [participantIds: PollKey[], move: PollRowMove];
     dragging: [active: boolean];
     setRole: [participantId: PollKey, role: string, done: () => void];
     editingRole: [active: boolean];
@@ -213,7 +215,15 @@ function moveRow(from: number, to: number): void {
 
     const [moved] = ids.splice(from, 1);
     ids.splice(to, 0, moved);
-    emit('reorder', ids);
+
+    // The target is the last row the moved one passed, so the move keeps its meaning on a newer order
+    const place = to > from ? 'after' : 'before';
+
+    emit('reorder', ids, {
+        person: moved,
+        target: ids[to > from ? to - 1 : to + 1],
+        place,
+    });
 }
 
 function moveByKey(participant: PollGridParticipant, step: -1 | 1): void {
@@ -223,6 +233,12 @@ function moveByKey(participant: PollGridParticipant, step: -1 | 1): void {
 
     moveRow(from, from + step);
 }
+
+// The name column grows with its content, so the sticky month label follows its real width
+const nameColumn = useTemplateRef<HTMLTableCellElement>('nameColumn');
+const { width: nameColumnWidth } = useElementSize(nameColumn, undefined, {
+    box: 'border-box',
+});
 
 const head = useTemplateRef<HTMLTableSectionElement>('head');
 const body = useTemplateRef<HTMLTableSectionElement>('body');
@@ -277,7 +293,10 @@ watch(
             return;
         }
 
+        // Moving a row in the DOM can blur its role field, which must not count as leaving it
+        focused.dataset.rowMoving = '';
         await nextTick();
+        delete focused.dataset.rowMoving;
         focused.focus();
 
         if (focused.hasAttribute('data-row-handle')) {
@@ -381,6 +400,7 @@ function cellTint(column: {
                 <thead ref="head" class="sticky top-0 z-3 bg-(--box-bg)">
                     <tr>
                         <th
+                            ref="nameColumn"
                             scope="col"
                             rowspan="2"
                             class="border-border sticky left-0 z-2 max-w-[132px] min-w-[104px] border-b bg-(--box-bg) pl-3 shadow-[1px_0_0_var(--border)] sm:max-w-[200px] sm:min-w-[150px] sm:pl-4"
@@ -399,9 +419,12 @@ function cellTint(column: {
                                 )
                             "
                         >
-                            <span class="sticky left-[112px] sm:left-[158px]">{{
-                                group.label
-                            }}</span>
+                            <!-- The extra 6px equal the cell padding -->
+                            <span
+                                class="sticky"
+                                :style="{ left: `${nameColumnWidth + 6}px` }"
+                                >{{ group.label }}</span
+                            >
                         </th>
                     </tr>
                     <tr>
@@ -600,7 +623,7 @@ function cellTint(column: {
                 <!-- The box border closes the last row -->
                 <tbody
                     ref="body"
-                    class="[&>tr:last-child>*]:border-b-0"
+                    class="[--own-row-bg:color-mix(in_oklab,var(--fg)_7%,var(--box-bg))] [&>tr:last-child>*]:border-b-0"
                     @focusin="revealFocused"
                 >
                     <tr
@@ -612,7 +635,7 @@ function cellTint(column: {
                                 : undefined
                         "
                         :class="
-                            isCurrent(participant) ? 'bg-surface-raised' : ''
+                            isCurrent(participant) ? 'bg-(--own-row-bg)' : ''
                         "
                     >
                         <th
@@ -621,7 +644,7 @@ function cellTint(column: {
                                 cn(
                                     'border-border sticky left-0 z-2 max-w-[132px] min-w-[104px] border-b py-1.5 pr-2 pl-3 text-left font-semibold shadow-[1px_0_0_var(--border)] sm:max-w-[200px] sm:min-w-[150px] sm:pl-4',
                                     isCurrent(participant)
-                                        ? 'bg-surface-raised'
+                                        ? 'bg-(--own-row-bg) shadow-[inset_3px_0_0_var(--primary),1px_0_0_var(--border)]'
                                         : 'bg-(--box-bg)',
                                     // Answer groups make the cells tall, so the name starts at the top
                                     isAnswering(participant) &&
@@ -640,7 +663,7 @@ function cellTint(column: {
                                     class="max-sm:hidden"
                                 />
                                 <span class="min-w-0 flex-1">
-                                    <!-- Only the name truncates, so "(you)" stays readable -->
+                                    <!-- Only the name truncates; on phones "(you)" leaves it the room, as the own row is tinted and edged -->
                                     <span
                                         class="flex min-w-0 gap-1"
                                         :title="displayName(participant)"
@@ -650,7 +673,7 @@ function cellTint(column: {
                                         }}</span>
                                         <span
                                             v-if="isCurrent(participant)"
-                                            class="text-fg-soft flex-none font-normal"
+                                            class="text-fg-soft flex-none font-normal max-sm:sr-only"
                                             >({{ t('group.member.you') }})</span
                                         >
                                     </span>

@@ -63,7 +63,12 @@ function save(value: string): void {
     });
 }
 
-function commit(): void {
+function commit(event: FocusEvent): void {
+    // The grid gives the focus back right after moving the row, so typing goes on
+    if ('rowMoving' in (event.target as HTMLInputElement).dataset) {
+        return;
+    }
+
     const value = draft.value.trim();
     const isChanged = value !== stored();
 

@@ -20,6 +20,9 @@ class WithdrawFromPoll
     public function handle(Poll $poll, User $person): void
     {
         DB::transaction(function () use ($poll, $person) {
+            // A reorder running at the same time would write the removed row back
+            Poll::query()->whereKey($poll->getKey())->lockForUpdate()->firstOrFail();
+
             $optionIds = PollOption::query()->where('poll_id', $poll->getKey())->select('id');
 
             PollResponse::query()

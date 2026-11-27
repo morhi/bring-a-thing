@@ -25,15 +25,32 @@ function sharedOrder(Poll $poll, User $viewer): array
 }
 
 /**
- * Send a reorder request that moves the given people into this order.
+ * Send the request for one move: the person lands before or after the target.
+ *
+ * @param  array<int, User>  $shown  the rows that can move on the editor's page
+ */
+function moveRow(Poll $poll, User $actor, User $person, string $place, User $target, array $shown): TestResponse
+{
+    return test()->actingAs($actor)->put(route('polls.rows.reorder', $poll), [
+        'person' => $person->id,
+        'target' => $target->id,
+        'place' => $place,
+        'rows' => array_map(fn (User $row) => $row->id, $shown),
+    ]);
+}
+
+/**
+ * Move rows one by one until the given people stand in this order within the slots they hold.
  *
  * @param  array<int, User>  $people
  */
 function reorderRows(Poll $poll, User $actor, array $people): TestResponse
 {
-    return test()->actingAs($actor)->put(route('polls.rows.reorder', $poll), [
-        'people' => array_map(fn (User $person) => $person->id, $people),
-    ]);
+    foreach (array_slice($people, 1) as $index => $person) {
+        $response = moveRow($poll->fresh(), $actor, $person, 'after', $people[$index], $people);
+    }
+
+    return $response;
 }
 
 /**
@@ -91,6 +108,19 @@ it('F-06: an admin moves one person above another and every member sees the same
     'date finder' => [[]],
     'attendance' => [['type' => 'attendance']],
 ]);
+
+it('F-06: two moves made on the same old page both survive', function () {
+    [$poll, , $people, $group] = namedPoll(['Anna', 'Ben', 'Cara', 'Dora', 'Emil']);
+    ['Anna' => $anna, 'Cara' => $cara, 'Ben' => $ben, 'Dora' => $dora] = $people;
+    $group->members()->detach($group->owner);
+    // Both editors loaded the page showing Anna, Ben, Cara, Dora, Emil
+    $shown = array_values($people);
+
+    moveRow($poll, $anna, $dora, 'before', $ben, $shown)->assertSessionHasNoErrors();
+    moveRow($poll->fresh(), $anna, $anna, 'after', $cara, array_reverse($shown))->assertSessionHasNoErrors();
+
+    expect(sharedOrder($poll->fresh(), $anna))->toBe(['Dora', 'Ben', 'Cara', 'Anna', 'Emil']);
+});
 
 it('F-06: people without a saved position follow the placed ones, sorted by name', function () {
     [$poll, , $people, $group] = namedPoll(['Ben', 'Zoe', 'anna']);
@@ -216,22 +246,33 @@ it('F-06: people who may not edit the poll get no reorder permission and are ref
     }, false],
 ]);
 
-it('F-06: an invalid reorder request saves nothing', function (Closure $payload, string $errorKey) {
+it('F-06: an invalid reorder request saves nothing', function (Closure $override, string $errorKey) {
     [$poll, , $people] = namedPoll(['Anna', 'Ben']);
     ['Anna' => $anna, 'Ben' => $ben] = $people;
     reorderRows($poll, $anna, [$ben, $anna])->assertSessionHasNoErrors();
     Event::fake([PollChanged::class]);
 
     $this->actingAs($anna)
-        ->put(route('polls.rows.reorder', $poll), ['people' => $payload($anna, $ben)])
+        ->put(route('polls.rows.reorder', $poll), [
+            ...['person' => $anna->id, 'target' => $ben->id, 'place' => 'before', 'rows' => [$anna->id, $ben->id]],
+            ...$override($anna, $ben),
+        ])
         ->assertSessionHasErrors([$errorKey => __('ui.poll.rows.stale')]);
 
     expect(sharedOrder($poll, $anna))->toBe(['Ben', 'Anna', 'Zora Owner']);
     Event::assertNotDispatched(PollChanged::class);
 })->with([
-    'empty list' => [fn () => [], 'people'],
-    'same person twice' => [fn (User $anna) => [$anna->id, $anna->id], 'people.0'],
-    'person without a row on this poll' => [fn (User $anna) => [$anna->id, User::factory()->create()->id], 'people'],
+    'no shown rows' => [fn () => ['rows' => []], 'rows'],
+    'same row twice' => [fn (User $anna, User $ben) => ['rows' => [$anna->id, $anna->id, $ben->id]], 'rows.0'],
+    'moved onto themselves' => [fn (User $anna) => ['target' => $anna->id], 'target'],
+    'unknown place' => [fn () => ['place' => 'first'], 'place'],
+    'moved person not among the shown rows' => [fn (User $anna, User $ben) => ['rows' => [$ben->id]], 'person'],
+    'shown row without a row on this poll' => [fn (User $anna, User $ben) => ['rows' => [$anna->id, $ben->id, User::factory()->create()->id]], 'rows'],
+    'target without a row on this poll' => [function (User $anna) {
+        $stranger = User::factory()->create()->id;
+
+        return ['target' => $stranger, 'rows' => [$anna->id, $stranger]];
+    }, 'rows'],
 ]);
 
 it('F-06: a done row stays done after reload at its shared position, and reopening restores it', function (array $attributes, bool $answersFirst) {
@@ -321,6 +362,10 @@ it('F-08: withdrawing removes the person\'s done flag and position', function ()
     }
 
     $this->actingAs($cara)->delete(route('polls.withdraw', $poll))->assertRedirect(route('dashboard'));
+    // A drop from a page loaded before the withdrawal must not bring the row back
+    moveRow($poll->fresh(), $anna, $ben, 'before', $anna, [$cara, $anna, $ben])
+        ->assertSessionHasErrors(['rows' => __('ui.poll.rows.stale')]);
+    expect($poll->rows()->where('user_id', $cara->id)->exists())->toBeFalse();
     $this->actingAs($cara)->post(route('polls.join.store', $token))->assertRedirect(route('polls.show', $poll));
 
     // The owner was placed by the same save, so Cara is the only unplaced person

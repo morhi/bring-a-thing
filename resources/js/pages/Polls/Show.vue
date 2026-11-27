@@ -77,6 +77,7 @@ import type {
     PollNotes,
     PollOptionNote,
     PollOptionTotals,
+    PollRowMove,
 } from '@/components/app/poll/types';
 import SectionBox from '@/components/app/section-box.vue';
 import SectionBoxItem from '@/components/app/section-box-item.vue';
@@ -308,7 +309,7 @@ function chooseView(next: GridView): void {
 // A dropped order shows right away; the server's order takes over once the request is over
 const pendingOrder = ref<number[] | null>(null);
 
-// The moved people trade the slots they already hold, as the server saves it
+// The moved rows trade the slots they already hold, as the server saves it
 const sharedRespondents = computed(() => {
     const respondents = props.page.respondents;
     const byId = new Map(respondents.map((person) => [person.user_id, person]));
@@ -601,27 +602,39 @@ const rowVisit = {
     onNetworkError: showRequestFailure,
 };
 
-let latestReorder = 0;
+// Moves go out one at a time, so the server applies them in the order they were made
+const queuedMoves: (PollRowMove & { rows: PollKey[] })[] = [];
+let isSendingMove = false;
 
-function reorderRows(participantIds: PollKey[]): void {
-    const request = ++latestReorder;
-    const people = participantIds.map(Number);
+function sendNextMove(): void {
+    if (isSendingMove) {
+        return;
+    }
 
-    pendingOrder.value = people;
+    const move = queuedMoves.shift();
 
-    router.put(
-        reorder(poll.value.slug).url,
-        { people },
-        {
-            ...rowVisit,
-            // A newer drop cancels this visit and must keep its own order on screen
-            onFinish: () => {
-                if (request === latestReorder) {
-                    pendingOrder.value = null;
-                }
-            },
+    if (!move) {
+        pendingOrder.value = null;
+
+        return;
+    }
+
+    isSendingMove = true;
+    router.put(reorder(poll.value.slug).url, move, {
+        ...rowVisit,
+        // Another visit, like saving an answer, must not cancel a move
+        async: true,
+        onFinish: () => {
+            isSendingMove = false;
+            sendNextMove();
         },
-    );
+    });
+}
+
+function reorderRows(participantIds: PollKey[], move: PollRowMove): void {
+    pendingOrder.value = participantIds.map(Number);
+    queuedMoves.push({ ...move, rows: participantIds });
+    sendNextMove();
 }
 
 const togglingDone = ref(false);

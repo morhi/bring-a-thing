@@ -2,10 +2,8 @@
 
 namespace App\Http\Requests\Polls;
 
-use App\Models\Poll;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Validator;
 
 class ReorderPollRowsRequest extends FormRequest
 {
@@ -22,15 +20,19 @@ class ReorderPollRowsRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * people holds the user ids of the moved rows in their new order.
+     * person lands before or after target; rows holds every user id that can move on the editor's page.
+     * Whether these rows are still on the poll is checked under the poll lock.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
-            'people' => ['required', 'array', 'min:1'],
-            'people.*' => ['required', 'integer', 'distinct'],
+            'person' => ['required', 'integer', 'in_array:rows.*'],
+            'target' => ['required', 'integer', 'different:person', 'in_array:rows.*'],
+            'place' => ['required', 'in:before,after'],
+            'rows' => ['required', 'array'],
+            'rows.*' => ['required', 'integer', 'distinct'],
         ];
     }
 
@@ -41,44 +43,24 @@ class ReorderPollRowsRequest extends FormRequest
      */
     public function messages(): array
     {
+        $stale = __('ui.poll.rows.stale');
+
         return [
-            'people.*' => __('ui.poll.rows.stale'),
-            'people.*.*' => __('ui.poll.rows.stale'),
+            'person.*' => $stale,
+            'target.*' => $stale,
+            'place.*' => $stale,
+            'rows.*' => $stale,
+            'rows.*.*' => $stale,
         ];
     }
 
     /**
-     * Get the "after" validation callables for the request.
-     *
-     * Someone may have withdrawn while the editor was still dragging.
-     *
-     * @return array<int, callable>
-     */
-    public function after(): array
-    {
-        return [
-            function (Validator $validator) {
-                if ($validator->errors()->isNotEmpty()) {
-                    return;
-                }
-
-                /** @var Poll $poll */
-                $poll = $this->route('poll');
-
-                if (array_diff($this->personIds(), $poll->rowPeople()->modelKeys()) !== []) {
-                    $validator->errors()->add('people', __('ui.poll.rows.stale'));
-                }
-            },
-        ];
-    }
-
-    /**
-     * The user ids of the moved rows in their new order.
+     * The user ids of the rows that can move on the editor's page.
      *
      * @return array<int, int>
      */
-    public function personIds(): array
+    public function shownIds(): array
     {
-        return array_values(array_map(intval(...), $this->array('people')));
+        return array_values(array_map(intval(...), $this->array('rows')));
     }
 }

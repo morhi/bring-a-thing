@@ -1020,7 +1020,7 @@ const inputClass =
                             {{ itemForm.errors.custom_fields }}
                         </p>
                     </form>
-                    <DialogFooter class="flex-wrap gap-2">
+                    <DialogFooter class="-mx-6 -mb-6 flex-wrap gap-2 px-6">
                         <Button
                             v-if="editingItem && permissions.can_edit_items"
                             type="button"

@@ -16,7 +16,13 @@ class PollRowController extends Controller
      */
     public function reorder(ReorderPollRowsRequest $request, Poll $poll, ReorderPollRows $reorderPollRows): RedirectResponse
     {
-        $reorderPollRows->handle($poll, $request->personIds());
+        $reorderPollRows->handle(
+            $poll,
+            $request->integer('person'),
+            $request->integer('target'),
+            $request->input('place') === 'after',
+            $request->shownIds(),
+        );
 
         PollChanged::dispatch($poll->id);
 

@@ -150,7 +150,7 @@ function remove(): void {
                     </template>
                 </FormField>
             </form>
-            <DialogFooter class="flex-wrap gap-2">
+            <DialogFooter class="-mx-6 -mb-6 flex-wrap gap-2 px-6">
                 <Button
                     v-if="note"
                     type="button"
