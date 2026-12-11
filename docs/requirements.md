@@ -4,8 +4,8 @@
 
 - **Project:** Bring a Thing
 - **Type:** App
-- **Version:** 1.46
-- **Approved:** 27.11.2026
+- **Version:** 1.47
+- **Approved:** 11.12.2026
 
 ## 2. Goal
 
@@ -247,8 +247,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - An option that has answers keeps its date and time. Removing it, together with its answers, is the only way to change them, and asks for a confirmation.
 - They close the poll and reopen it. A closed poll accepts no responses and allows no changes to options.
 - The poll editor has an optional answer deadline (date and time). The app stores it in UTC and shows it in the viewer's time zone in the poll header, on the dashboard poll rows (F-22) and on "All polls" (F-31). After the deadline the header shows "Deadline passed" and answers stay possible.
-- The option "Close automatically at the deadline" closes the poll when the deadline passes. On a date finder, fixing dates stays possible afterwards. Reopening a poll whose deadline has passed turns auto-close off.
-- A date finder poll closes by fixing dates (F-09). An attendance poll closes without a selection.
+- The option "Close automatically at the deadline" closes the poll when the deadline passes. On a date finder, fixing dates stays possible afterwards, also when some options are fixed already. Reopening a poll whose deadline has passed turns auto-close off.
+- A date finder poll closes by fixing dates (F-09), unless the organizer fixes without closing. An attendance poll closes without a selection.
 - Reopening keeps events that were already created.
 - A person in the poll's audience who was invited by accident withdraws with "Withdraw" in the poll header, after a confirmation. Their responses are deleted, they leave the audience, and the poll no longer shows to them: not on the dashboard, not on the group page, and opening it shows "Not found". Organizer, owner and admins cannot withdraw, and nobody can from a closed poll or a poll with a fixed option. Joining the poll again through its invite link (F-27) lifts the withdrawal.
 
@@ -262,6 +262,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - Organizer, owner, admins, a person outside the audience and everyone on a closed poll see no "Withdraw" action, and withdrawing is refused for them.
 - A poll with the deadline 20.12.2026 18:00 in Berlin shows 18:00 to a viewer in Berlin and 12:00 to a viewer in New York; after the deadline the header shows "Deadline passed" and answering still works.
 - A poll with auto-close closes when its deadline passes and then rejects responses; a date finder still allows fixing dates.
+- An auto-closed date finder with a partly fixed option list still allows fixing the remaining options, and fixing it never reopens it or changes its closing time.
+- A date finder closed by hand after a partial fix refuses fixing.
 - Reopening a poll with a passed deadline and auto-close leaves it open and turns auto-close off.
 
 #### F-09 Fixing dates (Core)
@@ -269,7 +271,11 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **User goal:** Turn the responses into one or more binding dates, for example three rehearsals out of ten proposals.
 
 **Rules:**
-- "Fix date" switches to the table and adds a row with one checkbox per option directly under the total row. Options that are already fixed are disabled. Organizer, owner and admins select one or more options of a date finder poll and confirm below the preview of the events to create. The poll closes. "Cancel" changes nothing.
+- "Fix date" switches to the table and adds a row with one checkbox per option directly under the total row. Options that are already fixed are disabled. Organizer, owner and admins select one or more options of a date finder poll and confirm below the preview of the events to create with one of two buttons: "Fix dates and close poll" creates the events and closes the poll, "Only fix dates" creates the events and leaves the poll open. The request carries a `close` flag, which defaults to closing. "Cancel" changes nothing.
+- On an open poll, fixing can be repeated for the options that are not fixed yet. A poll that is closed already stays closed, whichever button is used, and keeps its closing time; fixing never reopens a poll. A closed poll accepts fixing only if it closed at its deadline (F-08).
+- The answers on a fixed option are locked while the poll is open, on every path: the own answer, the note, "Edit answers" for other people and "Fill open". "Fill open" skips fixed options, also in the note rule for "maybe", and says so when only fixed options are left.
+- Fixed options do not count for the best option, for the "decided by no answers" hint, or on the dashboard for the answer status and the "Waiting for you" list while the poll is open.
+- A repeated fixing creates and notifies only the new events, and mails them (F-30).
 - "Fix date" and "Edit answers" (F-06) exclude each other, and switching to the calendar view leaves the selection.
 - Each event gets the title entered in the preview. The title field is prefilled with the poll's title, takes at most 255 characters, and an empty field uses the poll's title.
 - Each selected option creates an event (F-10) with this title, the option's date as start date and as end date, the option's time if any, and a reference to the poll.
@@ -282,6 +288,16 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - An event fixed from an option dated 12.03. has 12.03. as start date and as end date.
 - A person with yes on option A and maybe on option B is "accepted" for event A and "pending" for event B.
 - A person without a response appears as a participant in none of the events.
+- With `close` false, fixing creates the events and the poll stays open.
+- With `close` true or without it, fixing closes the poll and shows a different message than with `close` false.
+- A `close` value that is not a boolean is refused and creates nothing.
+- Fixing on an auto-closed poll, with or without `close`, leaves it closed with its closing time unchanged.
+- A second fixing of other options on an open poll creates only the new events and leaves the first ones as they are.
+- Fixing an option that is fixed already on an open poll is refused and creates no event, also for the other options of the same request.
+- On an open poll, the own answer, the own note and "Edit answers" refuse a fixed option with "This date is already fixed." and accept an unfixed one.
+- "Fill open" skips fixed options, ignores them in the "maybe" note rule and reports when only fixed options are left.
+- The best option and the "decided by no answers" hint ignore fixed options.
+- On the dashboard and on "All polls", an open poll counts only unfixed options for the own answer status; a closed poll counts all options.
 - Fixing two options with one changed title and one empty title creates one event with the changed title and one with the poll's title. A title of 256 characters is refused and creates nothing.
 
 #### F-10 Events (Core)
@@ -691,7 +707,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **User goal:** Learn the final date without opening the app.
 
 **Rules:**
-- When an organizer fixes one or more dates of a date finder (F-09), the app queues one summary email per recipient that lists all fixed dates in calendar order, however many dates were fixed.
+- When an organizer fixes one or more dates of a date finder (F-09), the app queues one summary email per recipient that lists the dates of that fixing action in calendar order, however many dates were fixed. A repeated fixing on an open poll mails only the dates it newly fixed.
 - Recipients are the accepted and pending participants (F-09) with an email address. The person who fixed the dates gets no email, and neither does a person who may not view the event (section 8).
 - People without an email address are skipped. Without a remaining recipient, no email is sent.
 - The email is in the recipient's interface language (F-24) and links to the poll. The bell notification (F-23) stays as is.
@@ -700,6 +716,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **Acceptance criteria:**
 - After fixing one date, each accepted and pending participant with an email receives one email; declined, unanswered people and the acting person receive none.
 - After fixing three dates, each recipient receives one email that lists all three dates in calendar order.
+- After a second fixing of other dates on an open poll, each recipient receives a second email that lists only the newly fixed dates, and each gets one notification per event.
 - A participant without an email address receives nothing and fixing still succeeds.
 - Fixing a date with no recipient left sends no email.
 - A recipient with language German receives the email in German, one with English in English.

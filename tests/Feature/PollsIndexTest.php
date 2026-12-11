@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\ParticipationStatus;
+use App\Enums\PollResponseStatus;
+use App\Models\Event;
 use App\Models\Group;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -87,6 +89,16 @@ it('F-31: unanswered keeps polls with no or partial answers', function (int $ans
     'partial' => [1, true],
     'complete' => [2, false],
 ]);
+
+it('F-09: unanswered ignores fixed options of an open poll', function () {
+    [$group, $owner, $member] = dashboardGroup();
+    $poll = dashboardPoll($group, $owner, 2, $member, 0);
+    $options = $poll->options()->orderBy('id')->get();
+    Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id, 'origin_poll_option_id' => $options[0]->id]);
+    $options[1]->responses()->create(['user_id' => $member->id, 'status' => PollResponseStatus::Yes]);
+
+    expect(pollsIndexSlugs($member, ['unanswered' => 1]))->toBe([]);
+});
 
 it('F-31: mine keeps polls the person organizes', function (bool $ownPoll) {
     [$group, $owner, $member] = dashboardGroup();

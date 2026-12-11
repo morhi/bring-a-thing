@@ -255,14 +255,18 @@ class Poll extends Model
 
     /**
      * Whether the poll was closed by its answer deadline rather than by hand or by fixing (F-08).
+     * The scheduler closes at or after the deadline, so a deliberate close before it has an earlier closed_at.
      */
     public function wasClosedAutomatically(): bool
     {
-        return $this->isClosed() && $this->auto_close && $this->hasPassedDeadline();
+        return $this->isClosed()
+            && $this->auto_close
+            && $this->hasPassedDeadline()
+            && $this->closed_at->greaterThanOrEqualTo($this->answer_deadline);
     }
 
     /**
-     * Whether dates may still be fixed: on an open poll, and on one auto-closed before anything was fixed (F-08, F-09).
+     * Whether dates may still be fixed: on an open poll, and on one closed by its deadline, whatever is fixed already (F-08, F-09).
      */
     public function allowsFixing(): bool
     {
@@ -270,7 +274,7 @@ class Poll extends Model
             return true;
         }
 
-        return $this->wasClosedAutomatically() && ! $this->hasFixedOption();
+        return $this->wasClosedAutomatically();
     }
 
     /**
@@ -553,7 +557,7 @@ class Poll extends Model
     /**
      * The options that carry "Best option" (F-06).
      *
-     * Most yes answers win; on a tie in yes answers only the options with the
+     * Fixed options are left out, they are decided already. Most yes answers win; on a tie in yes answers only the options with the
      * fewest no answers keep the label, and options still tied all carry it.
      * Attendance polls and polls without any yes answer have no best option.
      *
@@ -581,7 +585,7 @@ class Poll extends Model
     }
 
     /**
-     * The options tied on the highest yes count, empty when nobody answered yes or the poll is an attendance poll.
+     * The unfixed options tied on the highest yes count, empty when nobody answered yes there or the poll is an attendance poll.
      *
      * @return Collection<int, PollOption>
      */
@@ -591,16 +595,17 @@ class Poll extends Model
             return new Collection;
         }
 
-        $this->loadMissing('options.responses');
+        $this->loadMissing('options.responses', 'options.event');
         $this->options->each(fn (PollOption $option) => $option->setRelation('poll', $this));
 
-        $highestYesCount = $this->options->max(fn (PollOption $option) => $option->countOf(PollResponseStatus::Yes));
+        $candidates = $this->options->reject(fn (PollOption $option) => $option->isFixed());
+        $highestYesCount = $candidates->max(fn (PollOption $option) => $option->countOf(PollResponseStatus::Yes));
 
         if (! $highestYesCount) {
             return new Collection;
         }
 
-        return $this->options
+        return $candidates
             ->filter(fn (PollOption $option) => $option->countOf(PollResponseStatus::Yes) === $highestYesCount)
             ->values()
             ->toBase();

@@ -24,7 +24,7 @@ class FixPollRequest extends FormRequest
      * Get the validation rules that apply to the request.
      *
      * options holds the slugs of one or more options of this poll; titles optionally
-     * names the events by option slug (F-09).
+     * names the events by option slug; close (default true) decides whether the poll closes afterwards (F-09).
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -33,6 +33,7 @@ class FixPollRequest extends FormRequest
         return [
             'options' => ['required', 'array', 'min:1'],
             'options.*' => ['required', 'string', 'distinct'],
+            'close' => ['sometimes', 'boolean'],
             'titles' => ['sometimes', 'array'],
             'titles.*' => ['nullable', 'string', 'max:'.Event::TITLE_MAX_LENGTH],
         ];
@@ -96,6 +97,14 @@ class FixPollRequest extends FormRequest
     public function selectedOptions(): Collection
     {
         return $this->poll()->options()->with('event')->whereIn('slug', (array) $this->input('options'))->get();
+    }
+
+    /**
+     * Whether the poll closes after fixing; it does unless the request says otherwise.
+     */
+    public function shouldClose(): bool
+    {
+        return $this->boolean('close', true);
     }
 
     /**

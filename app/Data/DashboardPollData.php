@@ -23,14 +23,15 @@ class DashboardPollData extends Data
     /**
      * Build a poll row with the person's own answer status (F-22, F-29).
      *
-     * Expects the group and the person's own responses on the options to be
-     * loaded. A poll without options counts as not answered; group_name is
+     * Expects the group, the person's own responses on the options and their events to be
+     * loaded. While the poll is open only unfixed options count, since fixed ones are locked (F-09). A poll without options counts as not answered; group_name is
      * null for a standalone poll. answer_deadline is a UTC instant, shown in the viewer's zone (F-08).
      */
     public static function fromPoll(Poll $poll): self
     {
-        $total = $poll->options->count();
-        $answered = $poll->options->filter(fn ($option) => $option->responses->isNotEmpty())->count();
+        $options = $poll->closed_at === null ? $poll->options->reject(fn ($option) => $option->isFixed()) : $poll->options;
+        $total = $options->count();
+        $answered = $options->filter(fn ($option) => $option->responses->isNotEmpty())->count();
 
         return new self(
             slug: $poll->slug,

@@ -279,3 +279,24 @@ it('F-30: a recipient sees the times in their own time zone', function (string $
     'Europe/Zurich' => ['Europe/Zurich', '19:00'],
     'America/New_York' => ['America/New_York', '13:00'],
 ]);
+
+it('F-30: a second fix mails and notifies only the new events', function () {
+    Mail::fake();
+    ['group' => $group, 'owner' => $owner, 'poll' => $poll] = fixedMailPoll();
+    $a = PollOption::factory()->create(['poll_id' => $poll->id, 'date' => '2027-03-12']);
+    $b = PollOption::factory()->create(['poll_id' => $poll->id, 'date' => '2027-04-09']);
+    $responder = fixedMailResponder($group, $a, PollResponseStatus::Yes);
+    answerOption($b, [$responder], PollResponseStatus::Yes);
+
+    $this->actingAs($owner)->post(route('polls.fix', $poll), ['options' => [$a->slug], 'close' => false]);
+    Mail::assertQueuedCount(1);
+
+    $this->actingAs($owner)->post(route('polls.fix', $poll), ['options' => [$b->slug], 'close' => false]);
+    Mail::assertQueuedCount(2);
+
+    $mails = Mail::queued(FixedDatesMail::class)->values();
+    expect($mails[0]->render())->toContain('12. March 2027')->and($mails[0]->render())->not->toContain('9. April 2027')
+        ->and($mails[1]->render())->toContain('9. April 2027')->and($mails[1]->render())->not->toContain('12. March 2027')
+        ->and($responder->fresh()->notifications()->count())->toBe(2)
+        ->and($owner->fresh()->notifications()->count())->toBe(0);
+});

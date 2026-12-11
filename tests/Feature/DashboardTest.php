@@ -2,6 +2,8 @@
 
 use App\Enums\GroupRole;
 use App\Enums\ParticipationStatus;
+use App\Enums\PollResponseStatus;
+use App\Models\Event;
 use App\Models\EventParticipation;
 use App\Models\Roster;
 use App\Models\RosterItem;
@@ -220,6 +222,31 @@ it('F-22: current polls carries the own answer status', function (int $answered,
     'all answered' => [3, 'answered', 0],
     'one of three' => [1, 'partial', 1],
     'none' => [0, 'unanswered', 1],
+]);
+
+it('F-09: while a poll is open, only unfixed options count towards the own status', function (array $answered, string $status, int $done, int $total, int $waiting, int $fixedCount) {
+    [$group, $owner, $member] = dashboardGroup();
+    $poll = dashboardPoll($group, $owner, 3);
+    $options = $poll->options()->orderBy('id')->get();
+
+    foreach ($options->take($fixedCount) as $option) {
+        Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id, 'origin_poll_option_id' => $option->id]);
+    }
+
+    foreach ($answered as $index) {
+        $options[$index]->responses()->create(['user_id' => $member->id, 'status' => PollResponseStatus::Yes]);
+    }
+
+    $this->actingAs($member)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        ->where('polls.0.status', $status)
+        ->where('polls.0.answered', $done)
+        ->where('polls.0.total', $total)
+        ->has('waiting', $waiting));
+})->with([
+    'unfixed answered, fixed not' => [[1, 2], 'answered', 2, 2, 0, 1],
+    'one unfixed answered' => [[1], 'partial', 1, 2, 1, 1],
+    'only the fixed one answered' => [[0], 'unanswered', 0, 2, 1, 1],
+    'every option fixed' => [[], 'unanswered', 0, 0, 0, 3],
 ]);
 
 it('F-22: a poll of a group the person is not in is not under current polls', function () {

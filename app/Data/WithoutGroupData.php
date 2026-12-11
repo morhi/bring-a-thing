@@ -41,7 +41,7 @@ class WithoutGroupData extends Data
             ->all();
 
         $polls = self::polls($user)
-            ->with(['group', 'options.responses' => fn ($query) => $query->where('user_id', $user->getKey())])
+            ->with(['group', 'options.event', 'options.responses' => fn ($query) => $query->where('user_id', $user->getKey())])
             ->orderByRaw('closed_at is not null')
             ->orderBy('id')
             ->get()

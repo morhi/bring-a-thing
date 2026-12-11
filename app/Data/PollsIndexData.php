@@ -33,6 +33,7 @@ class PollsIndexData extends Data
             ->when(! $filters->all, fn ($query) => $query->whereNull('closed_at'))
             ->with([
                 'group',
+                'options.event',
                 'options.responses' => fn ($query) => $query->where('user_id', $user->getKey()),
             ])
             ->orderByRaw('closed_at is not null')

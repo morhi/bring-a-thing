@@ -167,11 +167,11 @@ class PollController extends Controller
     }
 
     /**
-     * Fix the selected options as events and close the poll (F-09).
+     * Fix the selected options as events and, by default, close the poll (F-09).
      */
     public function fix(FixPollRequest $request, Poll $poll, FixPollOptions $fixPollOptions, SendInAppNotification $sendNotification, SendFixedDatesMail $sendMail): RedirectResponse
     {
-        $events = $fixPollOptions->handle($poll, $request->selectedOptions(), $request->titles());
+        $events = $fixPollOptions->handle($poll, $request->selectedOptions(), $request->titles(), $request->shouldClose());
 
         OptionFixed::dispatch($poll->id, $events->pluck('origin_poll_option_id')->all(), $events->pluck('id')->all());
         DashboardChanged::forItem($poll);
@@ -183,7 +183,7 @@ class PollController extends Controller
         $events->each(fn (Event $event) => $sendNotification->handle(new DateFixed($event, $request->user())));
         $sendMail->handle($poll, $events, $request->user());
 
-        return to_route('polls.show', $poll)->with('success', trans_choice('ui.poll.fix.fixed', $events->count()));
+        return to_route('polls.show', $poll)->with('success', trans_choice($poll->isClosed() ? 'ui.poll.fix.fixed' : 'ui.poll.fix.fixedOpen', $events->count()));
     }
 
     /**

@@ -15,6 +15,7 @@ use App\Http\Requests\Polls\StorePollResponseRequest;
 use App\Models\Poll;
 use App\Models\PollOption;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -81,7 +82,11 @@ class PollResponseController extends Controller
         $optionIds = $fillOpenOptions->handle($poll, $request->user(), $status, $request->validated('note'));
 
         if ($optionIds === []) {
-            return back()->with('error', __('ui.poll.answer.noneOpen'));
+            $onlyFixedLeft = $poll->options()->whereHas('event')
+                ->whereDoesntHave('responses', fn (Builder $query) => $query->where('user_id', $request->user()->getKey()))
+                ->exists();
+
+            return back()->with('error', __($onlyFixedLeft ? 'ui.poll.answer.onlyFixedOpen' : 'ui.poll.answer.noneOpen'));
         }
 
         foreach ($optionIds as $optionId) {

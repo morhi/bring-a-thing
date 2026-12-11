@@ -163,6 +163,7 @@ class DashboardData extends Data
             ->with([
                 'group',
                 'event',
+                'options.event',
                 'options.responses' => fn ($query) => $query->where('user_id', $user->getKey()),
             ])
             ->orderBy('id')
@@ -170,7 +171,7 @@ class DashboardData extends Data
     }
 
     /**
-     * The open polls the person has not answered for every option (F-06, F-12).
+     * The open polls the person has not answered for every unfixed option (F-06, F-09, F-12).
      *
      * @param  \Illuminate\Database\Eloquent\Collection<int, Poll>  $openPolls
      * @return \Illuminate\Database\Eloquent\Collection<int, Poll>
@@ -178,7 +179,7 @@ class DashboardData extends Data
     private static function pollsToAnswer($openPolls)
     {
         return $openPolls
-            ->filter(fn (Poll $poll) => $poll->options->isNotEmpty() && $poll->options->contains(fn ($option) => $option->responses->isEmpty()))
+            ->filter(fn (Poll $poll) => $poll->options->contains(fn ($option) => ! $option->isFixed() && $option->responses->isEmpty()))
             ->values();
     }
 
@@ -187,7 +188,7 @@ class DashboardData extends Data
      *
      * Includes own standalone events (F-29) and events reached through a
      * grant (F-26, F-27). Loads the
-     * accepted participations, which fill the avatar stack and the accepted count.
+     * accepted participations, which fill the accepted count and names.
      *
      * @param  array<int, int>  $groupIds
      * @return \Illuminate\Database\Eloquent\Collection<int, Event>

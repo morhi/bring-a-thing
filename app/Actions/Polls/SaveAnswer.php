@@ -17,6 +17,7 @@ class SaveAnswer
      * Without $replaceNote a saved note stays, so an editor never overwrites a person's own words.
      * A maybe needs a note, new or already saved. The check runs under the poll lock that every
      * answer and note write takes, so no parallel request can remove the note in between.
+     * A fixed option refuses the answer, rechecked under the same lock (F-09).
      *
      * @throws ValidationException
      */
@@ -24,6 +25,10 @@ class SaveAnswer
     {
         DB::transaction(function () use ($option, $person, $status, $note, $replaceNote) {
             Poll::query()->whereKey($option->poll_id)->lockForUpdate()->firstOrFail();
+
+            if ($option->event()->exists()) {
+                throw ValidationException::withMessages(['status' => __('ui.poll.answer.optionFixed')]);
+            }
 
             if ($status === PollResponseStatus::Maybe && $note === null && ! $option->hasNoteFrom($person)) {
                 throw ValidationException::withMessages(['note' => __('ui.poll.answer.noteRequired')]);

@@ -15,7 +15,7 @@ class SaveNote
      * Save or clear a person's note on one option (F-06).
      *
      * An empty note clears it, which is refused while the answer is maybe. The check runs under
-     * the poll lock that every answer and note write takes.
+     * the poll lock that every answer and note write takes. A fixed option refuses the note (F-09).
      *
      * @throws ValidationException
      */
@@ -23,6 +23,10 @@ class SaveNote
     {
         DB::transaction(function () use ($option, $person, $note) {
             Poll::query()->whereKey($option->poll_id)->lockForUpdate()->firstOrFail();
+
+            if ($option->event()->exists()) {
+                throw ValidationException::withMessages(['note' => __('ui.poll.answer.optionFixed')]);
+            }
 
             if ($note !== '') {
                 $option->notes()->updateOrCreate(['user_id' => $person->getKey()], ['note' => $note]);

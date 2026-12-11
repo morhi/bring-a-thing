@@ -4,6 +4,7 @@ namespace App\Http\Requests\Polls;
 
 use App\Enums\PollResponseStatus;
 use App\Models\Poll;
+use App\Models\PollOption;
 use App\Models\PollOptionNote;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -48,7 +49,24 @@ class StorePollResponseRequest extends FormRequest
 
             if ($poll->isClosed()) {
                 $validator->errors()->add('status', 'This poll is closed.');
+
+                return;
+            }
+
+            if ($this->option()->isFixed()) {
+                $validator->errors()->add('status', __('ui.poll.answer.optionFixed'));
             }
         });
+    }
+
+    /**
+     * The option being answered.
+     */
+    private function option(): PollOption
+    {
+        /** @var PollOption $option */
+        $option = $this->route('option');
+
+        return $option;
     }
 }

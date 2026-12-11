@@ -4,6 +4,7 @@ namespace App\Http\Requests\Polls;
 
 use App\Enums\PollResponseStatus;
 use App\Models\Poll;
+use App\Models\PollOption;
 use App\Models\PollOptionNote;
 use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -40,7 +41,7 @@ class StorePollResponseForRequest extends FormRequest
      * Get the "after" validation callables for the request.
      *
      * Answers can only be set for the current audience, so people who
-     * withdrew or did not accept the source event stay out (F-08, F-12).
+     * withdrew or did not accept the source event stay out (F-08, F-12). A fixed option stays locked (F-09).
      *
      * @return array<int, callable>
      */
@@ -55,8 +56,25 @@ class StorePollResponseForRequest extends FormRequest
 
                 if (! $poll->audience()->contains('id', $member->getKey())) {
                     $validator->errors()->add('status', __('ui.poll.answer.notInAudience'));
+
+                    return;
+                }
+
+                if ($this->option()->isFixed()) {
+                    $validator->errors()->add('status', __('ui.poll.answer.optionFixed'));
                 }
             },
         ];
+    }
+
+    /**
+     * The option being answered.
+     */
+    private function option(): PollOption
+    {
+        /** @var PollOption $option */
+        $option = $this->route('option');
+
+        return $option;
     }
 }

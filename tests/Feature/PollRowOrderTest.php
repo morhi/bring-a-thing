@@ -138,7 +138,7 @@ it('F-06: people without a saved position follow the placed ones, sorted by name
     expect(sharedOrder($poll->fresh(), $zoe))->toBe(['Zora Owner', 'Zoe', 'Ben', 'anna', 'Abe', 'Bea']);
 });
 
-it('F-06: reordering a subset keeps the slots of hidden rows and of the pinned own row', function (array $saved, array $moved, array $expected) {
+it('F-06: reordering a subset keeps the slot of the pinned own row', function (array $saved, array $moved, array $expected) {
     [$poll, $option, $people, $group] = namedPoll(['Ben', 'Anna', 'Cara', 'Dora', 'Emil']);
     $group->members()->detach($group->owner);
     $group->members()->detach($people['Emil']);

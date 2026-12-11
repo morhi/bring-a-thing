@@ -15,7 +15,7 @@ class FillOpenOptions
     /**
      * Answer every option the person has not answered yet with the given status (F-06).
      *
-     * Existing answers stay, so the person can mark the exceptions first and fill the rest afterwards.
+     * Fixed options are skipped (F-09). Existing answers stay, so the person can mark the exceptions first and fill the rest afterwards.
      * A note goes on every filled option that has none; existing notes stay. A maybe without
      * a note is refused if any of these options has none.
      *
@@ -29,6 +29,7 @@ class FillOpenOptions
             Poll::query()->whereKey($poll->getKey())->lockForUpdate()->firstOrFail();
 
             $openOptions = $poll->options()
+                ->whereDoesntHave('event')
                 ->whereDoesntHave('responses', fn (Builder $query) => $query->where('user_id', $person->getKey()))
                 ->lockForUpdate()
                 ->get();
