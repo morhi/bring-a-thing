@@ -15,7 +15,7 @@ class SetLocale
      *
      * Order: the account's saved language, the guest's choice kept in the
      * session by the language switch, the browser's Accept-Language header,
-     * then English.
+     * then German.
      *
      * @param  Closure(Request): (Response)  $next
      */

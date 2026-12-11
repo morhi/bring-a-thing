@@ -10,7 +10,7 @@ class LoadInterfaceTranslations
     /**
      * Load the whole `ui` string group for a locale (F-24).
      *
-     * English is the base, so a key missing in another language still shows text.
+     * The fallback language (German) is the base, so a key missing in another language still shows text.
      *
      * @return array<string, string>
      */

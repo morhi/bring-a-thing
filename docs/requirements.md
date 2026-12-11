@@ -4,7 +4,7 @@
 
 - **Project:** Bring a Thing
 - **Type:** App
-- **Version:** 1.47
+- **Version:** 1.48
 - **Approved:** 11.12.2026
 
 ## 2. Goal
@@ -577,7 +577,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **User goal:** Use the app in English or German.
 
 **Rules:**
-- On a first visit, the app picks the language from the browser. If the browser asks for neither English nor German, it uses English.
+- On a first visit, the app picks the language from the browser. If the browser asks for neither English nor German, or sends no language, it uses German. German is the default language of the app.
 - A language switch on the start page and in the settings (F-02) changes the language.
 - A logged-in account keeps its choice across devices.
 - The login email uses the account's language.
@@ -585,7 +585,9 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 
 **Acceptance criteria:**
 - A browser set to German shows the start page in German on the first visit.
-- A browser set to French shows English.
+- A browser set to French shows German.
+- A browser set to English shows the start page in English on the first visit.
+- A browser that sends no language shows German.
 - After switching to German in the settings, a login on another device shows German.
 - The login email for an account set to German is in German.
 

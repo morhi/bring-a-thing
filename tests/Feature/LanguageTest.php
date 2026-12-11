@@ -12,15 +12,22 @@ it('F-24: uses the browser language on a first visit when it asks for German', f
         ->assertInertia(fn (Assert $page) => $page->where('locale', 'de'));
 });
 
-it('F-24: falls back to English when the browser asks for neither English nor German', function () {
-    $this->withHeader('Accept-Language', 'fr-FR,fr;q=0.9')
+it('F-24: uses English on a first visit when the browser asks for English', function () {
+    $this->withHeader('Accept-Language', 'en-GB,en;q=0.9,de;q=0.5')
         ->get(route('welcome'))
         ->assertInertia(fn (Assert $page) => $page->where('locale', 'en'));
 });
 
-it('F-24: falls back to English without an Accept-Language header', function () {
-    $this->get(route('welcome'))
-        ->assertInertia(fn (Assert $page) => $page->where('locale', 'en'));
+it('F-24: falls back to German when the browser asks for neither English nor German', function () {
+    $this->withHeader('Accept-Language', 'fr-FR,fr;q=0.9')
+        ->get(route('welcome'))
+        ->assertInertia(fn (Assert $page) => $page->where('locale', 'de'));
+});
+
+it('F-24: falls back to German without an Accept-Language header', function () {
+    $this->withHeader('Accept-Language', '')
+        ->get(route('welcome'))
+        ->assertInertia(fn (Assert $page) => $page->where('locale', 'de'));
 });
 
 it('F-24: prefers the guest session choice over the browser header', function () {

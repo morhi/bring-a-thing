@@ -16,7 +16,7 @@ enum Locale: string
      */
     public static function fallback(): self
     {
-        return self::En;
+        return self::De;
     }
 
     /**
@@ -30,11 +30,16 @@ enum Locale: string
     /**
      * Pick the best supported locale from the request's Accept-Language header.
      *
-     * English is listed first, so a browser asking for neither language gets English.
+     * The fallback is listed first because Symfony returns the first listed
+     * locale when the header is missing, so a browser asking for neither
+     * language (or sending none) gets the fallback.
      */
     public static function fromBrowser(Request $request): self
     {
-        $preferred = $request->getPreferredLanguage(array_column(self::cases(), 'value'));
+        $preferred = $request->getPreferredLanguage([
+            self::fallback()->value,
+            ...array_diff(self::values(), [self::fallback()->value]),
+        ]);
 
         return self::fromSupported($preferred) ?? self::fallback();
     }
