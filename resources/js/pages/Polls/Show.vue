@@ -266,6 +266,10 @@ const noteOption = computed(
 );
 
 function editNote(optionId: PollKey): void {
+    if (refusesFixed(optionId)) {
+        return;
+    }
+
     noteOptionId.value = optionId;
     noteDialogOpen.value = true;
 }
@@ -379,9 +383,12 @@ const ownRespondent = computed(() =>
     ),
 );
 const isRespondent = computed(() => ownRespondent.value !== undefined);
+// Fixed options keep their answers (F-09), so "Fill open" leaves them out
 const hasOpenOptions = computed(() =>
     poll.value.options.some(
-        (option) => !(option.slug in (ownRespondent.value?.answers ?? {})),
+        (option) =>
+            !option.is_fixed &&
+            !(option.slug in (ownRespondent.value?.answers ?? {})),
     ),
 );
 
@@ -437,6 +444,23 @@ const view = ref<GridView>(storedView());
 
 function showRequestError(errors: Record<string, string>): void {
     toast.error(Object.values(errors)[0] ?? t('group.requestFailed'));
+}
+
+// The cells already lock fixed options; this catches a click that raced a fixing by another manager
+function refusesFixed(optionId: PollKey): boolean {
+    const isLocked =
+        isOpen.value &&
+        poll.value.options.some(
+            (option) => option.slug === String(optionId) && option.is_fixed,
+        );
+
+    if (!isLocked) {
+        return false;
+    }
+
+    toast.error(t('poll.option.fixedLocked'));
+
+    return true;
 }
 
 // The join prompt has no trigger of its own, so the radio or button that started the answer is remembered
@@ -583,6 +607,10 @@ function answer(optionId: PollKey, value: PollAnswer, note?: string): void {
         return;
     }
 
+    if (refusesFixed(optionId)) {
+        return;
+    }
+
     // With a note the answer comes from its dialog, and the origin is already known
     if (note === undefined) {
         rememberAnswerOrigin(value);
@@ -620,6 +648,7 @@ const fillNeedsNote = (value: PollAnswer): boolean =>
     value === 'maybe' &&
     poll.value.options.some(
         (option) =>
+            !option.is_fixed &&
             !(option.slug in (ownRespondent.value?.answers ?? {})) &&
             !(option.slug in (ownRespondent.value?.notes ?? {})),
     );
@@ -687,6 +716,10 @@ function answerFor(
     value: PollAnswer,
     note?: string,
 ): void {
+    if (refusesFixed(optionId)) {
+        return;
+    }
+
     router.post(
         storeResponseFor({
             poll: poll.value.slug,
@@ -920,7 +953,7 @@ function showFixErrors(errors: Record<string, string>): void {
     }
 }
 
-function confirmFix(): void {
+function confirmFix(close: boolean): void {
     if (selected.value.length === 0 || fixing.value) {
         return;
     }
@@ -931,6 +964,7 @@ function confirmFix(): void {
         fixPoll(poll.value.slug).url,
         {
             options: selected.value,
+            close,
             titles: Object.fromEntries(
                 selected.value.map((slug) => [slug, titleOf(slug)]),
             ),
@@ -946,6 +980,7 @@ function confirmFix(): void {
             },
             onSuccess: () => {
                 fixMode.value = false;
+                selected.value = [];
             },
             onError: showFixErrors,
         },
@@ -1473,6 +1508,7 @@ const outlineClass =
                     :entries="fixPreview"
                     :title-max-length="page.event_title_max_length"
                     :processing="fixing"
+                    :closed="!isOpen"
                     @update:title="setTitle"
                     @cancel="cancelFixing"
                     @confirm="confirmFix"

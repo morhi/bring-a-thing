@@ -203,6 +203,13 @@ const isCurrent = (participant: PollGridParticipant): boolean =>
 const isAnswering = (participant: PollGridParticipant): boolean =>
     isCurrent(participant) && !props.closed && !props.ownDone;
 
+// A fixed option keeps its answers while the poll stays open (F-09), so its cells read like other people's
+const isLockedCell = (
+    participant: PollGridParticipant,
+    column: { fixed: boolean },
+): boolean =>
+    column.fixed && (isAnswering(participant) || isEditable(participant));
+
 const isPinned = (participant: PollGridParticipant): boolean =>
     props.pinnedParticipantId !== null &&
     String(participant.id) === String(props.pinnedParticipantId);
@@ -712,7 +719,7 @@ function cellTint(column: {
                             "
                         >
                             <Checkbox
-                                class="bg-control border-control-border mx-auto"
+                                class="bg-control border-control-border data-disabled:border-fg-soft mx-auto data-disabled:cursor-not-allowed data-disabled:border-dashed data-disabled:bg-transparent data-disabled:opacity-40"
                                 :model-value="selectedIds.has(column.key)"
                                 :disabled="column.fixed"
                                 :aria-label="selectionLabel(column)"
@@ -861,6 +868,11 @@ function cellTint(column: {
                         <td
                             v-for="column in columns"
                             :key="column.key"
+                            :title="
+                                isLockedCell(participant, column)
+                                    ? t('poll.option.fixedLocked')
+                                    : undefined
+                            "
                             :class="
                                 cn(
                                     'border-border relative border-b px-0.5 py-2.5 text-center align-middle',
@@ -871,7 +883,7 @@ function cellTint(column: {
                         >
                             <!-- Stacked so the three choices and the note button keep 36px targets in the narrow column -->
                             <PollAnswerCell
-                                v-if="isAnswering(participant)"
+                                v-if="isAnswering(participant) && !column.fixed"
                                 :answer="
                                     answerOf(participant, column.option.id)
                                 "
@@ -908,11 +920,15 @@ function cellTint(column: {
                                 :notes="
                                     cellNotes(participant, column.option.id)
                                 "
-                                :keep-mounted="isEditable(participant)"
+                                :keep-mounted="
+                                    isEditable(participant) && !column.fixed
+                                "
                                 class="relative mx-auto w-fit"
                             >
                                 <PollAnswerCell
-                                    v-if="isEditable(participant)"
+                                    v-if="
+                                        isEditable(participant) && !column.fixed
+                                    "
                                     :answer="
                                         answerOf(participant, column.option.id)
                                     "

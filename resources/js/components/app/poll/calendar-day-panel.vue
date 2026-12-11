@@ -96,8 +96,8 @@ function subtitle(option: PollGridOption): string {
                 <PollAnswerCell
                     v-if="showAnswers"
                     :answer="entry.answer"
-                    :editable="!closed"
-                    :locked="closed"
+                    :editable="!closed && !entry.option.fixed"
+                    :locked="closed || !!entry.option.fixed"
                     :disabled="busy"
                     :name="`${idPrefix}-calendar-panel-${entry.key}`"
                     :option-label="describeOption(entry.option, locale)"

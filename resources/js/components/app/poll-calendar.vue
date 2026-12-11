@@ -158,6 +158,11 @@ function panelNotes(optionId: PollKey): PollOptionNote[] {
     return [{ name: t('group.member.you'), note: own }, ...others];
 }
 
+// A fixed option keeps its answers while the poll stays open (F-09)
+function isLocked(entry: Entry): boolean {
+    return props.closed || !!entry.option.fixed;
+}
+
 function answer(entry: Entry, value: PollAnswer): void {
     emit('answer', entry.option.id, value);
 }
@@ -268,7 +273,7 @@ function cellNoteGroups(cell: { entries: Entry[] }): NoteGroup[] {
             notes: markerNotesFor(
                 entry.otherNotes,
                 entry.note,
-                props.showAnswers && props.closed,
+                props.showAnswers && isLocked(entry),
                 t('group.member.you'),
             ),
         }))
@@ -740,8 +745,8 @@ function name(entry: Entry): string {
                                 :answer="entry.answer"
                                 :yes="entry.yes"
                                 :show-answer="showAnswers"
-                                :editable="showAnswers && !closed"
-                                :closed="closed"
+                                :editable="showAnswers && !isLocked(entry)"
+                                :closed="isLocked(entry)"
                                 :busy="busy"
                                 :name="name(entry)"
                                 :note="entry.note"
@@ -799,8 +804,8 @@ function name(entry: Entry): string {
                                 :answer="entry.answer"
                                 :yes="entry.yes"
                                 :show-answer="showAnswers"
-                                :editable="showAnswers && !closed"
-                                :closed="closed"
+                                :editable="showAnswers && !isLocked(entry)"
+                                :closed="isLocked(entry)"
                                 :busy="busy"
                                 :name="name(entry)"
                                 :compact="isTight(entry)"
@@ -851,7 +856,7 @@ function name(entry: Entry): string {
                 <template #note="{ option }">
                     <!-- Always open; without an answer the dialog explains that a note needs one (F-06) -->
                     <NoteButton
-                        v-if="showAnswers && !closed"
+                        v-if="showAnswers && !closed && !option.fixed"
                         :note="noteOf(option.id)"
                         :option-label="describeOption(option, locale)"
                         @open="emit('editNote', option.id)"

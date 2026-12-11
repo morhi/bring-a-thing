@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { LoaderCircle } from '@lucide/vue';
+import { ref, watch } from 'vue';
 import AvatarStack from '@/components/app/avatar-stack.vue';
 import DateBlock from '@/components/app/date-block.vue';
 import FormField from '@/components/app/form-field.vue';
@@ -25,25 +26,34 @@ const props = defineProps<{
     }[];
     titleMaxLength: number;
     processing: boolean;
+    // A closed poll stays closed after fixing, so it only gets the plain confirm
+    closed: boolean;
 }>();
 
 const emit = defineEmits<{
     'update:title': [slug: string, title: string];
     cancel: [];
-    confirm: [];
+    confirm: [close: boolean];
 }>();
 
 const { t } = useI18n();
 
-const confirmLabel = computed(() => {
-    if (props.entries.length === 0) {
-        return t('poll.fix.confirmNone');
-    }
+// Only the clicked button shows the spinner; both stay disabled while the request runs
+const clicked = ref<'close' | 'only' | null>(null);
 
-    return props.entries.length === 1
-        ? t('poll.fix.confirmOne')
-        : t('poll.fix.confirmMany', { n: props.entries.length });
-});
+watch(
+    () => props.processing,
+    (processing) => {
+        if (!processing) {
+            clicked.value = null;
+        }
+    },
+);
+
+function confirm(choice: 'close' | 'only'): void {
+    clicked.value = choice;
+    emit('confirm', choice === 'close');
+}
 </script>
 
 <template>
@@ -156,13 +166,53 @@ const confirmLabel = computed(() => {
                 >{{ t('dialog.cancel') }}</Button
             >
             <Button
+                v-if="closed"
                 type="button"
                 size="lg"
                 class="h-(--control-height) px-4"
+                data-fix-confirm="close"
                 :disabled="!entries.length || processing"
-                @click="emit('confirm')"
-                >{{ confirmLabel }}</Button
+                :aria-busy="(processing && clicked === 'close') || undefined"
+                @click="confirm('close')"
+                ><LoaderCircle
+                    v-if="processing && clicked === 'close'"
+                    class="animate-spin"
+                    aria-hidden="true"
+                />{{ t('poll.fix.confirm') }}</Button
             >
+            <template v-else>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    class="h-(--control-height) px-4"
+                    data-fix-confirm="only"
+                    :disabled="!entries.length || processing"
+                    :aria-busy="(processing && clicked === 'only') || undefined"
+                    @click="confirm('only')"
+                    ><LoaderCircle
+                        v-if="processing && clicked === 'only'"
+                        class="animate-spin"
+                        aria-hidden="true"
+                    />{{ t('poll.fix.confirmOnly') }}</Button
+                >
+                <Button
+                    type="button"
+                    size="lg"
+                    class="h-(--control-height) px-4"
+                    data-fix-confirm="close"
+                    :disabled="!entries.length || processing"
+                    :aria-busy="
+                        (processing && clicked === 'close') || undefined
+                    "
+                    @click="confirm('close')"
+                    ><LoaderCircle
+                        v-if="processing && clicked === 'close'"
+                        class="animate-spin"
+                        aria-hidden="true"
+                    />{{ t('poll.fix.confirmClose') }}</Button
+                >
+            </template>
         </div>
     </div>
 </template>
