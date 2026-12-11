@@ -67,7 +67,9 @@ it('F-26: the restricted page names a parent event only when the guest may open 
     $response->assertInertia(fn (Assert $page) => $page
         ->has('page.events', 1)
         ->where('page.events.0.title', 'Opened child')
-        ->where('page.events.0.parent_event_title', null));
+        ->where('page.events.0.parent_event_title', null)
+        ->where('page.events.0.parent_event_date', null)
+        ->where('page.events.0.parent_event_starts_at', null));
     expect(guestPageJson($response))->not->toContain('Hidden parent');
 
     grantOn($parent, $guest);

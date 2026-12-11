@@ -58,9 +58,9 @@ import RoleLine from '@/components/app/role-line.vue';
 import {
     dayOf,
     formatDate,
+    formatEventDate,
     localDay,
     localTime,
-    timeOf,
 } from '@/components/app/poll/dates';
 import ShareDialog from '@/components/app/share-dialog.vue';
 import ProgressBar from '@/components/app/progress-bar.vue';
@@ -222,16 +222,6 @@ function longDate(date: string): string {
         month: 'long',
         year: 'numeric',
     });
-}
-
-function childWhen(child: App.Data.GroupEventData): string {
-    const day = formatDate(dayOf(child), locale.value, {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-    });
-
-    return child.starts_at ? `${day}, ${timeOf(child.starts_at)}` : day;
 }
 
 function personName(name: string | null): string {
@@ -1109,7 +1099,9 @@ const badgeLinkClass =
                                 <span
                                     class="text-fg-muted flex flex-wrap gap-x-3 gap-y-1.5 text-sm"
                                 >
-                                    <span>{{ childWhen(child) }}</span>
+                                    <span>{{
+                                        formatEventDate(child, locale)
+                                    }}</span>
                                     <span v-if="child.location">{{
                                         child.location
                                     }}</span>

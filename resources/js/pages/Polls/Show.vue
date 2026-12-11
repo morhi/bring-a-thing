@@ -69,6 +69,7 @@ import ToolbarModeButton from '@/components/app/poll/toolbar-mode-button.vue';
 import {
     dayOf,
     formatDate,
+    formatEventDate,
     formatInstant,
     timeOf,
 } from '@/components/app/poll/dates';
@@ -1553,11 +1554,7 @@ const outlineClass =
                                     >{{ event.title }}</span
                                 >
                                 <span class="text-fg-muted text-sm">{{
-                                    optionWhen({
-                                        date: event.date,
-                                        starts_at: event.starts_at,
-                                        ends_at: null,
-                                    })
+                                    formatEventDate(event, locale)
                                 }}</span>
                             </span>
                             <ChevronRight

@@ -19,7 +19,7 @@ withDefaults(
     <!-- Every column renders even when its slot is empty, so the same field sits at the same x in every row -->
     <Link :href="href" :class="[rowLinkClass, '@container block py-2.5']">
         <span
-            class="grid min-h-9 grid-cols-[1rem_minmax(0,1fr)_1.25rem] items-center gap-x-3 [grid-template-areas:'icon_title_chev'_'._meta_.'_'._badge_.'] @[60rem]:grid-cols-[1rem_minmax(16rem,1fr)_9rem_6.5rem_9.5rem_11.5rem_1.25rem] @[60rem]:[grid-template-areas:'icon_title_context_date_count_badge_chev']"
+            class="grid min-h-9 grid-cols-[1rem_minmax(0,1fr)_1.25rem] items-center gap-x-3 [grid-template-areas:'icon_title_chev'_'._meta_.'_'._badge_.'] @[60rem]:grid-cols-[1rem_minmax(13rem,1fr)_9rem_9.5rem_9.5rem_11.5rem_1.25rem] @[60rem]:[grid-template-areas:'icon_title_context_date_count_badge_chev']"
         >
             <component
                 :is="icon"
@@ -31,12 +31,12 @@ withDefaults(
             >
                 <slot name="title" />
             </span>
-            <!-- Narrow: one meta line under the title on its own grid; wide: the wrapper dissolves into the row columns -->
+            <!-- Narrow: one meta line under the title on its own grid; very narrow: context on its own line, so date and count fit; wide: the wrapper dissolves into the row columns -->
             <span
-                class="text-fg-muted mt-0.5 grid min-w-0 grid-cols-[minmax(4.5rem,1fr)_auto_auto] items-center text-sm [grid-area:meta] @[60rem]:contents"
+                class="text-fg-muted mt-0.5 grid min-w-0 grid-cols-[minmax(4.5rem,1fr)_auto_auto] items-center text-sm [grid-area:meta] @max-[20rem]:grid-cols-[auto_minmax(0,1fr)] @[60rem]:contents"
             >
                 <span
-                    class="min-w-0 truncate pr-3 @[60rem]:pr-0 @[60rem]:[grid-area:context]"
+                    class="min-w-0 truncate pr-3 @max-[20rem]:col-span-2 @max-[20rem]:pr-0 @[60rem]:pr-0 @[60rem]:[grid-area:context]"
                 >
                     <slot name="context" />
                 </span>
@@ -51,7 +51,7 @@ withDefaults(
                 </span>
                 <span
                     :class="[
-                        'flex items-center justify-end gap-2 whitespace-nowrap tabular-nums @[60rem]:w-auto @[60rem]:justify-start @[60rem]:[grid-area:count]',
+                        'flex items-center justify-end gap-2 whitespace-nowrap tabular-nums @max-[20rem]:w-auto @max-[20rem]:justify-start @[60rem]:w-auto @[60rem]:justify-start @[60rem]:[grid-area:count]',
                         countClass,
                     ]"
                 >

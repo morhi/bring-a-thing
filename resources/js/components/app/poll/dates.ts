@@ -144,6 +144,35 @@ export function formatDate(
 }
 
 /**
+ * Format when a dated event happens, always with the year: "Mi, 13. Jan. 2027, 19:00".
+ *
+ * Event titles repeat across years, so an event date never drops the year (section 9).
+ * Returns an empty string for an undated value.
+ */
+export function formatEventDate(
+    value: { date: string | null; starts_at: string | null },
+    language: Locale,
+    { weekday = true, time = true }: { weekday?: boolean; time?: boolean } = {},
+): string {
+    const day = dayOf(value);
+
+    if (!day) {
+        return '';
+    }
+
+    const date = formatDate(day, language, {
+        weekday: weekday ? 'short' : undefined,
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    });
+
+    return time && value.starts_at
+        ? `${date}, ${localTime(value.starts_at)}`
+        : date;
+}
+
+/**
  * Format a UTC instant as its local day in the viewer's zone, optionally followed by the local time.
  */
 export function formatInstant(

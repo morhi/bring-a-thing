@@ -131,7 +131,7 @@ class GroupShowData extends Data
     /**
      * Order the event rows: upcoming by start, then past with the most recent first.
      *
-     * The parent title comes from the listed events only, so a link guest
+     * The parent comes from the listed events only, so a link guest
      * never learns the title of a parent they cannot open (F-26) and no
      * extra query runs.
      *
@@ -146,7 +146,7 @@ class GroupShowData extends Data
 
         return $upcoming->sortBy($startOf)
             ->concat($past->sortByDesc($startOf))
-            ->map(fn (Event $event) => GroupEventData::forUser($event, $user, $listed->get($event->parent_event_id)?->title))
+            ->map(fn (Event $event) => GroupEventData::forUser($event, $user, $listed->get($event->parent_event_id)))
             ->values()
             ->all();
     }

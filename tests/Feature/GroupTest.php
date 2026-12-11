@@ -163,20 +163,43 @@ it('F-03: shows polls, upcoming and past events and group lists on the group pag
             ->where('page.permissions.can_invite', true));
 });
 
-it('F-03: names the parent event on a child event of the group page and on no top-level event', function () {
+it('F-10: a child event on the group page names its parent with the parent\'s date and time, a top-level event names none', function (array $parentStart, ?string $date, ?string $startsAt) {
+    // Several parents can share a title, so the row carries the parent's start too
     $owner = User::factory()->create();
     $group = Group::factory()->create(['owner_id' => $owner->id]);
     $group->addMember($owner, GroupRole::Owner, now());
-    $parent = Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id, 'title' => 'Salsa Worship Night', 'date' => now()->addWeek()->toDateString(), 'starts_at' => null]);
-    Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id, 'parent_event_id' => $parent->id, 'title' => 'Probe 1', 'date' => now()->addDays(2)->toDateString(), 'starts_at' => null]);
+    $parent = Event::factory()->create([...$parentStart, 'group_id' => $group->id, 'organizer_id' => $owner->id, 'title' => 'Hochzeit via Luca', 'end_date' => '2027-01-16']);
+    Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id, 'parent_event_id' => $parent->id, 'title' => 'Probe', 'date' => '2027-01-13', 'starts_at' => null]);
 
     $this->actingAs($owner)
         ->get(route('groups.show', $group))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('page.events.0.title', 'Probe 1')
-            ->where('page.events.0.parent_event_title', 'Salsa Worship Night')
-            ->where('page.events.1.title', 'Salsa Worship Night')
-            ->where('page.events.1.parent_event_title', null));
+            ->where('page.events.0.title', 'Probe')
+            ->where('page.events.0.parent_event_title', 'Hochzeit via Luca')
+            ->where('page.events.0.parent_event_date', $date)
+            ->where('page.events.0.parent_event_starts_at', $startsAt)
+            ->where('page.events.1.title', 'Hochzeit via Luca')
+            ->where('page.events.1.parent_event_title', null)
+            ->where('page.events.1.parent_event_date', null)
+            ->where('page.events.1.parent_event_starts_at', null));
+})->with([
+    'parent with a time' => [['date' => null, 'starts_at' => '2027-01-16 13:00:00'], null, '2027-01-16T13:00:00Z'],
+    'all-day parent' => [['date' => '2027-01-16', 'starts_at' => null], '2027-01-16', null],
+]);
+
+it('F-03: a member of a group without polls, events and lists gets no entries and may create all three from the action bar', function () {
+    [$owner, $member] = User::factory()->count(2)->create()->all();
+    $group = Group::factory()->create(['owner_id' => $owner->id]);
+    $group->addMember($owner, GroupRole::Owner, now());
+    $group->addMember($member, GroupRole::Member, now());
+
+    $this->actingAs($member)
+        ->get(route('groups.show', $group))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('page.polls', 0)
+            ->has('page.events', 0)
+            ->has('page.lists', 0)
+            ->where('page.permissions.can_create', true));
 });
 
 it('F-04: shows member emails to owners and admins only, members see their own email', function () {

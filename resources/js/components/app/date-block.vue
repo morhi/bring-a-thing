@@ -22,6 +22,7 @@ const parsed = computed(() => {
 });
 
 const day = computed(() => parsed.value.getUTCDate());
+const year = computed(() => parsed.value.getUTCFullYear());
 const month = computed(() =>
     parsed.value.toLocaleDateString(locale.value, {
         month: 'short',
@@ -60,6 +61,15 @@ const month = computed(() =>
                 )
             "
             >{{ month }}</span
+        >
+        <span
+            :class="
+                cn(
+                    'mt-0.5 text-[11px] font-medium tabular-nums',
+                    fixed ? 'opacity-85' : 'text-fg-muted',
+                )
+            "
+            >{{ year }}</span
         >
     </div>
 </template>

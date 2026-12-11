@@ -35,10 +35,9 @@ import EventRow from '@/components/app/event-row.vue';
 import EmptyState from '@/components/app/empty-state.vue';
 import ListRow from '@/components/app/list-row.vue';
 import {
-    dayOf,
     formatDate,
+    formatEventDate,
     localDay,
-    timeOf,
 } from '@/components/app/poll/dates';
 import PollRow from '@/components/app/poll-row.vue';
 import SectionBox from '@/components/app/section-box.vue';
@@ -205,20 +204,16 @@ function waitingMeta(item: App.Data.DashboardWaitingData): string {
         return `${item.group_name ?? t('newList.standalone')} · ${answered}`;
     }
 
-    const date = dayOf({ date: item.date, starts_at: item.starts_at });
-    const day = date
-        ? formatDate(date, locale.value, {
-              weekday: 'short',
-              day: 'numeric',
-              month: 'short',
-          })
-        : '';
+    const when = formatEventDate(
+        { date: item.date, starts_at: item.starts_at },
+        locale.value,
+    );
 
     const accepted = tc('dash.waiting.eventMeta', item.accepted_count ?? 0, {
         accepted: item.accepted_count ?? 0,
     });
 
-    return `${item.group_name ?? t('newList.standalone')} · ${day}${item.starts_at ? `, ${timeOf(item.starts_at)}` : ''} · ${accepted}`;
+    return `${item.group_name ?? t('newList.standalone')} · ${when} · ${accepted}`;
 }
 
 function waitingFeature(item: App.Data.DashboardWaitingData): string {

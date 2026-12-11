@@ -2,7 +2,7 @@
 import { CalendarDays } from '@lucide/vue';
 import { show as showEvent } from '@/actions/App/Http/Controllers/EventController';
 import DataRow from '@/components/app/data-row.vue';
-import { dayOf, formatDate, timeOf } from '@/components/app/poll/dates';
+import { dayOf, formatEventDate } from '@/components/app/poll/dates';
 import { Badge } from '@/components/ui/badge';
 import { useI18n } from '@/composables/use-i18n';
 import { relativeDay } from '@/lib/roster-items';
@@ -14,21 +14,6 @@ defineProps<{
 }>();
 
 const { t, locale } = useI18n();
-
-// The year only shows when it differs, which keeps the narrow meta line short enough for the context
-function shortDate(date: string | null): string {
-    if (!date) {
-        return '';
-    }
-
-    const sameYear = date.startsWith(String(new Date().getFullYear()));
-
-    return formatDate(date, locale.value, {
-        day: 'numeric',
-        month: 'short',
-        year: sameYear ? undefined : 'numeric',
-    });
-}
 </script>
 
 <template>
@@ -42,12 +27,10 @@ function shortDate(date: string | null): string {
         <template #context>{{
             event.group_name ?? t('newList.standalone')
         }}</template>
-        <template #date
-            >{{ shortDate(dayOf(event))
-            }}<template v-if="event.starts_at">
-                · {{ timeOf(event.starts_at) }}</template
-            ></template
-        >
+        <!-- The weekday stays out, so the date with year and time fits the narrow meta line -->
+        <template #date>{{
+            formatEventDate(event, locale, { weekday: false })
+        }}</template>
         <template #count>{{
             t('dash.upcoming.going', { n: event.accepted_count })
         }}</template>

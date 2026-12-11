@@ -9,7 +9,7 @@ import { index as eventsIndex } from '@/actions/App/Http/Controllers/EventsContr
 import AvatarStack from '@/components/app/avatar-stack.vue';
 import type { AvatarStackPerson } from '@/components/app/avatar-stack.vue';
 import EmptyState from '@/components/app/empty-state.vue';
-import { dayOf, formatDate, timeOf } from '@/components/app/poll/dates';
+import { formatEventDate, timeOf } from '@/components/app/poll/dates';
 import SectionBox from '@/components/app/section-box.vue';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/use-i18n';
@@ -53,19 +53,6 @@ function setFilter(
         preserveState: true,
         preserveScroll: true,
         replace: true,
-    });
-}
-
-function shortDate(date: string): string {
-    if (!date) {
-        return '';
-    }
-
-    return formatDate(date, locale.value, {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
     });
 }
 
@@ -152,7 +139,9 @@ function acceptedPeople(
                         >
                             <span class="text-fg-muted text-sm tabular-nums">
                                 <span class="text-fg font-semibold">{{
-                                    shortDate(dayOf(event))
+                                    formatEventDate(event, locale, {
+                                        time: false,
+                                    })
                                 }}</span>
                                 <template v-if="event.starts_at">
                                     · {{ timeOf(event.starts_at) }}</template
@@ -199,7 +188,9 @@ function acceptedPeople(
                                 class="text-fg-muted py-3 pr-4 whitespace-nowrap tabular-nums"
                             >
                                 <span class="text-fg font-semibold">{{
-                                    shortDate(dayOf(event))
+                                    formatEventDate(event, locale, {
+                                        time: false,
+                                    })
                                 }}</span>
                                 <template v-if="event.starts_at">
                                     · {{ timeOf(event.starts_at) }}</template

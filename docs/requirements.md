@@ -4,7 +4,7 @@
 
 - **Project:** Bring a Thing
 - **Type:** App
-- **Version:** 1.48
+- **Version:** 1.49
 - **Approved:** 11.12.2026
 
 ## 2. Goal
@@ -109,7 +109,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - The group has the option "Members can set the participation status for others", off by default. Only the owner switches it. Owners and admins can always set the status themselves.
 - A new group is created on its own page with name and invitations (F-04). Inviting can be skipped and done later.
 - Deleting a group deletes all its polls, events and lists after a confirmation. The delete action sits only in the group settings, never in the group page header.
-- The group page shows its polls, then its events, then its lists (F-22).
+- The group page shows its polls, then its events, then its lists (F-22). A section shows only when it has entries; there are no empty panels per section. Everyone who may create finds "New poll", "New event" and "New list" in the action bar below the header. A group without any poll, event or list shows a single group-level empty state in place of the sections.
 - Members and admins leave a group with "Leave group" in the group page header, after a confirmation. The owner cannot leave. Leaving ends the membership only; participations, claims and responses stay.
 - A guest of the group (F-26, F-27) asks for regular membership with "Request membership" in the group page header. The button then shows "Request sent" and cannot be used again. The owner gets a bell notification (F-23) and accepts or declines the request in the group settings. Accepting makes the guest a member; declining removes the request and the guest stays a guest. Only the owner resolves requests.
 
@@ -121,6 +121,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - The owner and a link guest see no "Leave group" action, and leaving is refused for them.
 - A guest who requests membership sees "Request sent"; a second request is refused and stores nothing. A member sees no request action.
 - The owner sees the pending requests in the group settings and accepts or declines each; an admin cannot resolve them. An accepted guest is a member and the request is gone.
+- A member of a group without polls, events and lists sees no poll, event or list section, and may create all three from the action bar.
 
 #### F-04 Inviting members (Core)
 
@@ -313,7 +314,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - When the date or start time changes, the edit form asks before saving whether to reset all acceptances to "pending", because the acceptance applied to the old date, or to keep them.
 - The event shows acceptances, pending responses and declines with counts, then its follow-up polls, its child events and its lists, in this order (F-22). Each name in these lists shows the person's role (F-35).
 - Organizer, owner and admins of an event add a sub-event directly under it with "Add sub-event", without a follow-up poll. The sub-event is an event of the same group, or standalone under a standalone event, with the source event as parent. Its participants start as the source event's participants ("accepted" and "pending") with "pending", and the organizer is "accepted". A child event has no sub-events of its own.
-- On the group page, a child event shows the hint "Part of <parent event>" next to its title, and a top-level event shows none. On the restricted group page (F-26) the hint appears only when the parent event is listed there too, so the page never names a parent the guest cannot open.
+- On the group page, a child event shows a quiet line under its date and location: a branch icon and "Part of: <parent event>, <parent date>", with the parent's time when it has one, for example "Part of: Wedding, Sat, 16 Jan 2027, 14:00". Several parents can share a title, so the date is always part of it. The line is plain text, not a badge and not a separate link. A top-level event shows none. On the restricted group page (F-26) the line appears only when the parent event is listed there too, so the page never names a parent the guest cannot open.
+- Every event date the app shows includes the year: event rows and tiles, the date block, the parent reference, the event page and its child events, the events fixed from a poll, the dashboard rows and "All events" (F-22, F-32). Poll option headers and calendar grids are not event dates and keep their format.
 - An event whose start has passed counts as past. There is no other status.
 - An event can also be created from outside a group ("New event" at /events/new): the placement picker offers "Standalone" and the user's own groups, and the event is created in the chosen group or standalone. A group the person is not a member of is refused.
 
@@ -330,7 +332,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - An event created as "Standalone" has no group; picking a group the person is not a member of is refused and creates nothing.
 - A sub-event of a standalone event is created only by its organizer and only under a standalone parent.
 - A manager who adds a sub-event to an event with three participants gets a child event with those three participants. A plain member and a child event do not offer "Add sub-event".
-- The group page names the parent event on a child event and on no top-level event; the restricted group page carries no parent title the guest may not open.
+- The group page names the parent event with the parent's date, and its time when it has one, on a child event and on no top-level event; the restricted group page carries no parent title or date the guest may not open.
 
 #### F-11 Participation (Core)
 
@@ -527,7 +529,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
   1. "Waiting for you": open polls without a complete response and events with the status "pending".
   2. "Polls": open polls the person may see, each with the own status "answered", "partly answered" or "not answered", plus a "Show all" link to "All polls" (F-31) and a "Create" button "New poll" that leads to the placement picker ("Standalone" or one of the own groups) for a new poll.
   3. "Übernahmen": one's own claims (things and tasks) on upcoming lists.
-  4. "Events": upcoming events the person accepted, full width, one compact row each in the same design as the poll and list rows (event icon, title, group or "Standalone", date and time, "N going", a badge with the days until the event, chevron) and without a status label, plus a "Show all" link to "All events" (F-32) and a "Create" button "New event" that leads to the placement picker ("Standalone" or one of the own groups) for a new event.
+  4. "Events": upcoming events the person accepted, full width, one compact row each in the same design as the poll and list rows (event icon, title, group or "Standalone", date with year and time, "N going", a badge with the days until the event, chevron) and without a status label, plus a "Show all" link to "All events" (F-32) and a "Create" button "New event" that leads to the placement picker ("Standalone" or one of the own groups) for a new event.
   5. "Lists": active lists the person may open, plus a "Show all" link to "All lists" (F-28) and a "Create" button "New list". Past lists are missing; event lists show only while the event is not past.
   6. Groups: the groups the person is a member of, the guest groups, and the card "Without groups" (F-29). A guest group is a group whose items the person reached only through an event or poll invite link (F-26, F-27). It carries a guest mark and shows only counts of the polls, events and lists the person may open; it opens the restricted group page (F-26). A person who is a member of the group sees it as a normal group. "Without groups" appears only when the person owns at least one poll, event or list without a group.
 - A collapsed section box opens from a click anywhere on the box. Controls inside it keep their own action.
@@ -915,7 +917,7 @@ Groups, lists, items, polls, events and custom fields appear in URLs with random
 
 ## 9. Non-functional requirements
 
-- **Language:** English and German (F-24). Dates follow the active language: 15.10.2026 in German, 15 Oct 2026 in English. Times in 24-hour format in both.
+- **Language:** English and German (F-24). Dates follow the active language: 15.10.2026 in German, 15 Oct 2026 in English. Event dates always carry the year, for example "Mi, 13. Jan. 2027, 19:00" in German and "Wed, 13 Jan 2027, 19:00" in English (F-10). Times in 24-hour format in both.
 - **Time zones:** the app stores times as UTC and shows them in the viewer's time zone. That is the account setting when logged in and the browser's time zone otherwise, for example on invite join pages. Entered times count in the time zone of the person entering them, and emails (F-30) use the recipient's time zone. Dates without a time (all-day events, by-day options, item dates) carry no time zone and show the same day everywhere. A time slot appears on the day of its start in the viewer's time zone.
 - **Devices:** mobile first from 375 px width for all functions, desktop up to 1440 px without functional differences. No horizontal scrolling except in the poll's response grid.
 - **Accessibility:** WCAG 2.2 level AA, including the response grid.
