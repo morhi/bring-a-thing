@@ -31,8 +31,7 @@ import {
     show as showList,
 } from '@/actions/App/Http/Controllers/RosterController';
 import showWithoutGroup from '@/actions/App/Http/Controllers/WithoutGroupController';
-import AvatarStack from '@/components/app/avatar-stack.vue';
-import type { AvatarStackPerson } from '@/components/app/avatar-stack.vue';
+import EventRow from '@/components/app/event-row.vue';
 import EmptyState from '@/components/app/empty-state.vue';
 import ListRow from '@/components/app/list-row.vue';
 import {
@@ -49,7 +48,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/use-i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { formatAmount, relativeDay } from '@/lib/roster-items';
+import { formatAmount } from '@/lib/roster-items';
 import { rowLinkClass } from '@/lib/row-link';
 
 defineOptions({ layout: AppLayout });
@@ -188,18 +187,6 @@ const withoutGroupCounts = computed(() => {
     ];
 });
 
-function weekdayDate(date: string | null): string {
-    if (!date) {
-        return '';
-    }
-
-    return formatDate(date, locale.value, {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-    });
-}
-
 function waitingHref(item: App.Data.DashboardWaitingData): string {
     return item.kind === 'poll'
         ? showPoll(item.slug).url
@@ -240,19 +227,6 @@ function waitingFeature(item: App.Data.DashboardWaitingData): string {
     }
 
     return item.source_event ? 'F-12' : 'F-06';
-}
-
-// Only the first names arrive; the rest still count towards the "+n"
-function acceptedPeople(
-    event: App.Data.DashboardEventData,
-): AvatarStackPerson[] {
-    return Array.from(
-        { length: Math.max(event.accepted_count, event.accepted_names.length) },
-        (_, index) => ({
-            id: index,
-            name: event.accepted_names[index] ?? null,
-        }),
-    );
 }
 </script>
 
@@ -509,61 +483,10 @@ function acceptedPeople(
                 </template>
                 <ul
                     v-if="upcoming.length"
-                    class="divide-border @container flex min-w-0 flex-col divide-y"
+                    class="divide-border flex min-w-0 flex-col divide-y"
                 >
                     <li v-for="event in upcoming" :key="event.slug">
-                        <Link
-                            :href="showEvent(event.slug).url"
-                            :class="[
-                                rowLinkClass,
-                                'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2.5 @[760px]:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,12rem)_7rem_11rem_6.5rem]',
-                            ]"
-                        >
-                            <span class="text-fg-muted text-sm tabular-nums">
-                                <span class="text-fg font-semibold">{{
-                                    weekdayDate(dayOf(event))
-                                }}</span>
-                                <template v-if="event.starts_at">
-                                    · {{ timeOf(event.starts_at) }}</template
-                                >
-                            </span>
-                            <Badge
-                                class="bg-primary-soft text-primary-soft-fg justify-self-end @[760px]:order-last"
-                                >{{ relativeDay(dayOf(event)) }}</Badge
-                            >
-                            <span
-                                class="group-hover:text-primary col-span-2 min-w-0 font-semibold break-words @[760px]:col-span-1"
-                                >{{ event.title }}</span
-                            >
-                            <span
-                                class="text-fg-muted col-span-2 min-w-0 truncate text-sm @[760px]:col-span-1"
-                                >{{ event.group_name ?? t('newList.standalone')
-                                }}<template v-if="event.location">
-                                    · {{ event.location }}</template
-                                ></span
-                            >
-                            <span
-                                class="text-primary inline-flex items-center gap-1 text-sm font-semibold"
-                                data-feature="F-11"
-                            >
-                                <Check class="size-3.5" aria-hidden="true" />
-                                {{ t('dash.upcoming.accepted') }}
-                            </span>
-                            <span
-                                class="text-fg-muted flex items-center justify-end gap-2 text-sm tabular-nums"
-                            >
-                                <AvatarStack
-                                    v-if="event.accepted_count"
-                                    :people="acceptedPeople(event)"
-                                    :max="4"
-                                />
-                                {{
-                                    t('dash.upcoming.going', {
-                                        n: event.accepted_count,
-                                    })
-                                }}
-                            </span>
-                        </Link>
+                        <EventRow :event="event" relative />
                     </li>
                 </ul>
                 <SectionEmptyState
