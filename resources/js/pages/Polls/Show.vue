@@ -15,6 +15,7 @@ import {
     Sparkles,
     Table2,
     Users,
+    X,
 } from '@lucide/vue';
 import { createReusableTemplate } from '@vueuse/core';
 import { computed, ref, useTemplateRef, watch } from 'vue';
@@ -64,6 +65,7 @@ import NoteDialog from '@/components/app/poll/note-dialog.vue';
 import MaybeNoteDialog from '@/components/app/poll/maybe-note-dialog.vue';
 import AnswerLegend from '@/components/app/poll/answer-legend.vue';
 import FixPreview from '@/components/app/poll/fix-preview.vue';
+import ToolbarModeButton from '@/components/app/poll/toolbar-mode-button.vue';
 import {
     dayOf,
     formatDate,
@@ -295,6 +297,9 @@ const editableRespondentIds = computed(() =>
 
 // Fixing dates (F-09): a table mode that excludes "Edit answers"
 const fixMode = ref(false);
+
+// Only one mode runs at a time; the own done button waits until it ends (F-06)
+const inMode = computed(() => editingAnswers.value || fixMode.value);
 
 // Forces the table without storing it, so the remembered view stays the viewer's own choice
 function startEditingAnswers(): void {
@@ -863,11 +868,13 @@ function startFixing(): void {
     fixMode.value = true;
 }
 
-const fixButton = useTemplateRef<InstanceType<typeof Button>>('fixButton');
+const fixButton =
+    useTemplateRef<InstanceType<typeof ToolbarModeButton>>('fixButton');
 
 // Cancel disappears with the preview, so focus goes back to the button that opened it
 function cancelFixing(): void {
     fixMode.value = false;
+    selected.value = [];
     (fixButton.value?.$el as HTMLElement | undefined)?.focus();
 }
 
@@ -901,6 +908,16 @@ watch(
     (canFix) => {
         if (!canFix) {
             fixMode.value = false;
+        }
+    },
+);
+
+// A lost right ends the mode, so the own done button is not left disabled
+watch(
+    () => permissions.value.can_edit_answers,
+    (canEdit) => {
+        if (!canEdit) {
+            editingAnswers.value = false;
         }
     },
 );
@@ -1363,77 +1380,55 @@ const outlineClass =
                             v-if="view === 'calendar'"
                             :compact="false"
                         />
-                        <Button
+                        <!-- The own button is no mode: it keeps its outline and waits while another mode runs -->
+                        <ToolbarModeButton
                             v-if="
                                 view === 'table' &&
                                 permissions.can_respond &&
                                 isRespondent
                             "
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            class="h-[38px] self-center px-3.5 text-[13px] font-semibold max-sm:w-full"
-                            :disabled="togglingDone"
-                            data-feature="F-06"
-                            @click="toggleDone"
-                        >
-                            <Pencil
-                                v-if="page.own_done"
-                                class="size-4"
-                                aria-hidden="true"
-                            />
-                            <CheckCheck
-                                v-else
-                                class="size-4"
-                                aria-hidden="true"
-                            />
-                            {{
+                            :icon="page.own_done ? Pencil : CheckCheck"
+                            :label="
                                 page.own_done
                                     ? t('poll.done.reopen')
                                     : t('poll.done.mark')
-                            }}
-                        </Button>
-                        <Button
+                            "
+                            :toggle="false"
+                            :disabled="togglingDone || inMode"
+                            data-feature="F-06"
+                            @click="toggleDone"
+                        />
+                        <ToolbarModeButton
                             v-if="permissions.can_edit_answers"
-                            type="button"
-                            :variant="editingAnswers ? 'default' : 'outline'"
-                            size="sm"
-                            class="h-[38px] self-center px-3.5 text-[13px] font-semibold max-sm:w-full"
-                            :aria-pressed="editingAnswers"
+                            :icon="editingAnswers ? Check : Pencil"
+                            :label="
+                                editingAnswers
+                                    ? t('poll.editAnswers.done')
+                                    : t('poll.editAnswers')
+                            "
+                            :active="editingAnswers"
+                            :disabled="fixMode"
                             data-feature="F-06"
                             @click="
                                 editingAnswers
                                     ? (editingAnswers = false)
                                     : startEditingAnswers()
                             "
-                        >
-                            <Check
-                                v-if="editingAnswers"
-                                class="size-4"
-                                aria-hidden="true"
-                            />
-                            <Pencil v-else class="size-4" aria-hidden="true" />
-                            {{
-                                editingAnswers
-                                    ? t('poll.editAnswers.done')
-                                    : t('poll.editAnswers')
-                            }}
-                        </Button>
-                        <Button
+                        />
+                        <ToolbarModeButton
                             v-if="isDateFinder && permissions.can_fix"
                             ref="fixButton"
-                            type="button"
-                            :variant="fixMode ? 'default' : 'outline'"
-                            size="sm"
-                            class="h-[38px] self-center px-3.5 text-[13px] font-semibold max-sm:w-full"
-                            :aria-pressed="fixMode"
-                            :disabled="fixing"
+                            :icon="fixMode ? X : Sparkles"
+                            :label="
+                                fixMode
+                                    ? t('dialog.cancel')
+                                    : t('poll.actions.fix')
+                            "
+                            :active="fixMode"
+                            :disabled="fixing || editingAnswers"
                             data-feature="F-09"
-                            @click="fixMode ? (fixMode = false) : startFixing()"
-                        >
-                            <Sparkles class="size-4" aria-hidden="true" />
-                            {{ t('poll.actions.fix') }}
-                        </Button>
+                            @click="fixMode ? cancelFixing() : startFixing()"
+                        />
                     </div>
                 </div>
 
@@ -1460,6 +1455,7 @@ const outlineClass =
                     @needs-note="askNoteFor"
                     @edit-note="editNote"
                 />
+                <!-- Fix mode shows the own row read-only without saving it as done (F-09) -->
                 <PollGrid
                     v-if="view === 'table'"
                     :id-prefix="`poll-${poll.slug}`"
@@ -1482,7 +1478,7 @@ const outlineClass =
                     :selected-option-ids="selected"
                     :reorderable="permissions.can_reorder"
                     :pinned-participant-id="pinnedRowId"
-                    :own-done="page.own_done"
+                    :own-done="page.own_done || fixMode"
                     :editable-role-ids="editableRoleIds"
                     :role-max-length="page.role_max_length"
                     @set-role="setRole"
