@@ -3,14 +3,13 @@ import { Star } from '@lucide/vue';
 import { computed } from 'vue';
 import type { MarkAnswer } from '@/components/app/mark.vue';
 import UserAvatar from '@/components/app/user-avatar.vue';
-import DemoAvatars from '@/components/app/showcase/demo-avatars.vue';
 import { shortWeekday } from '@/components/app/showcase/demo-dates';
 import DemoFrame from '@/components/app/showcase/demo-frame.vue';
 import DemoMark from '@/components/app/showcase/demo-mark.vue';
 import { useI18n } from '@/composables/use-i18n';
 
 /**
- * Show a poll table of a big group with roles, totals and missing answers (F-06, F-35).
+ * Show a poll table of a big group with roles and totals (F-06, F-35).
  */
 const { t, locale } = useI18n();
 
@@ -46,9 +45,8 @@ const rows = computed<{ name: string; role: string; marks: MarkAnswer[] }[]>(
     ],
 );
 
-// The rest of the 60 members: 56 answered, the 4 below have not
-const hiddenRows = 52;
-const missing = ['Nora Weber', 'Luca Meier', 'Elif Schmid', 'Simon Graf'];
+// The rest of the 60 members
+const hiddenRows = 56;
 
 // Mirrors the column tints of the real table: best first, the weekend only faintly
 function tint(column: { best: boolean; weekend: boolean }): string {
@@ -143,15 +141,6 @@ function tint(column: { best: boolean; weekend: boolean }): string {
                 :key="`more-${column.date}`"
                 :class="['rounded-b-md', tint(column)]"
             />
-        </div>
-
-        <div
-            class="border-border text-fg-muted flex items-center justify-between gap-2 border-t pt-2"
-        >
-            <span class="min-w-0 font-semibold break-words">{{
-                t('poll.missing')
-            }}</span>
-            <DemoAvatars :names="missing" />
         </div>
     </DemoFrame>
 </template>

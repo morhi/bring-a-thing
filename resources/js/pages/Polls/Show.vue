@@ -87,7 +87,6 @@ import type {
 import SectionBox from '@/components/app/section-box.vue';
 import SectionBoxItem from '@/components/app/section-box-item.vue';
 import UserAvatar from '@/components/app/user-avatar.vue';
-import AvatarWithName from '@/components/app/avatar-with-name.vue';
 import LinkifiedText from '@/components/app/linkified-text.vue';
 import {
     AlertDialog,
@@ -280,9 +279,6 @@ const hasAnswered = (respondent: App.Data.PollRespondentData): boolean =>
     Object.keys(respondent.answers).length > 0;
 
 const answered = computed(() => props.page.respondents.filter(hasAnswered));
-const missing = computed(() =>
-    props.page.respondents.filter((respondent) => !hasAnswered(respondent)),
-);
 
 // "Edit answers" (F-06): editors set answers for every audience member, including those without any answer
 const editingAnswers = ref(false);
@@ -339,15 +335,9 @@ const pinnedRowId = computed(() =>
     isOpen.value && !props.page.own_done ? currentUserId.value : null,
 );
 
-// The own row always shows; others only appear once they answered, or all of them while editing
+// Every audience member has a row, also without any answer (F-06)
 const rows = computed<PollGridParticipant[]>(() => {
-    const isEditing = editableRespondentIds.value.length > 0;
-    const shown = sharedRespondents.value.filter(
-        (respondent) =>
-            respondent.user_id === currentUserId.value ||
-            hasAnswered(respondent) ||
-            (isEditing && respondent.in_audience),
-    );
+    const shown = sharedRespondents.value;
     const isPinned = (respondent: App.Data.PollRespondentData) =>
         respondent.user_id === pinnedRowId.value;
 
@@ -1540,22 +1530,6 @@ const outlineClass =
                             : t('poll.empty.text')
                     "
                 />
-                <div
-                    v-else-if="missing.length"
-                    class="text-fg-muted flex flex-wrap items-center gap-x-3 gap-y-2.5 text-sm"
-                >
-                    <span class="text-fg-soft font-semibold">{{
-                        t('poll.missing')
-                    }}</span>
-                    <span class="flex flex-wrap items-center gap-1.5">
-                        <AvatarWithName
-                            v-for="person in missing"
-                            :key="person.user_id"
-                            :name="person.name"
-                            size="sm"
-                        />
-                    </span>
-                </div>
             </section>
 
             <SectionBox

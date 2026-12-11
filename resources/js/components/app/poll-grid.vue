@@ -392,7 +392,7 @@ function cellNotes(
     return note ? [{ name: displayName(participant), note }] : [];
 }
 
-// Edit mode lists people without any answer too, so their rows say why they are empty
+// While editing, a row without any answer says why it is empty
 function hasAnyAnswer(participant: PollGridParticipant): boolean {
     return Object.keys(props.answers[String(participant.id)] ?? {}).length > 0;
 }

@@ -551,7 +551,6 @@ return [
     'role.label' => 'Rolle von :name',
     'role.saved' => 'Rolle gespeichert',
     'role.unlisted' => 'Diese Person steht nicht mehr auf der Liste.',
-    'poll.missing' => 'Noch keine Antwort',
     'poll.closedNote' => 'Diese Umfrage ist geschlossen.',
     'poll.closedFixedNote' => 'Diese Umfrage ist geschlossen. Die festgelegten Termine sind jetzt Events.',
     'poll.attendanceHint' => 'Eine Anwesenheitsumfrage hat keine beste Option und wird nicht festgelegt. Sie bleibt offen, bis der Organisator sie schliesst.',

@@ -39,6 +39,19 @@ it('F-06: changing an answer from no to yes shows one yes answer and no addition
             ->where('page.poll.options.0.no_count', 0));
 });
 
+it('F-06: a member without any answer has a row in the table with empty cells next to the members who answered', function () {
+    [, , [$answered, $silent], $poll] = pollGroup(2);
+    $option = PollOption::factory()->create(['poll_id' => $poll->id]);
+    answerOption($option, [$answered], PollResponseStatus::Yes);
+
+    $this->actingAs($answered)->get(route('polls.show', $poll))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('page.permissions.can_edit_answers', false)
+            ->where('page.respondents', fn ($respondents) => collect($respondents)->contains(fn ($row) => $row['user_id'] === $silent->id && $row['in_audience'] && $row['answers'] === [])
+                && collect($respondents)->contains(fn ($row) => $row['user_id'] === $answered->id && $row['answers'] === [$option->slug => 'yes'])));
+});
+
 it('F-06: two options with three yes and one no answer each both carry "Best option"', function () {
     [, $owner, $members, $poll] = pollGroup(4);
     $first = PollOption::factory()->create(['poll_id' => $poll->id, 'date' => '2027-03-01']);

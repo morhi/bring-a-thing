@@ -551,7 +551,6 @@ return [
     'role.label' => 'Role of :name',
     'role.saved' => 'Role saved',
     'role.unlisted' => 'This person is no longer on the list.',
-    'poll.missing' => 'Not answered yet',
     'poll.closedNote' => 'This poll is closed.',
     'poll.closedFixedNote' => 'This poll is closed. The fixed dates are events now.',
     'poll.attendanceHint' => 'An attendance poll has no best option and is not fixed. It stays open until the organizer closes it.',

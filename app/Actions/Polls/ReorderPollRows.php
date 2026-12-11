@@ -13,7 +13,7 @@ class ReorderPollRows
      * Apply one row move to the shared row order (F-06).
      *
      * The move is applied to the order as it is now, so a drop from a stale page keeps what others moved meanwhile.
-     * The shown rows only trade the slots they already hold, so hidden rows and the pinned own row keep theirs.
+     * The shown rows only trade the slots they already hold, so the pinned own row keeps its slot.
      *
      * @param  array<int, int>  $shownIds  rows that can move on the editor's page, including both moved and target; their order is ignored
      *
