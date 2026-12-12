@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import {
     CalendarDays,
     ChevronRight,
@@ -30,12 +30,11 @@ import ActionBar from '@/components/app/action-bar.vue';
 import EmptyState from '@/components/app/empty-state.vue';
 import EntityHeader from '@/components/app/entity-header.vue';
 import InviteField from '@/components/app/invite-field.vue';
-import type { InviteSelection } from '@/components/app/invite-field.vue';
 import EventRow from '@/components/app/event-row.vue';
 import ListRow from '@/components/app/list-row.vue';
+import MemberRow from '@/components/app/member-row.vue';
 import PollRow from '@/components/app/poll-row.vue';
 import SectionBox from '@/components/app/section-box.vue';
-import UserAvatar from '@/components/app/user-avatar.vue';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -49,6 +48,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/use-i18n';
+import { useInviteForm } from '@/composables/use-invite-form';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { dashboard } from '@/routes';
 
@@ -104,35 +104,12 @@ const roleLabel: Record<App.Enums.GroupRole, string> = {
     member: 'group.member.member',
 };
 
-const invites = ref<InviteSelection[]>([]);
-const inviteForm = useForm({
-    invites: [] as { email: string; name: string | null }[],
-});
-const inviteError = computed(() => {
-    const key = Object.keys(inviteForm.errors).find((name) =>
-        name.startsWith('invites'),
-    );
-
-    return key ? (inviteForm.errors as Record<string, string>)[key] : null;
-});
-
-function sendInvites(): void {
-    if (!invites.value.length) {
-        return;
-    }
-
-    inviteForm.invites = invites.value.map((selection) => ({
-        email: selection.email,
-        name: selection.name ?? null,
-    }));
-    inviteForm.post(inviteMembers(props.page.slug).url, {
-        preserveScroll: true,
-        onSuccess: () => {
-            invites.value = [];
-            inviteForm.reset();
-        },
-    });
-}
+const {
+    invites,
+    form: inviteForm,
+    error: inviteError,
+    send: sendInvites,
+} = useInviteForm(() => inviteMembers(props.page.slug).url);
 
 const requestingMembership = ref(false);
 
@@ -470,58 +447,17 @@ const createActions = computed(() =>
                     data-feature="F-04"
                 >
                     <ul class="flex flex-col">
-                        <li
+                        <MemberRow
                             v-for="member in page.members"
                             :key="member.id"
-                            class="flex items-center gap-3 py-2"
-                        >
-                            <UserAvatar
-                                :name="member.name"
-                                :email="member.email"
-                            />
-                            <span class="flex min-w-0 flex-1 flex-col">
-                                <span
-                                    class="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold"
-                                >
-                                    <span
-                                        v-if="member.name"
-                                        class="break-words"
-                                        >{{ member.name }}</span
-                                    >
-                                    <span
-                                        v-else
-                                        class="text-fg-soft font-normal"
-                                        >{{ t('common.noName') }}</span
-                                    >
-                                    <span
-                                        v-if="member.id === currentUserId"
-                                        class="text-fg-soft text-sm font-normal"
-                                        >({{ t('group.member.you') }})</span
-                                    >
-                                    <Badge
-                                        v-if="member.role !== 'member'"
-                                        class="bg-primary-soft text-primary"
-                                        >{{ t(roleLabel[member.role]) }}</Badge
-                                    >
-                                    <Badge
-                                        v-if="member.is_pending"
-                                        class="bg-warning-soft text-warning"
-                                        >{{ t('group.member.pending') }}</Badge
-                                    >
-                                    <Badge
-                                        v-if="member.joined_via_link"
-                                        class="bg-info-soft text-info"
-                                        data-feature="F-04"
-                                        >{{ t('group.member.viaLink') }}</Badge
-                                    >
-                                </span>
-                                <span
-                                    v-if="member.email"
-                                    class="text-fg-soft text-[13px] [overflow-wrap:anywhere]"
-                                    >{{ member.email }}</span
-                                >
-                            </span>
-                        </li>
+                            :member="member"
+                            :is-own="member.id === currentUserId"
+                            :role-label="
+                                member.role === 'member'
+                                    ? null
+                                    : t(roleLabel[member.role])
+                            "
+                        />
                     </ul>
 
                     <div

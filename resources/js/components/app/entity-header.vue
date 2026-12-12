@@ -4,6 +4,7 @@ import { ArrowLeft, Users } from '@lucide/vue';
 import type { Component } from 'vue';
 import ChatButton from '@/components/app/chat-button.vue';
 import DateBlock from '@/components/app/date-block.vue';
+import type { InviteFriend } from '@/components/app/invite-field.vue';
 import ShareDialog from '@/components/app/share-dialog.vue';
 import UserAvatar from '@/components/app/user-avatar.vue';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,7 @@ withDefaults(
             hint: string;
             texts?: Record<string, string>;
             openLabel?: string;
+            invite?: { url: string; friends: InviteFriend[] };
             feature: string;
         } | null;
         edit?: {
@@ -167,6 +169,7 @@ const action = {
                         :hint="share.hint"
                         :texts="share.texts"
                         :open-label="share.openLabel"
+                        :invite="share.invite"
                         :data-feature="share.feature"
                     />
                     <Button v-if="edit" as-child v-bind="action">

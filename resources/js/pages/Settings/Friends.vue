@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, PlusIcon, UsersIcon, XIcon } from '@lucide/vue';
+import { ArrowLeft, PlusIcon, UsersIcon } from '@lucide/vue';
 import { ref } from 'vue';
 import {
     destroy as destroyFriend,
@@ -8,6 +8,7 @@ import {
 } from '@/actions/App/Http/Controllers/FriendController';
 import EmptyState from '@/components/app/empty-state.vue';
 import FormField from '@/components/app/form-field.vue';
+import RemovePersonButton from '@/components/app/remove-person-button.vue';
 import SectionBox from '@/components/app/section-box.vue';
 import UserAvatar from '@/components/app/user-avatar.vue';
 import {
@@ -20,6 +21,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/composables/use-i18n';
@@ -117,7 +119,7 @@ function confirmRemove(): void {
             >
                 <ul
                     v-if="friends.items.length"
-                    class="box divide-border flex min-w-0 flex-col divide-y px-5 py-1"
+                    class="divide-border flex min-w-0 flex-col divide-y"
                 >
                     <li
                         v-for="friend in friends.items"
@@ -135,10 +137,10 @@ function confirmRemove(): void {
                                 <span v-else class="text-fg-soft">{{
                                     t('common.noName')
                                 }}</span>
-                                <span
+                                <Badge
                                     v-if="friend.invitation_pending"
-                                    class="bg-warning-soft text-warning rounded-full px-2 py-px text-xs font-semibold"
-                                    >{{ t('friends.pending') }}</span
+                                    class="bg-warning-soft text-warning"
+                                    >{{ t('group.member.pending') }}</Badge
                                 >
                             </span>
                             <span
@@ -150,18 +152,12 @@ function confirmRemove(): void {
                                 sharedGroupsLabel(friend)
                             }}</span>
                         </span>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-lg"
-                            class="shrink-0 rounded-full"
-                            :aria-label="
+                        <RemovePersonButton
+                            :label="
                                 t('friends.remove', { name: labelOf(friend) })
                             "
                             @click="askRemove(friend)"
-                        >
-                            <XIcon aria-hidden="true" />
-                        </Button>
+                        />
                     </li>
                 </ul>
                 <EmptyState
@@ -176,50 +172,50 @@ function confirmRemove(): void {
                 class="min-w-0 min-[960px]:sticky min-[960px]:top-[calc(64px+24px+env(safe-area-inset-top,0px))]"
                 aria-labelledby="friends-add-title"
             >
-                <form
-                    class="box flex flex-col gap-4 p-(--card-padding) shadow-(--box-shadow)"
-                    novalidate
+                <SectionBox
+                    id="friends-add-title"
+                    :title="t('friends.add.title')"
                     data-feature="F-05"
-                    @submit.prevent="add"
                 >
-                    <h2 id="friends-add-title" class="text-h2">
-                        {{ t('friends.add.title') }}
-                    </h2>
-                    <FormField
-                        :label="t('friends.add.email')"
-                        control="friend-email"
-                        required
-                        :hint="t('friends.add.hint')"
-                        :error="form.errors.email"
-                    >
-                        <template #default="{ id, describedBy, invalid }">
-                            <div class="flex gap-2">
-                                <Input
-                                    :id="id"
-                                    v-model.trim="form.email"
-                                    type="email"
-                                    autocomplete="off"
-                                    required
-                                    :placeholder="t('friends.add.placeholder')"
-                                    :aria-describedby="describedBy"
-                                    :aria-invalid="invalid || undefined"
-                                    :class="inputClass"
-                                />
-                                <Button
-                                    type="submit"
-                                    size="icon-lg"
-                                    class="size-(--control-height) shrink-0 rounded-full"
-                                    :disabled="form.processing"
-                                >
-                                    <PlusIcon aria-hidden="true" />
-                                    <span class="sr-only">{{
-                                        t('friends.add.button')
-                                    }}</span>
-                                </Button>
-                            </div>
-                        </template>
-                    </FormField>
-                </form>
+                    <form novalidate @submit.prevent="add">
+                        <FormField
+                            :label="t('friends.add.email')"
+                            control="friend-email"
+                            required
+                            :hint="t('friends.add.hint')"
+                            :error="form.errors.email"
+                        >
+                            <template #default="{ id, describedBy, invalid }">
+                                <div class="flex gap-2">
+                                    <Input
+                                        :id="id"
+                                        v-model.trim="form.email"
+                                        type="email"
+                                        autocomplete="off"
+                                        required
+                                        :placeholder="
+                                            t('friends.add.placeholder')
+                                        "
+                                        :aria-describedby="describedBy"
+                                        :aria-invalid="invalid || undefined"
+                                        :class="inputClass"
+                                    />
+                                    <Button
+                                        type="submit"
+                                        size="icon-lg"
+                                        class="size-(--control-height) shrink-0"
+                                        :disabled="form.processing"
+                                    >
+                                        <PlusIcon aria-hidden="true" />
+                                        <span class="sr-only">{{
+                                            t('friends.add.button')
+                                        }}</span>
+                                    </Button>
+                                </div>
+                            </template>
+                        </FormField>
+                    </form>
+                </SectionBox>
             </aside>
         </div>
 

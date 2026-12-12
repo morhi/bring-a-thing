@@ -146,3 +146,47 @@ it('F-25: treats LIKE wildcards in the query literally', function () {
     expect(searchTitles($this->actingAs($user)->getJson(route('search', ['q' => '50%']))->json()))
         ->toBe(['lists' => ['50% off drinks']]);
 });
+
+it('F-25: finds a guest group reached through an event or poll link', function (string $kind) {
+    $user = User::factory()->create();
+    $group = searchGroup(User::factory()->create(), 'Gig crew');
+    $factory = $kind === 'event' ? Event::factory() : Poll::factory();
+    grantOn($factory->create(['group_id' => $group->id, 'title' => 'Jam']), $user);
+
+    $this->actingAs($user)->getJson(route('search', ['q' => 'gig']))
+        ->assertJsonPath('sections.0.type', 'groups')
+        ->assertJsonPath('sections.0.results.0.title', 'Gig crew')
+        ->assertJsonPath('sections.0.results.0.url', route('groups.show', $group));
+})->with(['event', 'poll']);
+
+it('F-25: a guest group search matches the name and never returns unreached groups', function () {
+    $user = User::factory()->create();
+    searchGroup($user, 'Gig members');
+    searchGroup($user, 'Other members');
+    $guestGroup = searchGroup(User::factory()->create(), 'Other guests');
+    grantOn(Event::factory()->create(['group_id' => $guestGroup->id]), $user);
+    searchGroup(User::factory()->create(), 'Gig strangers');
+
+    $response = $this->actingAs($user)->getJson(route('search', ['q' => 'gig']));
+
+    expect(searchTitles($response->json()))->toBe(['groups' => ['Gig members']]);
+});
+
+it('F-25: member and guest groups share the limit of five and list a group once', function () {
+    $user = User::factory()->create();
+
+    foreach (range(1, 4) as $number) {
+        $memberGroup = searchGroup($user, "Gig {$number}");
+    }
+
+    grantOn(Event::factory()->create(['group_id' => $memberGroup->id]), $user);
+
+    foreach (range(5, 7) as $number) {
+        $guestGroup = searchGroup(User::factory()->create(), "Gig {$number}");
+        grantOn(Event::factory()->create(['group_id' => $guestGroup->id]), $user);
+    }
+
+    $response = $this->actingAs($user)->getJson(route('search', ['q' => 'gig']));
+
+    expect(searchTitles($response->json())['groups'])->toBe(['Gig 1', 'Gig 2', 'Gig 3', 'Gig 4', 'Gig 5']);
+});

@@ -22,6 +22,7 @@ import { poll as readPollThread } from '@/actions/App/Http/Controllers/ThreadRea
 import {
     destroy as revokeInviteLink,
     regenerate as regenerateInviteLink,
+    send as sendInviteLink,
     store as storeInviteLink,
 } from '@/actions/App/Http/Controllers/PollInviteLinkController';
 import {
@@ -1136,6 +1137,10 @@ const buttonClass = 'h-(--control-height) px-4';
                                   .url,
                               revokeUrl: revokeInviteLink(poll.slug).url,
                               hint: t('entityLink.pollHint'),
+                              invite: {
+                                  url: sendInviteLink(poll.slug).url,
+                                  friends: page.friends,
+                              },
                               feature: 'F-27',
                           }
                         : null

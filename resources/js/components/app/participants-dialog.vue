@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { X } from '@lucide/vue';
 import { ref } from 'vue';
 import { toast } from 'vue-sonner';
 import {
     destroy as removeParticipant,
     updateFor as updateParticipation,
 } from '@/actions/App/Http/Controllers/EventParticipationController';
+import RemovePersonButton from '@/components/app/remove-person-button.vue';
 import UserAvatar from '@/components/app/user-avatar.vue';
 import {
     AlertDialog,
@@ -156,18 +156,13 @@ function confirmRemove(): void {
                     </div>
                     <!-- Keeps the selects in one column when there is nothing to remove -->
                     <span v-if="canRemove" class="flex w-8 flex-none">
-                        <Button
+                        <RemovePersonButton
                             v-if="person.status !== null"
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            :aria-label="
+                            :label="
                                 t('event.remove', { name: personName(person) })
                             "
                             @click="askRemove(person)"
-                        >
-                            <X aria-hidden="true" />
-                        </Button>
+                        />
                     </span>
                 </li>
             </ul>

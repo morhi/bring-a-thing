@@ -31,6 +31,11 @@ import {
 } from '@/components/ui/dialog';
 import { useI18n } from '@/composables/use-i18n';
 import { pollTypeIcon } from '@/lib/poll-row';
+import { createWithoutGroup as createEvent } from '@/actions/App/Http/Controllers/EventController';
+import { index as eventsIndex } from '@/actions/App/Http/Controllers/EventsController';
+import { index as listsIndex } from '@/actions/App/Http/Controllers/ListsController';
+import { createWithoutGroup as createPoll } from '@/actions/App/Http/Controllers/PollController';
+import { index as pollsIndex } from '@/actions/App/Http/Controllers/PollsController';
 import { dashboard } from '@/routes';
 import { index as friendsIndex } from '@/routes/friends';
 import { create as groupsCreate } from '@/routes/groups';
@@ -76,11 +81,46 @@ const allActions = computed<Entry[]>(() => [
         icon: PlusIcon,
     },
     {
+        id: 'action:newPoll',
+        title: t('search.action.newPoll'),
+        context: null,
+        url: createPoll().url,
+        icon: PlusIcon,
+    },
+    {
+        id: 'action:newEvent',
+        title: t('search.action.newEvent'),
+        context: null,
+        url: createEvent().url,
+        icon: PlusIcon,
+    },
+    {
         id: 'action:newList',
         title: t('search.action.newList'),
         context: null,
         url: rostersCreate().url,
         icon: PlusIcon,
+    },
+    {
+        id: 'action:allPolls',
+        title: t('dash.polls.all'),
+        context: null,
+        url: pollsIndex().url,
+        icon: VoteIcon,
+    },
+    {
+        id: 'action:allEvents',
+        title: t('dash.upcoming.all'),
+        context: null,
+        url: eventsIndex().url,
+        icon: CalendarIcon,
+    },
+    {
+        id: 'action:allLists',
+        title: t('dash.lists.all'),
+        context: null,
+        url: listsIndex().url,
+        icon: ListChecksIcon,
     },
     {
         id: 'action:dashboard',

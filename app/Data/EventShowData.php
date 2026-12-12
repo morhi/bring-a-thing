@@ -22,6 +22,7 @@ class EventShowData extends Data
      * @param  array<int, DashboardPollData>  $follow_up_polls
      * @param  array<int, DashboardEventData>  $child_events
      * @param  array<int, CommentData>  $comments
+     * @param  array<int, InviteFriendData>  $friends
      */
     public function __construct(
         public EventData $event,
@@ -40,6 +41,7 @@ class EventShowData extends Data
         public ?EntityInviteLinkData $invite_link,
         public int $role_max_length,
         public bool $is_own_standalone,
+        public array $friends,
     ) {}
 
     /**
@@ -56,7 +58,8 @@ class EventShowData extends Data
      * unread_count is the number of comments by others since the viewer last
      * opened it, all of them if never (F-20).
      * Guests with a grant on the event (F-26, F-27) join the participants
-     * after the group members. invite_link is only set for managers (F-26).
+     * after the group members. invite_link is only set for managers (F-26),
+     * who also get their friends as suggestions for mailing it.
      * is_own_standalone marks the events the page "Without groups" lists (F-29).
      * Every participant carries the role saved on the topmost ancestor (F-35).
      */
@@ -92,6 +95,7 @@ class EventShowData extends Data
             invite_link: $permissions->can_manage_invite_link ? EntityInviteLinkData::fromEntity($event) : null,
             role_max_length: PersonRole::MAX_LENGTH,
             is_own_standalone: $event->group_id === null && $event->parent_event_id === null && $event->organizer_id === $user->id,
+            friends: $permissions->can_manage_invite_link ? InviteFriendData::listFor($user) : [],
         );
     }
 }

@@ -113,3 +113,15 @@ it('F-03: the group delete confirmation counts the lists of its events too', fun
         ->get(route('groups.edit', $group))
         ->assertInertia(fn (Assert $page) => $page->where('page.list_count', 3));
 });
+
+it('F-04: group settings carry the invite link for the Share dialog', function (string $role) {
+    [$group, $owner, $admin] = groupWithRoles();
+    $user = $role === 'owner' ? $owner : $admin;
+    $linkUrl = fn () => $this->actingAs($user)->get(route('groups.edit', $group))->inertiaProps('page.invite_link.url');
+
+    expect($linkUrl())->toBeNull();
+
+    $this->actingAs($user)->post(route('groups.invite-link.store', $group));
+
+    expect($linkUrl())->toBe(route('groups.join.show', $group->fresh()->invite_token));
+})->with(['owner', 'admin']);

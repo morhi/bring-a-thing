@@ -26,6 +26,7 @@ class GroupSettingsData extends Data
         public int $poll_count,
         public int $event_count,
         public int $list_count,
+        public ?GroupInviteLinkData $invite_link,
     ) {}
 
     /**
@@ -33,6 +34,7 @@ class GroupSettingsData extends Data
      *
      * Pending membership requests reach the owner only, who resolves them (F-03).
      * The counts feed the delete confirmation, which names what goes with the group.
+     * invite_link feeds the "Share" button of the members box (F-04).
      */
     public static function forUser(Group $group, User $user): self
     {
@@ -49,6 +51,7 @@ class GroupSettingsData extends Data
             poll_count: (int) $group->polls_count,
             event_count: (int) $group->events_count,
             list_count: self::listCount($group),
+            invite_link: $user->can('manageInviteLink', $group) ? GroupInviteLinkData::fromGroup($group) : null,
         );
     }
 

@@ -233,9 +233,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/events/{event}/invite-link', [EventInviteLinkController::class, 'store'])->name('events.invite-link.store');
     Route::post('/events/{event}/invite-link/regenerate', [EventInviteLinkController::class, 'regenerate'])->name('events.invite-link.regenerate');
     Route::delete('/events/{event}/invite-link', [EventInviteLinkController::class, 'destroy'])->name('events.invite-link.destroy');
+    Route::post('/events/{event}/invite-link/send', [EventInviteLinkController::class, 'send'])->middleware('throttle:6,1,invite-send')->name('events.invite-link.send');
     Route::post('/polls/{poll}/invite-link', [PollInviteLinkController::class, 'store'])->name('polls.invite-link.store');
     Route::post('/polls/{poll}/invite-link/regenerate', [PollInviteLinkController::class, 'regenerate'])->name('polls.invite-link.regenerate');
     Route::delete('/polls/{poll}/invite-link', [PollInviteLinkController::class, 'destroy'])->name('polls.invite-link.destroy');
+    Route::post('/polls/{poll}/invite-link/send', [PollInviteLinkController::class, 'send'])->middleware('throttle:6,1,invite-send')->name('polls.invite-link.send');
 });
 
 // Event comment thread (F-20).

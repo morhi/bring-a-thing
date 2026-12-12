@@ -55,6 +55,7 @@ const cancelHref = dashboard().url;
         :title="t('newGroup.title')"
         :subtitle="t('newGroup.sub')"
         :back-href="cancelHref"
+        :back-label="t('nav.backToDashboard')"
     >
         <form
             id="new-group-form"

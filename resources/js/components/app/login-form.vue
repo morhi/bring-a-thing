@@ -360,7 +360,7 @@ function startOver(): void {
                     <Button
                         type="submit"
                         size="lg"
-                        class="h-11 w-full rounded-full"
+                        class="h-(--control-height) w-full"
                         :disabled="busy"
                     >
                         <CheckIcon
@@ -375,7 +375,7 @@ function startOver(): void {
                         type="button"
                         variant="secondary"
                         size="lg"
-                        class="h-11 w-full rounded-full"
+                        class="h-(--control-height) w-full"
                         :disabled="busy"
                         @click="submitPasskey"
                     >
@@ -387,7 +387,7 @@ function startOver(): void {
                         type="button"
                         variant="ghost"
                         size="lg"
-                        class="h-11 w-full rounded-full"
+                        class="h-(--control-height) w-full"
                         :disabled="busy"
                         @click="useLinkInstead"
                     >
@@ -420,7 +420,7 @@ function startOver(): void {
                 type="button"
                 variant="ghost"
                 size="lg"
-                class="h-11 w-full rounded-full"
+                class="h-(--control-height) w-full"
                 @click="startOver"
             >
                 {{ t('welcome.login.again') }}

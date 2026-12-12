@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Access\SendInviteLink;
+use App\Http\Requests\Access\SendInviteLinkRequest;
 use App\Models\Poll;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -20,6 +22,20 @@ class PollInviteLinkController extends Controller
         $poll->enableInviteLink();
 
         return back()->with('success', __('ui.entityLink.created'));
+    }
+
+    /**
+     * Invite friends or email addresses by mail (F-27).
+     */
+    public function send(SendInviteLinkRequest $request, Poll $poll, SendInviteLink $sendInviteLink): RedirectResponse
+    {
+        $invites = $request->validated('invites');
+
+        foreach ($invites as $invite) {
+            $sendInviteLink->handle($poll, $invite['email'], $invite['name'] ?? null, $request->user());
+        }
+
+        return back()->with('success', trans_choice('ui.entityLink.sent', count($invites), ['n' => count($invites)]));
     }
 
     /**

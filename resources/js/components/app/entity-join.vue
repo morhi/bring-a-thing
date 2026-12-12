@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { CalendarDays, Check, LogIn, TriangleAlert, User } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import FormField from '@/components/app/form-field.vue';
+import InvalidLink from '@/components/app/invalid-link.vue';
+import JoinLayout from '@/components/app/join-layout.vue';
 import LoginForm from '@/components/app/login-form.vue';
 import { dayOf, formatLongDate, timeOf } from '@/components/app/poll/dates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/composables/use-i18n';
-import { dashboard, welcome } from '@/routes';
 
 /**
  * Join page body behind an event or poll invite link (F-26, F-27).
@@ -28,13 +29,10 @@ const props = defineProps<{
 const { t, locale } = useI18n();
 const page = usePage();
 const userName = computed(() => page.props.auth.user?.name ?? null);
-const loggedIn = computed(() => page.props.auth.user !== null);
 
 type Mode = 'login' | 'name';
 const mode = ref<Mode>('login');
 const form = useForm({ name: '' });
-
-const kindLabel = computed(() => props.kind);
 
 const whenText = computed(() => {
     const date = props.join ? dayOf(props.join) : null;
@@ -72,61 +70,32 @@ const buttonClass = 'h-(--control-height) w-full px-4';
 </script>
 
 <template>
-    <Head
-        :title="
-            join
-                ? t('entityJoin.title', { title: join.title })
-                : t('entityJoin.notFound')
-        "
+    <InvalidLink
+        v-if="!join"
+        :text="t(`entityJoin.notFoundText.${kind}`)"
+        :data-feature="kind === 'poll' ? 'F-27' : 'F-26'"
     />
 
-    <div
-        v-if="!join"
-        class="flex max-w-[60ch] flex-col gap-4 py-2 md:py-6"
-        :data-feature="kindLabel === 'poll' ? 'F-27' : 'F-26'"
-    >
-        <h1 class="text-h1">{{ t('entityJoin.notFound') }}</h1>
-        <p class="text-fg-muted text-lg">
-            {{ t(`entityJoin.notFoundText.${kindLabel}`) }}
-        </p>
-        <Button
-            as-child
-            variant="outline"
-            size="lg"
-            class="h-(--control-height) w-fit px-4"
-        >
-            <Link :href="loggedIn ? dashboard().url : welcome().url">{{
-                loggedIn ? t('nav.backToDashboard') : t('join.toStart')
-            }}</Link>
-        </Button>
-    </div>
-
-    <div
+    <JoinLayout
         v-else
-        class="grid items-start gap-8 py-2 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:gap-14 md:py-6"
-        :data-feature="join.kind === 'poll' ? 'F-27' : 'F-26'"
+        :title="join.title"
+        :lede="
+            t(`entityJoin.lede.${kind}`, {
+                name: join.organizer_name ?? t('common.noName'),
+            })
+        "
+        :data-feature="kind === 'poll' ? 'F-27' : 'F-26'"
     >
-        <div class="flex min-w-0 flex-col items-start gap-3.5">
-            <h1 class="text-h1 [overflow-wrap:anywhere]">{{ join.title }}</h1>
-            <p class="text-fg-muted max-w-[52ch] text-lg">
-                {{
-                    t(`entityJoin.lede.${kindLabel}`, {
-                        name: join.organizer_name ?? t('common.noName'),
-                    })
-                }}
-            </p>
-            <p
-                v-if="whenText"
-                class="text-fg-muted inline-flex items-center gap-2 text-[15px]"
-            >
-                <CalendarDays class="size-4" aria-hidden="true" />
-                {{ whenText }}
-            </p>
-        </div>
-
-        <div
-            class="box-float flex min-w-0 flex-col gap-(--space-stack) p-6 sm:p-7"
+        <Head :title="t('entityJoin.title', { title: join.title })" />
+        <p
+            v-if="whenText"
+            class="text-fg-muted inline-flex items-center gap-2 text-[15px]"
         >
+            <CalendarDays class="size-4" aria-hidden="true" />
+            {{ whenText }}
+        </p>
+
+        <template #form>
             <form
                 v-if="join.is_authenticated"
                 novalidate
@@ -233,6 +202,6 @@ const buttonClass = 'h-(--control-height) w-full px-4';
                     </Button>
                 </form>
             </template>
-        </div>
-    </div>
+        </template>
+    </JoinLayout>
 </template>

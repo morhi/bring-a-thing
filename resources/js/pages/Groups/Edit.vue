@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, X } from '@lucide/vue';
+import { ArrowLeft } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import {
@@ -12,15 +12,21 @@ import {
     updateMemberRole,
 } from '@/actions/App/Http/Controllers/GroupController';
 import {
+    destroy as revokeInviteLink,
+    regenerate as regenerateInviteLink,
+    store as storeInviteLink,
+} from '@/actions/App/Http/Controllers/GroupInviteLinkController';
+import {
     accept as acceptMembershipRequest,
     decline as declineMembershipRequest,
 } from '@/actions/App/Http/Controllers/GroupMembershipRequestController';
 import DangerSection from '@/components/app/danger-section.vue';
 import FormField from '@/components/app/form-field.vue';
 import InviteField from '@/components/app/invite-field.vue';
-import type { InviteSelection } from '@/components/app/invite-field.vue';
+import MemberRow from '@/components/app/member-row.vue';
+import RemovePersonButton from '@/components/app/remove-person-button.vue';
 import SectionBox from '@/components/app/section-box.vue';
-import SectionBoxItem from '@/components/app/section-box-item.vue';
+import ShareDialog from '@/components/app/share-dialog.vue';
 import UserAvatar from '@/components/app/user-avatar.vue';
 import {
     AlertDialog,
@@ -32,7 +38,6 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -41,6 +46,7 @@ import {
     NativeSelectOption,
 } from '@/components/ui/native-select';
 import { useI18n } from '@/composables/use-i18n';
+import { useInviteForm } from '@/composables/use-invite-form';
 import AppLayout from '@/layouts/AppLayout.vue';
 
 defineOptions({ layout: AppLayout });
@@ -161,35 +167,12 @@ function declineRequest(request: App.Data.GroupMembershipRequestData): void {
 }
 
 // Invitations, same component as on the group page (F-04, F-05)
-const invites = ref<InviteSelection[]>([]);
-const inviteForm = useForm({
-    invites: [] as { email: string; name: string | null }[],
-});
-const inviteError = computed(() => {
-    const key = Object.keys(inviteForm.errors).find((name) =>
-        name.startsWith('invites'),
-    );
-
-    return key ? (inviteForm.errors as Record<string, string>)[key] : null;
-});
-
-function sendInvites(): void {
-    if (!invites.value.length) {
-        return;
-    }
-
-    inviteForm.invites = invites.value.map((selection) => ({
-        email: selection.email,
-        name: selection.name ?? null,
-    }));
-    inviteForm.post(inviteMembers(props.page.slug).url, {
-        preserveScroll: true,
-        onSuccess: () => {
-            invites.value = [];
-            inviteForm.reset();
-        },
-    });
-}
+const {
+    invites,
+    form: inviteForm,
+    error: inviteError,
+    send: sendInvites,
+} = useInviteForm(() => inviteMembers(props.page.slug).url);
 
 const inputClass =
     'bg-control border-control-border hover:border-fg-soft focus-visible:border-primary-ring h-(--control-height) rounded-(--control-radius) px-3.5 text-[15px]';
@@ -224,47 +207,42 @@ const buttonClass = 'h-(--control-height) px-4';
                     {{ t('groupSettings.requests.hint') }}
                 </p>
             </template>
-            <SectionBoxItem class="p-5 sm:p-6">
-                <ul class="flex flex-col">
-                    <li
-                        v-for="request in page.membership_requests"
-                        :key="request.id"
-                        class="flex flex-wrap items-center gap-3 py-2.5"
-                    >
-                        <UserAvatar
-                            :name="request.name"
-                            :email="request.email"
-                        />
-                        <span class="flex min-w-0 flex-[1_1_160px] flex-col">
-                            <span class="font-semibold break-words">{{
-                                requestName(request)
-                            }}</span>
-                            <span
-                                v-if="request.email"
-                                class="text-fg-soft truncate text-[13px]"
-                                >{{ request.email }}</span
-                            >
-                        </span>
-                        <span class="ml-auto flex flex-wrap items-center gap-2">
-                            <Button
-                                type="button"
-                                size="sm"
-                                @click="acceptRequest(request)"
-                            >
-                                {{ t('groupSettings.requests.accept') }}
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                @click="declineRequest(request)"
-                            >
-                                {{ t('groupSettings.requests.decline') }}
-                            </Button>
-                        </span>
-                    </li>
-                </ul>
-            </SectionBoxItem>
+            <ul class="flex flex-col">
+                <li
+                    v-for="request in page.membership_requests"
+                    :key="request.id"
+                    class="flex flex-wrap items-center gap-3 py-2.5"
+                >
+                    <UserAvatar :name="request.name" :email="request.email" />
+                    <span class="flex min-w-0 flex-[1_1_160px] flex-col">
+                        <span class="font-semibold break-words">{{
+                            requestName(request)
+                        }}</span>
+                        <span
+                            v-if="request.email"
+                            class="text-fg-soft truncate text-[13px]"
+                            >{{ request.email }}</span
+                        >
+                    </span>
+                    <span class="ml-auto flex flex-wrap items-center gap-2">
+                        <Button
+                            type="button"
+                            size="sm"
+                            @click="acceptRequest(request)"
+                        >
+                            {{ t('groupSettings.requests.accept') }}
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            @click="declineRequest(request)"
+                        >
+                            {{ t('groupSettings.requests.decline') }}
+                        </Button>
+                    </span>
+                </li>
+            </ul>
         </SectionBox>
 
         <SectionBox
@@ -327,35 +305,35 @@ const buttonClass = 'h-(--control-height) px-4';
             :title="t('groupSettings.options')"
             data-feature="F-03"
         >
-            <template v-if="!page.permissions.can_switch_option" #action>
+            <template #action>
                 <p class="text-fg-soft text-sm">
-                    {{ t('groupSettings.options.ownerOnly') }}
+                    {{
+                        page.permissions.can_switch_option
+                            ? t('groupSettings.options.savedImmediately')
+                            : t('groupSettings.options.ownerOnly')
+                    }}
                 </p>
             </template>
-            <SectionBoxItem class="p-5 sm:p-6">
-                <div class="flex items-start gap-3" data-feature="F-11">
-                    <Checkbox
-                        id="gs-set-status"
-                        class="mt-0.5"
-                        :model-value="page.members_can_set_status"
-                        :disabled="!page.permissions.can_switch_option"
-                        aria-describedby="gs-set-status-hint"
-                        @update:model-value="setOption"
-                    />
-                    <span class="flex flex-col gap-0.5">
-                        <label for="gs-set-status" class="font-semibold">{{
-                            t('groupSettings.options.setStatus')
-                        }}</label>
-                        <span
-                            id="gs-set-status-hint"
-                            class="text-fg-muted text-sm"
-                            >{{
-                                t('groupSettings.options.setStatusHint')
-                            }}</span
-                        >
-                    </span>
-                </div>
-            </SectionBoxItem>
+            <div class="flex items-start gap-3" data-feature="F-11">
+                <Checkbox
+                    id="gs-set-status"
+                    class="mt-0.5"
+                    :model-value="page.members_can_set_status"
+                    :disabled="!page.permissions.can_switch_option"
+                    aria-describedby="gs-set-status-hint"
+                    @update:model-value="setOption"
+                />
+                <span class="flex flex-col gap-0.5">
+                    <label for="gs-set-status" class="font-semibold">{{
+                        t('groupSettings.options.setStatus')
+                    }}</label>
+                    <span
+                        id="gs-set-status-hint"
+                        class="text-fg-muted text-sm"
+                        >{{ t('groupSettings.options.setStatusHint') }}</span
+                    >
+                </span>
+            </div>
         </SectionBox>
 
         <SectionBox
@@ -364,139 +342,100 @@ const buttonClass = 'h-(--control-height) px-4';
             :count="page.members.length"
             data-feature="F-03"
         >
-            <template #action>
-                <p class="text-fg-soft text-sm">
-                    {{
-                        page.permissions.can_change_roles
-                            ? t('groupSettings.rolesHintOwner')
-                            : t('groupSettings.rolesHintAdmin')
-                    }}
-                </p>
+            <template v-if="page.invite_link" #action>
+                <ShareDialog
+                    id="gs-link"
+                    :url="page.invite_link.url"
+                    :create-url="storeInviteLink(page.slug).url"
+                    :regenerate-url="regenerateInviteLink(page.slug).url"
+                    :revoke-url="revokeInviteLink(page.slug).url"
+                    :hint="t('groupSettings.link.hint')"
+                    data-feature="F-04"
+                />
             </template>
-            <SectionBoxItem class="flex flex-col gap-4 p-5 sm:p-6">
-                <ul class="flex flex-col">
-                    <li
-                        v-for="member in page.members"
-                        :key="member.id"
-                        class="flex flex-wrap items-center gap-3 py-2.5"
-                    >
-                        <UserAvatar :name="member.name" :email="member.email" />
-                        <span class="flex min-w-0 flex-[1_1_160px] flex-col">
-                            <span
-                                class="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold"
-                            >
-                                <span v-if="member.name" class="break-words">{{
-                                    member.name
-                                }}</span>
-                                <span v-else class="text-fg-soft font-normal">{{
-                                    t('common.noName')
-                                }}</span>
-                                <span
-                                    v-if="member.id === currentUserId"
-                                    class="text-fg-soft text-sm font-normal"
-                                    >({{ t('group.member.you') }})</span
-                                >
-                                <Badge
-                                    v-if="member.is_pending"
-                                    class="bg-warning-soft text-warning"
-                                    >{{ t('group.member.pending') }}</Badge
-                                >
-                                <Badge
-                                    v-if="member.joined_via_link"
-                                    class="bg-info-soft text-info"
-                                    data-feature="F-04"
-                                    >{{ t('group.member.viaLink') }}</Badge
-                                >
-                            </span>
-                            <span
-                                v-if="member.email"
-                                class="text-fg-soft truncate text-[13px]"
-                                >{{ member.email }}</span
-                            >
-                        </span>
-                        <span class="ml-auto flex flex-wrap items-center gap-2">
-                            <template
-                                v-if="
-                                    member.role !== 'owner' &&
-                                    page.permissions.can_change_roles
-                                "
-                            >
-                                <label
-                                    class="sr-only"
-                                    :for="`gs-role-${member.id}`"
-                                    >{{
-                                        t('groupSettings.roleOf', {
-                                            name: personName(member),
-                                        })
-                                    }}</label
-                                >
-                                <NativeSelect
-                                    :id="`gs-role-${member.id}`"
-                                    :model-value="member.role"
-                                    class="min-w-[130px]"
-                                    data-feature="F-03"
-                                    @change="
-                                        setRole(
-                                            member,
-                                            ($event.target as HTMLSelectElement)
-                                                .value,
-                                        )
-                                    "
-                                >
-                                    <NativeSelectOption value="admin">{{
-                                        t('group.member.admin')
-                                    }}</NativeSelectOption>
-                                    <NativeSelectOption value="member">{{
-                                        t('group.member.member')
-                                    }}</NativeSelectOption>
-                                </NativeSelect>
-                            </template>
-                            <span v-else class="text-fg-muted text-[13px]">{{
-                                t(roleLabel[member.role])
-                            }}</span>
-                            <Button
-                                v-if="canRemove(member)"
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                :aria-label="
-                                    t('groupSettings.removeLabel', {
-                                        name: personName(member),
-                                    })
-                                "
-                                data-feature="F-04"
-                                @click="confirmRemove(member)"
-                            >
-                                <X aria-hidden="true" />
-                            </Button>
-                        </span>
-                    </li>
-                </ul>
-                <p class="text-fg-soft text-sm">
-                    {{ t('groupSettings.ownerNote') }}
-                </p>
-
-                <div class="border-border border-t pt-4">
-                    <InviteField
-                        id="gs-invite"
-                        v-model="invites"
-                        :label="t('group.invite.title')"
-                        :hint="t('group.invite.hint')"
-                        :error="inviteError"
-                        :submit-label="t('group.invite.button')"
-                        :friends="page.friends"
-                        :member-ids="page.members.map((member) => member.id)"
-                        :member-emails="
-                            page.members
-                                .map((member) => member.email)
-                                .filter((email): email is string => !!email)
+            <p class="text-fg-soft text-sm">
+                {{
+                    page.permissions.can_change_roles
+                        ? t('groupSettings.rolesHintOwner')
+                        : t('groupSettings.rolesHintAdmin')
+                }}
+            </p>
+            <ul class="flex flex-col">
+                <MemberRow
+                    v-for="member in page.members"
+                    :key="member.id"
+                    :member="member"
+                    :is-own="member.id === currentUserId"
+                >
+                    <template
+                        v-if="
+                            member.role !== 'owner' &&
+                            page.permissions.can_change_roles
                         "
-                        :link="false"
-                        :disabled="inviteForm.processing"
-                        @submit="sendInvites"
+                    >
+                        <label class="sr-only" :for="`gs-role-${member.id}`">{{
+                            t('groupSettings.roleOf', {
+                                name: personName(member),
+                            })
+                        }}</label>
+                        <NativeSelect
+                            :id="`gs-role-${member.id}`"
+                            :model-value="member.role"
+                            class="min-w-[130px]"
+                            data-feature="F-03"
+                            @change="
+                                setRole(
+                                    member,
+                                    ($event.target as HTMLSelectElement).value,
+                                )
+                            "
+                        >
+                            <NativeSelectOption value="admin">{{
+                                t('group.member.admin')
+                            }}</NativeSelectOption>
+                            <NativeSelectOption value="member">{{
+                                t('group.member.member')
+                            }}</NativeSelectOption>
+                        </NativeSelect>
+                    </template>
+                    <span v-else class="text-fg-muted text-[13px]">{{
+                        t(roleLabel[member.role])
+                    }}</span>
+                    <RemovePersonButton
+                        v-if="canRemove(member)"
+                        :label="
+                            t('groupSettings.removeLabel', {
+                                name: personName(member),
+                            })
+                        "
+                        data-feature="F-04"
+                        @click="confirmRemove(member)"
                     />
-                </div>
-            </SectionBoxItem>
+                </MemberRow>
+            </ul>
+            <p class="text-fg-soft text-sm">
+                {{ t('groupSettings.ownerNote') }}
+            </p>
+
+            <div class="border-border border-t pt-4">
+                <InviteField
+                    id="gs-invite"
+                    v-model="invites"
+                    :label="t('group.invite.title')"
+                    :hint="t('group.invite.hint')"
+                    :error="inviteError"
+                    :submit-label="t('group.invite.button')"
+                    :friends="page.friends"
+                    :member-ids="page.members.map((member) => member.id)"
+                    :member-emails="
+                        page.members
+                            .map((member) => member.email)
+                            .filter((email): email is string => !!email)
+                    "
+                    :disabled="inviteForm.processing"
+                    @submit="sendInvites"
+                />
+            </div>
         </SectionBox>
 
         <DangerSection

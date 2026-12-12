@@ -355,7 +355,10 @@ function waitingFeature(item: App.Data.DashboardWaitingData): string {
                             :href="pollsIndex().url"
                             class="no-underline"
                             data-feature="F-31"
-                            ><span class="sr-only @[30rem]:not-sr-only">{{
+                            ><span class="@[30rem]:hidden" aria-hidden="true">{{
+                                t('dash.all.short')
+                            }}</span>
+                            <span class="sr-only @[30rem]:not-sr-only">{{
                                 t('dash.polls.all')
                             }}</span>
                             <ArrowRight aria-hidden="true"
@@ -448,7 +451,10 @@ function waitingFeature(item: App.Data.DashboardWaitingData): string {
                             :href="eventsIndex().url"
                             class="no-underline"
                             data-feature="F-32"
-                            ><span class="sr-only @[30rem]:not-sr-only">{{
+                            ><span class="@[30rem]:hidden" aria-hidden="true">{{
+                                t('dash.all.short')
+                            }}</span>
+                            <span class="sr-only @[30rem]:not-sr-only">{{
                                 t('dash.upcoming.all')
                             }}</span>
                             <ArrowRight aria-hidden="true"
@@ -491,7 +497,10 @@ function waitingFeature(item: App.Data.DashboardWaitingData): string {
                             :href="listsIndex().url"
                             class="no-underline"
                             data-feature="F-28"
-                            ><span class="sr-only @[30rem]:not-sr-only">{{
+                            ><span class="@[30rem]:hidden" aria-hidden="true">{{
+                                t('dash.all.short')
+                            }}</span>
+                            <span class="sr-only @[30rem]:not-sr-only">{{
                                 t('dash.lists.all')
                             }}</span>
                             <ArrowRight aria-hidden="true"

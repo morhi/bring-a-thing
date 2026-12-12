@@ -39,7 +39,7 @@ class SearchData extends Data
      * Search the records the person may see by title (F-25).
      *
      * Every type follows the same visibility as its page: groups by
-     * membership, polls through Poll::visibleTo(), events by group
+     * membership or a grant inside them, polls through Poll::visibleTo(), events by group
      * membership and lists through the roster policy. Polls, events and
      * their lists reached through a grant (F-26, F-27) count as well, and
      * so do the person's own standalone polls and events (F-29).
@@ -100,14 +100,16 @@ class SearchData extends Data
     }
 
     /**
-     * The person's groups whose name matches.
+     * The person's member and guest groups whose name matches (F-26, F-27).
      *
      * @return Collection<int, Group>
      */
     private static function groups(User $user, string $query): Collection
     {
         return Group::query()
-            ->whereHas('members', fn (Builder $member) => $member->whereKey($user->getKey()))
+            ->where(fn (Builder $scope) => $scope
+                ->whereHas('members', fn (Builder $member) => $member->whereKey($user->getKey()))
+                ->orWhere(fn (Builder $guest) => $guest->reachableThroughGrants($user)))
             ->where(self::matches('groups.name', $query))
             ->orderBy('groups.name')
             ->limit(self::LIMIT)

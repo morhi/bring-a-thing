@@ -29,7 +29,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - **Member:** sees all polls and events of the group and the group lists, responds to polls, accepts or declines events, comments and claims items.
 - **Organizer:** whoever creates a poll or an event. Edits, closes and fixes dates like an admin, but only for their own polls and events. For a standalone poll or event (F-29) the organizer is the only person who manages it.
 - **List owner:** whoever creates a list. Manages settings, items, custom fields and the share link of that list.
-- **Link guest:** account that joined through an invite link of an event or poll, or logged in through the share link of an event list, without group membership (F-19, F-26, F-27). Has the rights of a member for the topmost parent of the shared item, everything below it and the shared item itself, and never manages them. Participation sets no further limit down the chain. Sees the item's group only as a restricted guest group page (F-22, F-26, F-27), never its members or other items. A standalone item has no group to show.
+- **Link guest:** account that joined through an invite link of an event or poll or was invited by email from its "Share" dialog, or logged in through the share link of an event list, without group membership (F-19, F-26, F-27). Has the rights of a member for the topmost parent of the shared item, everything below it and the shared item itself, and never manages them. Participation sets no further limit down the chain. Sees the item's group only as a restricted guest group page (F-22, F-26, F-27), never its members or other items. A standalone item has no group to show.
 - **Participants:** members and link guests with the participation status "accepted" or "pending" for an event. Participants create lists on the event and participants with "accepted" create its follow-up polls (F-12, F-13). The follow-up polls, child events, lists, claims and attendance days below an event are open to everyone who may open the event, whatever their participation status (F-11 to F-13).
 
 ## 5. Features
@@ -73,6 +73,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 
 **Rules:**
 - The settings contain name, set or change password, saved passkeys, and logout. Common practice applies.
+- The settings and the "Friends" page show every section as a card with its heading inside. Their buttons, like those of the login forms, share one shape.
 - Passkeys: the person saves a passkey under a name of their choice, sees each one with its creation and last-use date, and removes it after a confirmation. Saving needs no password, so accounts that only use the login link can add one. A passkey belongs to one account and cannot be removed by another.
 - Hint: an account without a password and without a passkey sees a dismissible hint beneath the header on every app page except the settings. It recommends setting a password or saving a passkey. Dismissing hides the hint for good on all devices of that account. An account without an email never sees this hint, because the warning banner replaces it.
 - Warning banner: a logged-in account without an email sees a warning beneath the header on every page, including the settings, the start page, join pages and shared lists. It says in one short sentence that without a password or passkey the person loses access to the account after logging out or switching devices, and it links to the email field in the settings. Nobody can close or dismiss it. It stays while an added email waits for confirmation, and it is gone once the account has the email.
@@ -109,6 +110,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - The group has the option "Members can set the participation status for others", off by default. Only the owner switches it. Owners and admins can always set the status themselves.
 - A new group is created on its own page with name and invitations (F-04). Inviting can be skipped and done later.
 - Deleting a group deletes all its polls, events and lists after a confirmation. The delete action sits only in the group settings, never in the group page header.
+- The group settings show every section as a card with its heading inside. Options and roles are saved as soon as they change, and the options section says so; the name is saved with its "Save" button.
+- The group page and the group settings show a member the same way: name, "You", "Invitation pending", "Joined via link" and email. Removing a person (member, participant or friend) is the same icon button everywhere.
 - Groups, events, polls and lists are deleted the same way: a section "Delete group", "Delete event", "Delete poll" or "Delete list" on their settings or edit page, and a confirmation titled "Delete group?", "Delete event?", "Delete poll?" or "Delete list?" that names the item and counts what goes with it, leaving out counts of zero. The group counts members, polls, events and lists, including the lists of its events.
 - The group page shows its polls, then its events, then its lists (F-22). The lists are the group lists and the lists of the group's events, each row naming its event; past lists come last. A section shows only when it has entries; there are no empty panels per section. Everyone who may create finds "New poll", "New event" and "New list" in the action bar below the header. A group without any poll, event or list shows a single group-level empty state in place of the sections.
 - Members and admins leave a group with "Leave group" in the group page header, after a confirmation. The owner cannot leave. Leaving ends the membership only; participations, claims and responses stay.
@@ -135,11 +138,13 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **Rules:**
 - Owners and admins invite by email. The app creates a shadow account if needed (F-01) and saves the person as a friend of the inviting person (F-05).
 - Until their first login, the member carries the label "Invitation pending".
-- One invite field takes an email address or a name. It suggests matching friends by name or email, and an email that matches a friend selects that friend. Text that is neither a friend nor an email address offers no invitation. Selected people appear as removable chips. The same component is used when creating a group, on the group page and in group settings.
+- One invite field takes an email address or a name. It suggests matching friends by name or email, and an email that matches a friend selects that friend. Text that is neither a friend nor an email address offers no invitation. Selected people appear as removable chips. The same component is used when creating a group, on the group page, in group settings and in the "Share" dialog of events and polls (F-26, F-27).
 - Owners and admins remove members. Admins cannot remove the owner.
 - Removing a member ends the membership only. Participations, claims and responses stay.
-- The group page header carries a "Share" button that opens a dialog. The dialog shows the invite link with "Copy". Owners and admins create one invite link per group in this dialog, copy it and share it through any messenger, and they revoke or regenerate it there. The page has no separate invite link section. Every invite link is created with "Create invite link" and turned off with "Revoke".
+- The group page header and the members section of the group settings carry a "Share" button that opens a dialog. The dialog shows the invite link with "Copy". Owners and admins create one invite link per group in this dialog, copy it and share it through any messenger, and they revoke or regenerate it there. The page has no separate invite link section. Every invite link is created with "Create invite link" and turned off with "Revoke".
 - Members without the admin role see no "Share" button, because only owners and admins manage and copy the group invite link.
+- The join pages of group, event and poll invite links share one layout: title and details beside the box to join with.
+- An unknown, revoked or replaced invite or share link (F-19) shows one page: the heading "Not found", a text saying whom to ask for a new link, and a button to the dashboard or, without a login, to the start page.
 - The join page shows the regular login (F-01): email with login link, password or passkey. A guest logs in before joining; the link has no name-only join. After a password or passkey login, an account with a verified email joins at once and lands on the group; otherwise the join page asks for the missing email step. A logged-in account with a verified email joins with one click. The member is labeled "Joined via link".
 - A person who joins through the link has the same access as any other member.
 - After revoking or regenerating, the old link shows "Not found".
@@ -154,6 +159,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - After revoking, the old link shows "Not found".
 - A member without the admin role sees no "Share" button.
 - The owner opens the "Share" dialog in the group page header, creates the link and copies it from the dialog.
+- The group settings carry the invite link for the "Share" dialog of owner and admin.
 - An account with a password or passkey logs in on the join page and lands on the group as a member.
 
 #### F-05 Friends (Secondary)
@@ -161,7 +167,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **User goal:** Avoid retyping frequent contacts for every invitation.
 
 **Rules:**
-- Every invitation saves the invited person as a friend. On the "Friends" page, the person adds friends by email and removes them.
+- Every invitation saves the invited person as a friend, also one sent from an event or poll (F-26, F-27). On the "Friends" page, the person adds friends by email and removes them.
 - Removing a friend does not change any group membership.
 
 **Acceptance criteria:**
@@ -572,6 +578,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
   6. Groups: the groups the person is a member of, the guest groups, and the card "Without groups" (F-29). A guest group is a group whose items the person reached only through an event or poll invite link (F-26, F-27). It carries a guest mark and shows only counts of the polls, events and lists the person may open; it opens the restricted group page (F-26). A person who is a member of the group sees it as a normal group. "Without groups" appears only when the person owns at least one poll, event or list without a group.
 - A collapsed section box opens from a click anywhere on the box. Controls inside it keep their own action.
 - Every section has the same structure: a title, an icon-only collapse toggle to the left of the title and, where applicable, a "Show all" link and a "Create" button.
+- On a narrow screen the "Show all" link keeps the short label "All".
+- A row wraps a long group name instead of cutting it off.
 - A section without content starts collapsed and a section with content starts expanded. A section that gains or loses content through a live update (F-21) switches to that state.
 - Every section without content shows the same empty state, modelled on the empty state of "Waiting for you": an icon, a short heading and a short text. "Waiting for you" shows a check icon, every other section the icon of its type.
 - One row per kind: polls, events and lists each have one compact row, the same on the dashboard, the "All ..." pages, the group page, "Without groups", the event page and the fixed dates of the poll page. The whole row opens the item and ends in a chevron. Past events and lists are dimmed and marked "Past".
@@ -646,9 +654,9 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 
 **Rules:**
 - The header carries a search field in the middle; on narrow screens it shows as a search icon. Cmd+K on Mac and Ctrl+K elsewhere opens and closes the palette, Esc closes it.
-- Without input, the palette shows the quick actions "New group", "New list", "Dashboard", "Settings" and "Friends". Typing filters them.
-- From two letters on, the palette also searches the titles of groups, polls, events and lists, grouped by type with a heading in this order (F-22). Each type shows at most five results. A poll carries the icon of its type, and an event its date in the short row form.
-- Results only contain records the person may open: their groups, the polls and events of those groups by the rules of F-06, F-10 and F-12, their own standalone polls and events (F-29), the events and polls reached through an invite link (F-26, F-27) with their group as guest group, and the lists by the rules of F-13.
+- Without input, the palette shows the quick actions "New group", "New poll", "New event", "New list", "All polls", "All events", "All lists", "Dashboard", "Settings" and "Friends". Typing filters them.
+- From two letters on, the palette also searches the titles of groups, polls, events and lists, grouped by type with a heading in this order (F-22). Groups cover member groups and guest groups (F-22). Each type shows at most five results. A poll carries the icon of its type, and an event its date in the short row form.
+- Results only contain records the person may open: their groups and guest groups, the polls and events of those groups by the rules of F-06, F-10 and F-12, their own standalone polls and events (F-29), the events and polls reached through an invite link (F-26, F-27) with their group as guest group, and the lists by the rules of F-13.
 - The arrow keys move through the entries and Enter opens the selected one. While searching, the palette shows a loading state; without results it says so.
 
 **Acceptance criteria:**
@@ -660,6 +668,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - With seven matching polls, the palette shows five.
 - The palette shows the headings in the order groups, polls, events, lists.
 - An own standalone poll and event appear for the organizer and for nobody else without a link.
+- A guest group reached through an event or poll link is found by its name; a group the person does not reach never appears.
+- Member and guest groups together show at most five, each group once.
 
 #### F-26 Event invite link (Secondary)
 
@@ -667,6 +677,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 
 **Rules:**
 - The event page header carries a "Share" button that opens a dialog. The dialog shows the invite link with "Copy". Organizer, owner and admins of an event create one invite link per event there, copy it, regenerate it and revoke it. The page has no separate invite link section. Other people see no "Share" button. The old link shows "Not found" after revoking or regenerating. People who already joined keep their access.
+- The "Share" dialog of an event also invites by email: the invite field of F-04 takes friends and email addresses, up to 50 at once. Every recipient gets their own login link mail (F-01); no other email type is used. The app creates a shadow account if needed and saves the person as a friend (F-05). Sending neither needs nor creates the invite link, and the mail carries no invite token. Access starts at once, without following the mail and as through the invite link: to the topmost ancestor and the shared item, without group membership. A person who withdrew from a poll is back in its audience. Someone who may open the item already gets no new access. The mailed link lands on the item and works for 30 minutes; after that, a new login link still opens it. Revoking or regenerating the invite link keeps the access. Who may manage the invite link may invite by email, at most six times per minute.
 - The link is always open. A logged-in account joins with one click. A guest joins with a name only, or logs in through the regular login (F-01): email with login link, password or passkey. A password or passkey login joins at once and lands on the event. The join page warns that a name-only account loses access at logout.
 - The hierarchy is: poll, the events fixed from it (F-09), their child events and follow-up polls (F-12), and the lists of an event. Joining through any invite link (this one or F-27, including the link of a follow-up poll or a child event) grants access to the topmost ancestor of the shared item, without group membership: a child event or follow-up poll leads to its source event, an event fixed from a poll leads to that poll, and the chain continues up to an item without a parent. The guest opens that ancestor and everything below it like a member: events fixed from a poll, child events, follow-up polls, lists, claims and attendance days, whatever their participation status.
 - The guest also keeps direct access to the shared item itself and lands on it.
@@ -691,6 +702,15 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - A link guest can accept the event but not edit it.
 - A standalone event shows "Not found" to everyone except its organizer and its link guests; a link guest opens it after joining, without edit rights.
 - An account with a password or passkey logs in on the join page and lands on the event with access.
+- A manager invites by email: every recipient gets one login link mail in their language, else the sender's, and opens the event right away without group membership. Following the mail lands on the event.
+- After the mailed login link has expired, a new login still opens the event.
+- Mailing the same person twice grants access once, and mailing a person who may already open the event grants nothing.
+- Inviting by email creates no invite link.
+- Inviting by email to a standalone item gives access to it, and to a child event or follow-up poll also to its topmost ancestor.
+- A member without the manager role, a link guest, an outsider and a guest without login cannot invite by email.
+- An invalid or repeated address or more than 50 recipients sends nothing.
+- A seventh send within a minute is refused.
+- Friend suggestions reach the "Share" dialog for managers only.
 
 #### F-27 Poll invite link (Secondary)
 
@@ -698,6 +718,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 
 **Rules:**
 - The poll page header carries a "Share" button that opens a dialog, as in F-26. Organizer, owner and admins of a poll create, copy, regenerate and revoke one invite link per poll there. Other people see no "Share" button.
+- The dialog also invites to the poll by email, by the rules of F-26: same invite field, login link mail, friend entry, access at once, limit and permission.
 - Joining follows F-26: one click when logged in, otherwise name only or the regular login (F-01) with login link, password or passkey; a password or passkey login joins at once and lands on the poll.
 - Joining grants access to the topmost ancestor of the poll by the rule of F-26 and to everything below it, whatever the guest's participation status. For a poll that is the topmost poll, its fixed events with their child events, follow-up polls and lists. For a follow-up poll it is the source event and the poll that event was fixed from, if any. The guest also keeps direct access to the poll itself and lands on it. A link guest belongs to the poll's respondents and counts in totals and the best option.
 - A link guest answers the poll but never edits, closes or fixes it, and sees the group only as the restricted group page (F-26).
@@ -716,6 +737,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - A member who withdrew from the poll and joins through its link opens the poll again.
 - A standalone poll shows "Not found" to everyone except its organizer and its link guests; a link guest opens it after joining, without edit rights.
 - An account with a password or passkey logs in on the poll's join page and lands on the poll with access.
+- A manager invites to the poll by email under the criteria of F-26: the recipient opens the poll right away, and the mailed login link lands on it.
+- A person who withdrew from the poll and is invited to it by email opens the poll again.
 
 #### F-28 All lists (Secondary)
 
@@ -899,7 +922,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - **Without groups:** virtual group page with the action bar and the person's own polls, events and lists without group (F-29).
 - **New group:** name and invitations (F-03, F-04).
 - **Group:** header action bar with "Share" (F-04), members with invite (F-04), action bar, polls, upcoming and past events, group and event lists. Link guests see a restricted version with the group name and only the items they may open, without members, settings, "Share" and create actions (F-26, F-27).
-- **Group settings:** name, option, membership requests, roles, delete (F-03, F-04).
+- **Group settings:** name, option, membership requests, members with roles and "Share", delete (F-03, F-04).
 - **Poll:** description, response grid with row order and "Mark as done", best option, "Fix date" in the answers toolbar, "Chat" button, "Share" in the header action bar (F-06, F-07, F-09, F-27).
 - **Poll edit:** the "New poll" page in edit mode with the same components: title, description, options, delete (F-08).
 - **Event:** key details, action bar, participation with one's own accept or decline, follow-up polls, child events, lists, "Share" in the header action bar, edit (F-10 to F-12, F-26).
@@ -946,7 +969,7 @@ Editing items happens in a dialog. Creating a group, a poll, an event or a list 
 - **Comment:** list, item, event or poll (exactly one, required), author (account, required), text (required), timestamp.
 - **Thread read mark:** account, thread (list, event or poll, required), last read at (timestamp). At most one per account and thread (F-20).
 - **Notification:** account, type (choice per F-23), reference, read at (date).
-- **Access grant:** account (required), event or poll (exactly one, required), joined via (link). At most one grant per account and event or poll (F-26, F-27). A join through any invite link, or a login through a list share link (F-19), creates a grant for the topmost ancestor and one for the shared item itself. Events and polls carry an optional invite link.
+- **Access grant:** account (required), event or poll (exactly one, required), joined via (link). At most one grant per account and event or poll (F-26, F-27). A join through any invite link, an email invite from the "Share" dialog, or a login through a list share link (F-19), creates a grant for the topmost ancestor and one for the shared item itself. Events and polls carry an optional invite link.
 
 Groups, lists, items, polls, events and custom fields appear in URLs with random identifiers instead of sequential numbers, so nobody finds other people's content by trying numbers.
 

@@ -89,19 +89,14 @@ defineExpose({ focusBell: () => bell.value?.focus() });
                     :items="menuItems"
                 />
                 <template v-if="!isApp">
-                    <Button
-                        v-if="user"
-                        as-child
-                        size="lg"
-                        class="rounded-full px-4"
-                    >
+                    <Button v-if="user" as-child size="lg" class="px-4">
                         <Link
                             :href="dashboard().url"
                             class="text-primary-fg hover:text-primary-fg no-underline"
                             >{{ t('nav.dashboard') }}</Link
                         >
                     </Button>
-                    <Button v-else as-child size="lg" class="rounded-full px-4">
+                    <Button v-else as-child size="lg" class="px-4">
                         <Link
                             :href="login().url"
                             class="text-primary-fg hover:text-primary-fg no-underline"

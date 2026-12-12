@@ -223,6 +223,7 @@ permissions: App.Data.EventPermissionsData,
 invite_link: App.Data.EntityInviteLinkData | null,
 role_max_length: number,
 is_own_standalone: boolean,
+friends: App.Data.InviteFriendData[],
 };
 export type EventSummaryData = {
 slug: string,
@@ -302,6 +303,7 @@ membership_requests: App.Data.GroupMembershipRequestData[],
 poll_count: number,
 event_count: number,
 list_count: number,
+invite_link: App.Data.GroupInviteLinkData | null,
 };
 export type GroupSettingsPermissionsData = {
 can_rename: boolean,
@@ -472,6 +474,7 @@ note_max_length: number,
 event_title_max_length: number,
 role_max_length: number,
 is_own_standalone: boolean,
+friends: App.Data.InviteFriendData[],
 };
 export type PollsFiltersData = {
 unanswered: boolean,

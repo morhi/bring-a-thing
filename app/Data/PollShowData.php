@@ -24,6 +24,7 @@ class PollShowData extends Data
      * @param  array<int, string>  $best_option_slugs
      * @param  array<int, DashboardEventData>  $fixed_events
      * @param  array<int, CommentData>  $comments
+     * @param  array<int, InviteFriendData>  $friends
      */
     public function __construct(
         public PollData $poll,
@@ -43,6 +44,7 @@ class PollShowData extends Data
         public int $event_title_max_length,
         public int $role_max_length,
         public bool $is_own_standalone,
+        public array $friends,
     ) {}
 
     /**
@@ -61,7 +63,8 @@ class PollShowData extends Data
      * show_no_counts is set when no answers decided between options tied on
      * yes, so the grid explains the best option (F-06). Guests with a grant
      * (F-26, F-27) belong to the audience; invite_link is only set for
-     * editors (F-27). comments is the poll's own thread, which everyone who
+     * editors (F-27), who also get their friends as suggestions for mailing
+     * it. comments is the poll's own thread, which everyone who
      * sees the poll may read (F-20); unread_count is the number of comments
      * by others since the viewer last opened it, all of them if never (F-20).
      * note_max_length caps the notes on options, which every respondent row
@@ -127,6 +130,7 @@ class PollShowData extends Data
             event_title_max_length: Event::TITLE_MAX_LENGTH,
             role_max_length: PersonRole::MAX_LENGTH,
             is_own_standalone: $poll->group_id === null && $poll->event_id === null && $poll->organizer_id === $user->id,
+            friends: $permissions->can_manage_invite_link ? InviteFriendData::listFor($user) : [],
         );
     }
 

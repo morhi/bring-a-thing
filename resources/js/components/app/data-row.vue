@@ -54,7 +54,7 @@ withDefaults(
                 class="text-fg-muted mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 text-sm [grid-area:meta] @[34rem]:grid @[34rem]:grid-cols-[minmax(4.5rem,1fr)_auto_auto] @[34rem]:gap-x-0 @[72rem]:contents"
             >
                 <span
-                    class="min-w-0 basis-full truncate @[34rem]:pr-3 @[72rem]:pr-0 @[72rem]:break-words @[72rem]:whitespace-normal @[72rem]:[grid-area:context]"
+                    class="min-w-0 basis-full break-words @[34rem]:pr-3 @[72rem]:pr-0 @[72rem]:[grid-area:context]"
                 >
                     <slot name="context" />
                 </span>

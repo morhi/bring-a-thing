@@ -25,6 +25,7 @@ import ChoiceGroup from '@/components/app/choice-group.vue';
 import type { ChoiceOption } from '@/components/app/choice-group.vue';
 import FormField from '@/components/app/form-field.vue';
 import LinkPanel from '@/components/app/link-panel.vue';
+import SectionBox from '@/components/app/section-box.vue';
 import UserAvatar from '@/components/app/user-avatar.vue';
 import {
     AlertDialog,
@@ -114,10 +115,8 @@ const filteredTimezones = computed(() => {
 
 const inputClass =
     'bg-control border-control-border hover:border-fg-soft focus-visible:border-primary-ring placeholder:text-fg-soft h-(--control-height) max-w-(--field-max-width) rounded-(--control-radius) px-3.5 text-[15px]';
-const sectionClass =
-    'grid gap-4 min-[720px]:grid-cols-[260px_minmax(0,1fr)] min-[720px]:items-start min-[720px]:gap-8';
-const cardClass =
-    'box flex min-w-0 flex-col gap-(--space-stack) p-(--card-padding) shadow-(--box-shadow)';
+const bodyClass = 'flex min-w-0 flex-col gap-(--space-stack)';
+const buttonClass = 'h-(--control-height) px-4';
 
 function saveProfile(): void {
     profileForm.patch(updateProfile.url(), { preserveScroll: true });
@@ -215,7 +214,7 @@ function logOut(): void {
 <template>
     <Head :title="t('settings.title')" />
 
-    <div class="flex flex-col gap-10 min-[720px]:gap-14">
+    <div class="flex flex-col gap-10">
         <header class="flex flex-col gap-2.5">
             <Link
                 :href="dashboard().url"
@@ -228,21 +227,16 @@ function logOut(): void {
             <p class="text-fg-muted max-w-[60ch]">{{ t('settings.lede') }}</p>
         </header>
 
-        <section
-            :class="sectionClass"
-            aria-labelledby="settings-account-title"
+        <SectionBox
+            id="settings-account-title"
+            :title="t('settings.account')"
             data-feature="F-02"
         >
-            <div class="flex min-w-0 flex-col gap-1.5">
-                <h2 id="settings-account-title" class="text-h2">
-                    {{ t('settings.account') }}
-                </h2>
-                <p class="text-fg-muted text-[15px]">
-                    {{ t('settings.account.text') }}
-                </p>
-            </div>
+            <p class="text-fg-muted max-w-[60ch] text-[15px]">
+                {{ t('settings.account.text') }}
+            </p>
 
-            <div :class="cardClass">
+            <div :class="bodyClass">
                 <div class="flex items-center gap-3.5 pb-1">
                     <UserAvatar
                         :name="settings.name"
@@ -289,7 +283,7 @@ function logOut(): void {
                         <Button
                             type="submit"
                             size="lg"
-                            class="rounded-full px-4"
+                            :class="buttonClass"
                             :disabled="profileForm.processing"
                         >
                             {{ t('settings.save') }}
@@ -378,7 +372,7 @@ function logOut(): void {
                         <Button
                             type="submit"
                             size="lg"
-                            class="rounded-full px-4"
+                            :class="buttonClass"
                             :disabled="emailForm.processing"
                         >
                             <MailIcon aria-hidden="true" />
@@ -387,27 +381,22 @@ function logOut(): void {
                     </div>
                 </form>
             </div>
-        </section>
+        </SectionBox>
 
-        <section
-            :class="sectionClass"
-            aria-labelledby="settings-password-title"
+        <SectionBox
+            id="settings-password-title"
+            :title="t('settings.password')"
             data-feature="F-02"
         >
-            <div class="flex min-w-0 flex-col gap-1.5">
-                <h2 id="settings-password-title" class="text-h2">
-                    {{ t('settings.password') }}
-                </h2>
-                <p class="text-fg-muted text-[15px]">
-                    {{
-                        settings.has_password
-                            ? t('settings.password.textSet')
-                            : t('settings.password.textNone')
-                    }}
-                </p>
-            </div>
+            <p class="text-fg-muted max-w-[60ch] text-[15px]">
+                {{
+                    settings.has_password
+                        ? t('settings.password.textSet')
+                        : t('settings.password.textNone')
+                }}
+            </p>
 
-            <form :class="cardClass" novalidate @submit.prevent="savePassword">
+            <form :class="bodyClass" novalidate @submit.prevent="savePassword">
                 <FormField
                     v-if="settings.has_password"
                     :label="t('settings.password.current')"
@@ -474,7 +463,7 @@ function logOut(): void {
                         type="submit"
                         variant="secondary"
                         size="lg"
-                        class="rounded-full px-4"
+                        :class="buttonClass"
                         :disabled="passwordForm.processing"
                     >
                         {{
@@ -485,23 +474,18 @@ function logOut(): void {
                     </Button>
                 </div>
             </form>
-        </section>
+        </SectionBox>
 
-        <section
-            :class="sectionClass"
-            aria-labelledby="settings-passkeys-title"
+        <SectionBox
+            id="settings-passkeys-title"
+            :title="t('settings.passkeys')"
             data-feature="F-02"
         >
-            <div class="flex min-w-0 flex-col gap-1.5">
-                <h2 id="settings-passkeys-title" class="text-h2">
-                    {{ t('settings.passkeys') }}
-                </h2>
-                <p class="text-fg-muted text-[15px]">
-                    {{ t('settings.passkeys.text') }}
-                </p>
-            </div>
+            <p class="text-fg-muted max-w-[60ch] text-[15px]">
+                {{ t('settings.passkeys.text') }}
+            </p>
 
-            <div :class="cardClass">
+            <div :class="bodyClass">
                 <p
                     v-if="settings.passkeys.length === 0"
                     class="text-fg-muted text-[15px]"
@@ -592,7 +576,7 @@ function logOut(): void {
                             type="submit"
                             variant="secondary"
                             size="lg"
-                            class="rounded-full px-4"
+                            :class="buttonClass"
                             :disabled="savingPasskey"
                         >
                             <KeyRoundIcon aria-hidden="true" />
@@ -601,21 +585,16 @@ function logOut(): void {
                     </div>
                 </form>
             </div>
-        </section>
+        </SectionBox>
 
-        <section
-            :class="sectionClass"
-            aria-labelledby="settings-calendar-title"
+        <SectionBox
+            id="settings-calendar-title"
+            :title="t('settings.calendar')"
             data-feature="F-34"
         >
-            <div class="flex min-w-0 flex-col gap-1.5">
-                <h2 id="settings-calendar-title" class="text-h2">
-                    {{ t('settings.calendar') }}
-                </h2>
-                <p class="text-fg-muted text-[15px]">
-                    {{ t('settings.calendar.text') }}
-                </p>
-            </div>
+            <p class="text-fg-muted max-w-[60ch] text-[15px]">
+                {{ t('settings.calendar.text') }}
+            </p>
 
             <LinkPanel
                 id="settings-calendar"
@@ -648,23 +627,18 @@ function logOut(): void {
                     </Button>
                 </template>
             </LinkPanel>
-        </section>
+        </SectionBox>
 
-        <section
-            :class="sectionClass"
-            aria-labelledby="settings-language-title"
+        <SectionBox
+            id="settings-language-title"
+            :title="t('settings.language')"
             data-feature="F-24"
         >
-            <div class="flex min-w-0 flex-col gap-1.5">
-                <h2 id="settings-language-title" class="text-h2">
-                    {{ t('settings.language') }}
-                </h2>
-                <p class="text-fg-muted text-[15px]">
-                    {{ t('settings.language.text') }}
-                </p>
-            </div>
+            <p class="text-fg-muted max-w-[60ch] text-[15px]">
+                {{ t('settings.language.text') }}
+            </p>
 
-            <div :class="cardClass">
+            <div :class="bodyClass">
                 <FormField
                     :label="t('settings.language.label')"
                     control="settings-language"
@@ -679,23 +653,18 @@ function logOut(): void {
                     />
                 </FormField>
             </div>
-        </section>
+        </SectionBox>
 
-        <section
-            :class="sectionClass"
-            aria-labelledby="settings-timezone-title"
+        <SectionBox
+            id="settings-timezone-title"
+            :title="t('settings.timezone')"
             data-feature="F-02"
         >
-            <div class="flex min-w-0 flex-col gap-1.5">
-                <h2 id="settings-timezone-title" class="text-h2">
-                    {{ t('settings.timezone') }}
-                </h2>
-                <p class="text-fg-muted text-[15px]">
-                    {{ t('settings.timezone.text') }}
-                </p>
-            </div>
+            <p class="text-fg-muted max-w-[60ch] text-[15px]">
+                {{ t('settings.timezone.text') }}
+            </p>
 
-            <form :class="cardClass" novalidate @submit.prevent="saveTimezone">
+            <form :class="bodyClass" novalidate @submit.prevent="saveTimezone">
                 <FormField
                     :label="t('settings.timezone.search')"
                     control="settings-timezone-search"
@@ -744,7 +713,7 @@ function logOut(): void {
                     <Button
                         type="submit"
                         size="lg"
-                        class="rounded-full px-4"
+                        :class="buttonClass"
                         :disabled="
                             timezoneForm.processing ||
                             timezoneForm.timezone === ''
@@ -754,29 +723,24 @@ function logOut(): void {
                     </Button>
                 </div>
             </form>
-        </section>
+        </SectionBox>
 
-        <section
-            :class="sectionClass"
-            aria-labelledby="settings-logout-title"
+        <SectionBox
+            id="settings-logout-title"
+            :title="t('settings.logout')"
             data-feature="F-02"
         >
-            <div class="flex min-w-0 flex-col gap-1.5">
-                <h2 id="settings-logout-title" class="text-h2">
-                    {{ t('settings.logout') }}
-                </h2>
-                <p class="text-fg-muted text-[15px]">
-                    {{ t('settings.logout.text') }}
-                </p>
-            </div>
+            <p class="text-fg-muted max-w-[60ch] text-[15px]">
+                {{ t('settings.logout.text') }}
+            </p>
 
-            <div :class="cardClass">
+            <div :class="bodyClass">
                 <div>
                     <Button
                         type="button"
                         variant="secondary"
                         size="lg"
-                        class="rounded-full px-4"
+                        :class="buttonClass"
                         @click="logOut"
                     >
                         <LogOutIcon aria-hidden="true" />
@@ -784,7 +748,7 @@ function logOut(): void {
                     </Button>
                 </div>
             </div>
-        </section>
+        </SectionBox>
 
         <AlertDialog v-model:open="removeOpen">
             <AlertDialogContent>

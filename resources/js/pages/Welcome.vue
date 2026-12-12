@@ -351,7 +351,11 @@ const miniClass =
                             })
                         }}
                     </p>
-                    <Button as-child size="lg" class="h-11 w-full rounded-full">
+                    <Button
+                        as-child
+                        size="lg"
+                        class="h-(--control-height) w-full"
+                    >
                         <Link
                             :href="dashboard().url"
                             class="text-primary-fg hover:text-primary-fg no-underline"

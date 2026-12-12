@@ -34,6 +34,7 @@ import {
 import {
     destroy as revokeInviteLink,
     regenerate as regenerateInviteLink,
+    send as sendInviteLink,
     store as storeInviteLink,
 } from '@/actions/App/Http/Controllers/EventInviteLinkController';
 import { show as showGroup } from '@/actions/App/Http/Controllers/GroupController';
@@ -495,6 +496,10 @@ const emptyText = computed(() => {
                                   .url,
                               revokeUrl: revokeInviteLink(event.slug).url,
                               hint: t('entityLink.eventHint'),
+                              invite: {
+                                  url: sendInviteLink(event.slug).url,
+                                  friends: page.friends,
+                              },
                               feature: 'F-26',
                           }
                         : null
