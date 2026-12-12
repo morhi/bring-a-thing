@@ -5,10 +5,9 @@ import { toast } from 'vue-sonner';
 import { show as showEvent } from '@/actions/App/Http/Controllers/EventController';
 import { store as storeFollowUpPoll } from '@/actions/App/Http/Controllers/EventFollowUpPollController';
 import { show as showGroup } from '@/actions/App/Http/Controllers/GroupController';
+import { index as pollsIndex } from '@/actions/App/Http/Controllers/PollsController';
 import {
-    close as closePoll,
     destroy as destroyPoll,
-    reopen as reopenPoll,
     show as showPoll,
     store as storePoll,
     storeAny as storeAnyPoll,
@@ -173,47 +172,28 @@ const subtitle = computed(() => {
 
 // Cancel and back return to where the page was opened from
 const back = computed(() => {
-    if (poll.value) {
-        return { href: showPoll(poll.value.slug).url, name: poll.value.title };
-    }
+    const parent = poll.value ?? sourceEvent.value;
 
-    if (sourceEvent.value) {
+    if (parent) {
         return {
-            href: showEvent(sourceEvent.value.slug).url,
-            name: sourceEvent.value.title,
+            href: (poll.value ? showPoll : showEvent)(parent.slug).url,
+            label: t('nav.backTo', { name: parent.title }),
         };
     }
 
+    if (props.form.from_all) {
+        return { href: pollsIndex().url, label: t('nav.backToAllPolls') };
+    }
+
     if (groupChoices.value || !props.form.group_slug) {
-        return { href: dashboard().url, name: null };
+        return { href: dashboard().url, label: t('nav.backToDashboard') };
     }
 
     return {
         href: showGroup(props.form.group_slug).url,
-        name: props.form.group_name,
+        label: t('nav.backTo', { name: props.form.group_name ?? '' }),
     };
 });
-
-const status = computed(() => {
-    if (!closed.value) {
-        return { label: t('group.polls.open'), variant: 'default' as const };
-    }
-
-    if (poll.value?.options.some((option) => option.is_fixed)) {
-        return { label: t('group.polls.fixed'), variant: 'secondary' as const };
-    }
-
-    return { label: t('group.polls.closed'), variant: 'outline' as const };
-});
-
-// A date finder closes by fixing dates, unless it already has a fixed option (F-08, F-09)
-const canClose = computed(
-    () =>
-        !!poll.value &&
-        !closed.value &&
-        (poll.value.type === 'attendance' ||
-            poll.value.options.some((option) => option.is_fixed)),
-);
 
 const optionsHint = computed(() => {
     if (closed.value) {
@@ -391,24 +371,6 @@ function showRequestError(errors: Record<string, string>): void {
     toast.error(Object.values(errors)[0] ?? t('group.requestFailed'));
 }
 
-// Closing and reopening keep the unsaved title; the option rows follow the reloaded poll
-function changeStatus(current: App.Data.PollData, reopen: boolean): void {
-    const visit = {
-        preserveScroll: true,
-        preserveState: true,
-        onError: showRequestError,
-        onSuccess: () => (options.value = draftsOf(props.form.poll)),
-    };
-
-    if (reopen) {
-        router.delete(reopenPoll(current.slug).url, visit);
-
-        return;
-    }
-
-    router.post(closePoll(current.slug).url, {}, visit);
-}
-
 const totalAnswers = computed(() =>
     (poll.value?.options ?? []).reduce(
         (sum, option) =>
@@ -434,11 +396,7 @@ const inputClass =
         :title="pageTitle"
         :subtitle="subtitle"
         :back-href="back.href"
-        :back-label="
-            back.name === null
-                ? t('nav.backToDashboard')
-                : t('nav.backTo', { name: back.name })
-        "
+        :back-label="back.label"
     >
         <form
             id="poll-form"
@@ -618,37 +576,6 @@ const inputClass =
                     </span>
                 </div>
             </div>
-
-            <FormField
-                v-if="poll"
-                :label="t('poll.edit.status')"
-                control="poll-status"
-                group
-                data-feature="F-08"
-            >
-                <div class="flex flex-wrap items-center gap-2.5">
-                    <Badge :variant="status.variant">{{ status.label }}</Badge>
-                    <Button
-                        v-if="closed"
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        @click="changeStatus(poll, true)"
-                        >{{ t('poll.actions.reopen') }}</Button
-                    >
-                    <Button
-                        v-else-if="canClose"
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        @click="changeStatus(poll, false)"
-                        >{{ t('poll.actions.close') }}</Button
-                    >
-                    <span v-else class="text-fg-muted text-sm">{{
-                        t('poll.edit.closesByFixing')
-                    }}</span>
-                </div>
-            </FormField>
 
             <FormField
                 v-if="!closed"

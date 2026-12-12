@@ -214,3 +214,34 @@ it('forbids a non-owner from duplicating the roster', function () {
 
     $response->assertForbidden();
 });
+
+it('F-13: an event list names its event only to who may open it', function (bool $mayOpen) {
+    [$group, $owner] = dashboardGroup();
+    $listOwner = User::factory()->create();
+    $event = dashboardEvent($group, $owner, null, null, ['title' => 'Hidden event']);
+    // A list owner keeps the list after losing access to its event
+    $roster = dashboardList($listOwner, ['event_id' => $event->id]);
+
+    if ($mayOpen) {
+        grantOn($event, $listOwner);
+    }
+
+    $response = $this->actingAs($listOwner)->get(route('rosters.show', $roster))->assertOk();
+    $response->assertInertia(fn ($page) => $page
+        ->where('page.permissions.can_view_event', $mayOpen)
+        ->where('page.roster.placement', 'event'));
+
+    expect($response->inertiaProps('page.roster.event.slug'))->toBe($mayOpen ? $event->slug : null)
+        ->and(str_contains(json_encode($response->inertiaProps()), 'Hidden event'))->toBe($mayOpen);
+})->with([
+    'may open the event' => [true],
+    'may not open the event' => [false],
+]);
+
+it('F-13: deleting an event list whose event the person may not open skips the event', function () {
+    [$group, $owner] = dashboardGroup();
+    $listOwner = User::factory()->create();
+    $roster = dashboardList($listOwner, ['event_id' => dashboardEvent($group, $owner)->id]);
+
+    $this->actingAs($listOwner)->delete(route('rosters.destroy', $roster))->assertRedirect(route('dashboard'));
+});

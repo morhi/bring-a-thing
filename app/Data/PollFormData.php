@@ -29,6 +29,7 @@ class PollFormData extends Data
         public string $default_slot_start,
         public string $default_slot_end,
         public ?array $groups = null,
+        public bool $from_all = false,
     ) {}
 
     /**
@@ -40,24 +41,16 @@ class PollFormData extends Data
      * server date, before which the option calendar takes no options.
      * A standalone poll has no group: group_slug and group_name are null (F-29).
      */
-    public static function forGroup(?Group $group, ?Poll $poll = null): self
+    public static function forGroup(?Group $group, ?Poll $poll = null, ?User $user = null): self
     {
-        if ($poll?->event !== null) {
-            return new self(
-                ...self::calendarDefaults(),
-                group_slug: $group?->slug,
-                group_name: $group?->name,
-                source_event: EventSummaryData::fromEvent($poll->event),
-                poll: PollData::fromPoll($poll),
-            );
-        }
+        $data = $poll && $user ? PollData::fromPoll($poll, $user) : null;
 
         return new self(
             ...self::calendarDefaults(),
             group_slug: $group?->slug,
             group_name: $group?->name,
-            source_event: null,
-            poll: $poll ? PollData::fromPoll($poll) : null,
+            source_event: $data?->source_event,
+            poll: $data,
         );
     }
 
@@ -67,8 +60,9 @@ class PollFormData extends Data
      * Creating is allowed in every group the user is a member of, the same
      * set as the group page's create buttons, or standalone without a group;
      * the form posts to polls.store-any with an optional group_id.
+     * from_all returns back and cancel to "All polls" (F-31).
      */
-    public static function forCreate(User $user): self
+    public static function forCreate(User $user, bool $fromAll = false): self
     {
         return new self(
             ...self::calendarDefaults(),
@@ -77,6 +71,7 @@ class PollFormData extends Data
             source_event: null,
             poll: null,
             groups: RosterParentData::forGroups($user),
+            from_all: $fromAll,
         );
     }
 

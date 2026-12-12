@@ -10,6 +10,7 @@ import {
 } from '@/actions/App/Http/Controllers/CustomFieldController';
 import { show as showEvent } from '@/actions/App/Http/Controllers/EventController';
 import { show as showGroup } from '@/actions/App/Http/Controllers/GroupController';
+import { index as listsIndex } from '@/actions/App/Http/Controllers/ListsController';
 import {
     destroy as destroyRoster,
     duplicate as duplicateRoster,
@@ -137,6 +138,13 @@ const back = computed(() => {
         return {
             href: showGroup(props.form.group.slug).url,
             label: t('list.back.group', { group: props.form.group.title }),
+        };
+    }
+
+    if (props.form.from_all) {
+        return {
+            href: listsIndex().url,
+            label: t('nav.backToAllLists'),
         };
     }
 

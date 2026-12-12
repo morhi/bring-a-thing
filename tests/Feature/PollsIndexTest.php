@@ -151,3 +151,17 @@ it('F-31: rows carry the answer deadline when one is set', function () {
         ->where('polls.0.answer_deadline', '2026-12-20T17:00:00Z')
         ->where('polls.1.answer_deadline', null));
 });
+
+it('F-22: a follow-up poll row on the dashboard and on "All polls" names its event', function (string $route) {
+    [, $owner, $event, $accepted] = followUpGroup();
+    [$followUp] = followUpPoll($event, $owner);
+    $topLevel = dashboardPoll($event->group, $owner, 1);
+
+    $rows = collect($this->actingAs($accepted)->get(route($route))->assertOk()->inertiaProps('polls'))->keyBy('slug');
+
+    expect($rows[$followUp->slug]['source_event'])->toBe(['slug' => $event->slug, 'title' => $event->title])
+        ->and($rows[$topLevel->slug]['source_event'])->toBeNull();
+})->with([
+    'dashboard' => ['dashboard'],
+    'all polls' => ['polls.index'],
+]);

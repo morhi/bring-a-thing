@@ -20,6 +20,7 @@ class EventPermissionsData extends Data
         public bool $can_create_list,
         public bool $can_manage_invite_link,
         public bool $can_view_group,
+        public bool $can_view_parent,
         public bool $can_withdraw,
         public bool $can_manage_roles,
     ) {}
@@ -34,6 +35,7 @@ class EventPermissionsData extends Data
      * can_manage_invite_link shows the Share button to managers (F-26).
      * can_view_group is also true for guests who reach the event through a
      * grant; they open the restricted group page (F-26, F-27).
+     * can_view_parent makes the parent of a sub-event the target of back link and redirects (F-10).
      * can_withdraw shows "Withdraw" (F-11).
      * can_manage_roles lets the viewer set other people's roles; it follows the topmost ancestor (F-35).
      */
@@ -49,6 +51,7 @@ class EventPermissionsData extends Data
             can_create_list: $user->can('createForEvent', [Roster::class, $event]),
             can_manage_invite_link: $user->can('manageInviteLink', $event),
             can_view_group: $event->group !== null && $user->can('view', $event->group),
+            can_view_parent: $event->parentEvent !== null && $user->can('view', $event->parentEvent),
             can_withdraw: $user->can('withdraw', $event),
             can_manage_roles: $user->can('update', app(ResolveTopmostAncestor::class)->handle($event)),
         );

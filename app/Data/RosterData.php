@@ -32,7 +32,9 @@ class RosterData extends Data
      *
      * A list is standalone, belongs to a group or belongs to an event. The
      * share link only reaches whoever manages the list (F-19). The id names
-     * the list's broadcast channel (F-21).
+     * the list's broadcast channel (F-21). event is null when the viewer may
+     * not open it, so its title never reaches them; placement still says that
+     * it is an event list (F-26).
      */
     public static function forUser(Roster $roster, User $user): self
     {
@@ -47,7 +49,7 @@ class RosterData extends Data
             is_past: $roster->isPast(),
             placement: self::placementOf($roster),
             group: $roster->group ? new RosterParentData($roster->group->id, $roster->group->slug, $roster->group->name) : null,
-            event: $roster->event ? new RosterParentData($roster->event->id, $roster->event->slug, $roster->event->title) : null,
+            event: $roster->event && $user->can('view', $roster->event) ? new RosterParentData($roster->event->id, $roster->event->slug, $roster->event->title) : null,
             owner_id: $roster->owner_id,
             owner_name: $roster->owner?->name,
             members_can_add_items: $roster->members_can_add_items,

@@ -4,64 +4,10 @@ use App\Enums\GroupRole;
 use App\Enums\ParticipationStatus;
 use App\Enums\PollResponseStatus;
 use App\Models\Event;
-use App\Models\Group;
 use App\Models\Poll;
 use App\Models\PollOption;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
-
-/**
- * Create a group whose owner organizes an event with one accepted, one pending and one uninvolved member.
- *
- * @return array{0: Group, 1: User, 2: Event, 3: User, 4: User, 5: User}
- */
-function followUpGroup(): array
-{
-    $owner = User::factory()->create();
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-    $group->addMember($owner, GroupRole::Owner, now());
-
-    [$accepted, $pending, $uninvolved] = User::factory()->count(3)->create()->all();
-
-    foreach ([$accepted, $pending, $uninvolved] as $member) {
-        $group->addMember($member, GroupRole::Member, now());
-    }
-
-    $event = Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id]);
-    $event->participations()->create(['user_id' => $owner->id, 'status' => ParticipationStatus::Accepted]);
-    $event->participations()->create(['user_id' => $accepted->id, 'status' => ParticipationStatus::Accepted]);
-    $event->participations()->create(['user_id' => $pending->id, 'status' => ParticipationStatus::Pending]);
-
-    return [$group, $owner, $event, $accepted, $pending, $uninvolved];
-}
-
-/**
- * Valid input for a date finder follow-up poll with two days.
- *
- * @return array<string, mixed>
- */
-function followUpPollInput(): array
-{
-    return [
-        'title' => 'Rehearsal',
-        'type' => 'date_finder',
-        'granularity' => 'day',
-        'options' => [['date' => '2027-05-03'], ['date' => '2027-05-04']],
-    ];
-}
-
-/**
- * Create a follow-up poll on the event, organized by the given user, with one option.
- *
- * @return array{0: Poll, 1: PollOption}
- */
-function followUpPoll(Event $event, User $organizer): array
-{
-    $poll = Poll::factory()->create(['group_id' => $event->group_id, 'organizer_id' => $organizer->id, 'event_id' => $event->id]);
-    $option = PollOption::factory()->create(['poll_id' => $poll->id]);
-
-    return [$poll, $option];
-}
 
 it('F-12: an accepted participant creates a follow-up poll within the event', function () {
     [, , $event, $accepted] = followUpGroup();
@@ -265,4 +211,38 @@ it('F-12: a follow-up poll organizer who left the group no longer sees the poll'
     expect($poll->fresh()->includesMember($accepted))->toBeFalse();
     expect(Poll::query()->visibleTo($accepted)->exists())->toBeFalse();
     $this->actingAs($accepted)->get(route('polls.show', $poll))->assertNotFound();
+});
+
+it('F-12: the follow-up poll page carries its parent event', function () {
+    [, $owner, $event, $accepted] = followUpGroup();
+    [$poll] = followUpPoll($event, $owner);
+
+    $this->actingAs($accepted)->get(route('polls.show', $poll))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('page.poll.source_event.slug', $event->slug)
+        ->where('page.poll.source_event.title', $event->title)
+        ->where('page.poll.source_event.date', $event->date?->format('Y-m-d'))
+        ->where('page.permissions.can_view_source_event', true));
+});
+
+it('F-12: a follow-up poll names no source event to who may not open it', function () {
+    [, $owner, $event] = followUpGroup();
+    $event->update(['title' => 'Hidden source']);
+    [$poll] = followUpPoll($event, $owner);
+    $guest = User::factory()->create();
+    // A join through the poll's link also grants the source event (F-26), so this state is built directly
+    grantOn($poll, $guest);
+
+    $response = $this->actingAs($guest)->get(route('polls.show', $poll))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('page.permissions.can_view_source_event', false)
+        ->where('page.poll.source_event', null));
+
+    expect(json_encode($response->inertiaProps()))->not->toContain('Hidden source')->not->toContain($event->slug);
+});
+
+it('F-12: deleting a follow-up poll whose source event the person may not open skips the event', function () {
+    [$organizer, $pollOrganizer] = User::factory()->count(2)->create()->all();
+    $event = dashboardEvent(null, $organizer);
+    $poll = dashboardPoll(null, $pollOrganizer, 1, attributes: ['event_id' => $event->id]);
+
+    $this->actingAs($pollOrganizer)->delete(route('polls.destroy', $poll))->assertRedirect(route('dashboard'));
 });

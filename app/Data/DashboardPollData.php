@@ -18,13 +18,15 @@ class DashboardPollData extends Data
         public int $total,
         public bool $is_closed,
         public ?string $answer_deadline,
+        public ?EventLinkData $source_event,
     ) {}
 
     /**
      * Build a poll row with the person's own answer status (F-22, F-29).
      *
      * Expects the group, the person's own responses on the options and their events to be
-     * loaded. While the poll is open only unfixed options count, since fixed ones are locked (F-09). A poll without options counts as not answered; group_name is
+     * loaded, and the source event limited to what the person may open, so a row never names a
+     * hidden one (F-12). While the poll is open only unfixed options count, since fixed ones are locked (F-09). A poll without options counts as not answered; group_name is
      * null for a standalone poll. answer_deadline is a UTC instant, shown in the viewer's zone (F-08).
      */
     public static function fromPoll(Poll $poll): self
@@ -42,6 +44,7 @@ class DashboardPollData extends Data
             total: $total,
             is_closed: $poll->closed_at !== null,
             answer_deadline: WallClock::iso($poll->answer_deadline),
+            source_event: $poll->event ? new EventLinkData($poll->event->slug, $poll->event->title) : null,
         );
     }
 

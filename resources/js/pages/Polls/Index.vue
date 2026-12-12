@@ -82,7 +82,9 @@ function setFilter(key: keyof App.Data.PollsFiltersData, value: boolean): void {
                     </p>
                 </div>
                 <Button as-child variant="outline">
-                    <Link :href="createPoll().url" class="no-underline"
+                    <Link
+                        :href="createPoll({ query: { from: 'all' } }).url"
+                        class="no-underline"
                         ><Plus aria-hidden="true" /> {{ t('polls.new') }}</Link
                     >
                 </Button>

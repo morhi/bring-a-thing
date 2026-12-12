@@ -18,6 +18,7 @@ class PollPermissionsData extends Data
         public bool $can_reopen,
         public bool $can_manage_invite_link,
         public bool $can_view_group,
+        public bool $can_view_source_event,
         public bool $can_withdraw,
         public bool $can_edit_answers,
         public bool $can_reorder,
@@ -33,7 +34,9 @@ class PollPermissionsData extends Data
      * poll closed by its deadline (F-08). can_manage_invite_link shows
      * the invite link card to editors (F-27); can_view_group is also true
      * for guests who reach the poll through a grant, who open the
-     * restricted group page (F-26, F-27). can_withdraw shows "Withdraw" (F-08).
+     * restricted group page (F-26, F-27). can_view_source_event makes the source
+     * event of a follow-up poll the parent to link and return to (F-12).
+     * can_withdraw shows "Withdraw" (F-08).
      * can_edit_answers offers "Edit answers" in the table (F-06).
      * can_reorder shows the drag handles, also on a closed poll (F-06).
      * can_manage_roles lets the viewer set other people's roles; it follows the topmost ancestor (F-35).
@@ -52,6 +55,7 @@ class PollPermissionsData extends Data
             can_reopen: ! $isOpen && $canEdit,
             can_manage_invite_link: $user->can('manageInviteLink', $poll),
             can_view_group: $poll->group !== null && $user->can('view', $poll->group),
+            can_view_source_event: $poll->event !== null && $user->can('view', $poll->event),
             can_withdraw: $user->can('withdraw', $poll),
             can_edit_answers: $user->can('editAnswers', $poll),
             can_reorder: $canEdit,

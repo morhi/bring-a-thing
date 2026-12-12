@@ -55,7 +55,7 @@ class PollController extends Controller
     public function createWithoutGroup(Request $request): Response
     {
         return Inertia::render('Polls/Create', [
-            'form' => PollFormData::forCreate($request->user()),
+            'form' => PollFormData::forCreate($request->user(), $request->query('from') === 'all'),
         ]);
     }
 
@@ -122,12 +122,12 @@ class PollController extends Controller
     /**
      * Show the "New poll" page in edit mode to organizer, owner and admins (F-08).
      */
-    public function edit(Poll $poll): Response
+    public function edit(Request $request, Poll $poll): Response
     {
         $this->authorize('update', $poll);
 
         return Inertia::render('Polls/Create', [
-            'form' => PollFormData::forGroup($poll->group, $poll),
+            'form' => PollFormData::forGroup($poll->group, $poll, $request->user()),
         ]);
     }
 
@@ -219,11 +219,11 @@ class PollController extends Controller
     }
 
     /**
-     * Delete the poll, its options, and every response on them; a follow-up poll returns to its event.
+     * Delete the poll, its options, and every response on them; a follow-up poll returns to its event, if the person may open it.
      *
      * A standalone poll returns to the dashboard, since it has no group page (F-29).
      */
-    public function destroy(Poll $poll): RedirectResponse
+    public function destroy(Request $request, Poll $poll): RedirectResponse
     {
         $this->authorize('delete', $poll);
 
@@ -237,7 +237,9 @@ class PollController extends Controller
 
         if ($event !== null) {
             EventUpdated::dispatch($event->id);
+        }
 
+        if ($event !== null && $request->user()->can('view', $event)) {
             return to_route('events.show', $event)->with('success', __('ui.poll.settings.deleted'));
         }
 

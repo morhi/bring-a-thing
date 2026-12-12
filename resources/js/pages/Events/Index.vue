@@ -89,7 +89,9 @@ function acceptedPeople(
                     </p>
                 </div>
                 <Button as-child variant="outline">
-                    <Link :href="createEvent().url" class="no-underline"
+                    <Link
+                        :href="createEvent({ query: { from: 'all' } }).url"
+                        class="no-underline"
                         ><Plus aria-hidden="true" /> {{ t('events.new') }}</Link
                     >
                 </Button>

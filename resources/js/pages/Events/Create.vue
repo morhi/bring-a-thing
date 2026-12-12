@@ -10,6 +10,7 @@ import {
     storeAny as storeAnyEvent,
     update as updateEvent,
 } from '@/actions/App/Http/Controllers/EventController';
+import { index as eventsIndex } from '@/actions/App/Http/Controllers/EventsController';
 import { show as showGroup } from '@/actions/App/Http/Controllers/GroupController';
 import ChoiceGroup from '@/components/app/choice-group.vue';
 import type { ChoiceOption } from '@/components/app/choice-group.vue';
@@ -121,6 +122,14 @@ const backHref = computed(() => {
         return showEvent(props.form.event.slug).url;
     }
 
+    if (props.form.parent_event_slug) {
+        return showEvent(props.form.parent_event_slug).url;
+    }
+
+    if (props.form.from_all) {
+        return eventsIndex().url;
+    }
+
     return groupChoices.value || !props.form.group_slug
         ? dashboard().url
         : showGroup(props.form.group_slug).url;
@@ -128,6 +137,14 @@ const backHref = computed(() => {
 const backLabel = computed(() => {
     if (props.form.event) {
         return t('nav.backTo', { name: props.form.event.title });
+    }
+
+    if (props.form.parent_event_title) {
+        return t('nav.backTo', { name: props.form.parent_event_title });
+    }
+
+    if (props.form.from_all) {
+        return t('nav.backToAllEvents');
     }
 
     return groupChoices.value || !props.form.group_name

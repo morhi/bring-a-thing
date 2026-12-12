@@ -2,7 +2,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { useEcho } from '@laravel/echo-vue';
 import {
-    ArrowLeft,
     CalendarDays,
     Check,
     ChevronDown,
@@ -49,7 +48,6 @@ import {
     create as createList,
     show as showList,
 } from '@/actions/App/Http/Controllers/RosterController';
-import ChatButton from '@/components/app/chat-button.vue';
 import ChatDock from '@/components/app/chat-dock.vue';
 import ChatPanel from '@/components/app/chat-panel.vue';
 import DateBlock from '@/components/app/date-block.vue';
@@ -62,7 +60,7 @@ import {
     localDay,
     localTime,
 } from '@/components/app/poll/dates';
-import ShareDialog from '@/components/app/share-dialog.vue';
+import EntityHeader from '@/components/app/entity-header.vue';
 import ProgressBar from '@/components/app/progress-bar.vue';
 import SectionBox from '@/components/app/section-box.vue';
 import SectionBoxItem from '@/components/app/section-box-item.vue';
@@ -96,6 +94,7 @@ import { useHeldReload } from '@/composables/use-held-reload';
 import { useRoleSaving } from '@/composables/use-role-saving';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { dashboard } from '@/routes';
+import { show as showWithoutGroup } from '@/routes/without-group';
 
 defineOptions({ layout: AppLayout });
 
@@ -106,11 +105,59 @@ const currentUserId = computed(() => usePage().props.auth.user?.id ?? null);
 
 const event = computed(() => props.page.event);
 const permissions = computed(() => props.page.permissions);
-const isChild = computed(() => event.value.parent_event !== null);
+const isChild = computed(() => event.value.is_child);
 // A date fixed from a poll carries the tilted tag until it has passed (F-09)
 const isFixed = computed(
     () => event.value.origin_poll_slug !== null && !event.value.is_past,
 );
+// A parent the viewer may not open is neither named nor a target (F-10)
+const parent = computed(() =>
+    permissions.value.can_view_parent ? event.value.parent_event : null,
+);
+
+const back = computed(() => {
+    if (parent.value) {
+        return {
+            href: showEvent(parent.value.slug).url,
+            label: t('nav.backTo', { name: parent.value.title }),
+        };
+    }
+
+    if (!event.value.group_slug) {
+        return props.page.is_own_standalone
+            ? {
+                  href: showWithoutGroup().url,
+                  label: t('nav.backTo', { name: t('withoutGroup.title') }),
+              }
+            : { href: dashboard().url, label: t('nav.backToDashboard') };
+    }
+
+    if (!permissions.value.can_view_group || !event.value.group_name) {
+        return null;
+    }
+
+    return {
+        href: showGroup(event.value.group_slug).url,
+        label: t('event.back', { group: event.value.group_name }),
+    };
+});
+
+const group = computed(() => {
+    const slug = event.value.group_slug;
+
+    if (slug) {
+        return {
+            name: event.value.group_name ?? '',
+            href: permissions.value.can_view_group ? showGroup(slug).url : null,
+        };
+    }
+
+    return {
+        name: t('newList.standalone'),
+        href: props.page.is_own_standalone ? showWithoutGroup().url : null,
+    };
+});
+
 const statusLabel: Record<App.Enums.ParticipationStatus, string> = {
     accepted: 'event.accepted',
     pending: 'event.pending',
@@ -439,11 +486,7 @@ useEcho<{ deleted?: boolean }>(
     ],
     (payload) => {
         if (payload.deleted) {
-            router.visit(
-                props.page.event.group_slug
-                    ? showGroup(props.page.event.group_slug).url
-                    : dashboard().url,
-            );
+            router.visit(back.value?.href ?? dashboard().url);
 
             return;
         }
@@ -465,216 +508,151 @@ const badgeLinkClass =
 
     <ChatDock>
         <div class="flex flex-col gap-10">
-            <header class="flex flex-col gap-[18px]" data-feature="F-10">
-                <Link
-                    v-if="
-                        permissions.can_view_group &&
-                        event.group_slug &&
-                        event.group_name
-                    "
-                    :href="showGroup(event.group_slug).url"
-                    class="text-fg-muted hover:text-fg -my-0.5 inline-flex min-h-6 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold"
-                >
-                    <ArrowLeft class="size-4" aria-hidden="true" />
-                    {{ t('event.back', { group: event.group_name }) }}
-                </Link>
-                <Link
-                    v-else-if="!event.group_slug"
-                    :href="dashboard().url"
-                    class="text-fg-muted hover:text-fg -my-0.5 inline-flex min-h-6 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold"
-                >
-                    <ArrowLeft class="size-4" aria-hidden="true" />
-                    {{ t('nav.backToDashboard') }}
-                </Link>
-                <div class="flex flex-wrap items-start gap-x-5 gap-y-4">
-                    <DateBlock :date="startDay" :fixed="isFixed" size="lg" />
-                    <div class="flex min-w-0 flex-[1_1_280px] flex-col gap-2.5">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <Badge
-                                v-if="event.is_past"
-                                class="bg-surface-muted text-fg-muted"
-                                >{{ t('event.past') }}</Badge
-                            >
-                            <Badge
-                                v-else
-                                class="bg-primary-soft text-primary-soft-fg"
-                                >{{ relativeDay }}</Badge
-                            >
-                            <Link
-                                v-if="event.origin_poll_slug"
-                                :href="showPoll(event.origin_poll_slug).url"
-                                :class="badgeLinkClass"
-                                data-feature="F-09"
-                            >
-                                <Vote class="size-3.5" aria-hidden="true" />
-                                {{ t('group.events.fromPoll') }}
-                            </Link>
-                            <Link
-                                v-if="event.parent_event"
-                                :href="showEvent(event.parent_event.slug).url"
-                                :class="badgeLinkClass"
-                                data-feature="F-12"
-                            >
-                                <CalendarDays
-                                    class="size-3.5"
-                                    aria-hidden="true"
-                                />
-                                {{
-                                    t('event.parent', {
-                                        event: event.parent_event.title,
-                                    })
-                                }}
-                            </Link>
-                        </div>
-                        <h1 class="text-h1 break-words">{{ event.title }}</h1>
-                        <p
-                            class="text-fg-muted flex flex-wrap gap-x-[18px] gap-y-2 text-[15px]"
-                        >
-                            <span class="inline-flex items-center gap-1.5">
-                                <CalendarDays
-                                    class="text-fg-soft size-4"
-                                    aria-hidden="true"
-                                />
-                                <span
-                                    v-if="isFixed"
-                                    class="bg-primary font-tag text-primary-fg inline-block rotate-(--tag-tilt) rounded-lg px-2.5 pt-0.5 pb-[3px] leading-[1.2] font-bold shadow-sm"
-                                    data-feature="F-09"
-                                    >{{ longDate(startDay) }}</span
-                                >
-                                <template v-else>{{
-                                    longDate(startDay)
-                                }}</template
-                                ><template v-if="endLabel">
-                                    – {{ endLabel }}</template
-                                >
-                            </span>
-                            <span
-                                v-if="timeLabel"
-                                class="inline-flex items-center gap-1.5"
-                            >
-                                <Clock
-                                    class="text-fg-soft size-4"
-                                    aria-hidden="true"
-                                />
-                                {{ timeLabel }}
-                            </span>
-                            <span
-                                v-if="event.location"
-                                class="inline-flex min-w-0 items-center gap-1.5 break-words"
-                            >
-                                <MapPin
-                                    class="text-fg-soft size-4 flex-none"
-                                    aria-hidden="true"
-                                />
-                                {{ event.location }}
-                            </span>
-                            <Link
-                                v-if="
-                                    permissions.can_view_group &&
-                                    event.group_slug
-                                "
-                                :href="showGroup(event.group_slug).url"
-                                class="text-primary hover:text-primary-hover inline-flex min-h-6 items-center gap-1.5 font-semibold underline decoration-1 underline-offset-[3px]"
-                            >
-                                <Users class="size-4" aria-hidden="true" />
-                                {{ event.group_name }}
-                            </Link>
-                            <span
-                                v-else
-                                class="inline-flex min-h-6 items-center gap-1.5 font-semibold"
-                            >
-                                <Users class="size-4" aria-hidden="true" />
-                                {{
-                                    event.group_name ?? t('newList.standalone')
-                                }}
-                            </span>
-                            <span>{{
-                                t('event.organizer', {
-                                    name: personName(event.organizer_name),
-                                })
-                            }}</span>
-                        </p>
-                        <p
-                            v-if="event.description"
-                            class="max-w-[65ch] text-[17px] break-words whitespace-pre-line"
-                        >
-                            <LinkifiedText :text="event.description" />
-                        </p>
-                    </div>
-                    <div
-                        class="flex w-full flex-wrap gap-2 min-[720px]:ml-auto min-[720px]:w-auto"
+            <EntityHeader
+                data-feature="F-10"
+                :title="event.title"
+                :back="back"
+                :date="{ date: startDay, fixed: isFixed }"
+                :parent="
+                    parent
+                        ? {
+                              href: showEvent(parent.slug).url,
+                              label: t('event.parent', { event: parent.title }),
+                              icon: CalendarDays,
+                          }
+                        : null
+                "
+                :group="group"
+                :organizer="{
+                    name: event.organizer_name,
+                    label: t('event.organizer', {
+                        name: personName(event.organizer_name),
+                    }),
+                }"
+                :chat="{ unread: page.unread_count, open: chatOpen }"
+                :share="
+                    page.invite_link
+                        ? {
+                              id: 'event-link',
+                              url: page.invite_link.url,
+                              createUrl: storeInviteLink(event.slug).url,
+                              regenerateUrl: regenerateInviteLink(event.slug)
+                                  .url,
+                              revokeUrl: revokeInviteLink(event.slug).url,
+                              hint: t('entityLink.eventHint'),
+                              feature: 'F-26',
+                          }
+                        : null
+                "
+                :edit="
+                    permissions.can_edit
+                        ? {
+                              href: editEvent(event.slug).url,
+                              label: t('common.edit'),
+                              icon: Pencil,
+                          }
+                        : null
+                "
+                @toggle-chat="chatOpen = !chatOpen"
+            >
+                <template #badges>
+                    <Badge
+                        v-if="event.is_past"
+                        class="bg-surface-muted text-fg-muted"
+                        >{{ t('event.past') }}</Badge
                     >
-                        <ChatButton
-                            :unread="page.unread_count"
-                            :open="chatOpen"
-                            :class="outlineClass"
-                            @toggle="chatOpen = !chatOpen"
+                    <Badge
+                        v-else
+                        class="bg-primary-soft text-primary-soft-fg"
+                        >{{ relativeDay }}</Badge
+                    >
+                    <Link
+                        v-if="event.origin_poll_slug"
+                        :href="showPoll(event.origin_poll_slug).url"
+                        :class="badgeLinkClass"
+                        data-feature="F-09"
+                    >
+                        <Vote class="size-3.5" aria-hidden="true" />
+                        {{ t('group.events.fromPoll') }}
+                    </Link>
+                </template>
+                <template #meta>
+                    <span class="inline-flex items-center gap-1.5">
+                        <CalendarDays
+                            class="text-fg-soft size-4"
+                            aria-hidden="true"
                         />
-                        <ShareDialog
-                            v-if="page.invite_link"
-                            id="event-link"
-                            size="default"
-                            :trigger-class="outlineClass"
-                            :url="page.invite_link.url"
-                            :create-url="storeInviteLink(event.slug).url"
-                            :regenerate-url="
-                                regenerateInviteLink(event.slug).url
+                        <span
+                            v-if="isFixed"
+                            class="bg-primary font-tag text-primary-fg inline-block rotate-(--tag-tilt) rounded-lg px-2.5 pt-0.5 pb-[3px] leading-[1.2] font-bold shadow-sm"
+                            data-feature="F-09"
+                            >{{ longDate(startDay) }}</span
+                        >
+                        <template v-else>{{ longDate(startDay) }}</template
+                        ><template v-if="endLabel"> – {{ endLabel }}</template>
+                    </span>
+                    <span
+                        v-if="timeLabel"
+                        class="inline-flex items-center gap-1.5"
+                    >
+                        <Clock class="text-fg-soft size-4" aria-hidden="true" />
+                        {{ timeLabel }}
+                    </span>
+                    <span
+                        v-if="event.location"
+                        class="inline-flex min-w-0 items-center gap-1.5 break-words"
+                    >
+                        <MapPin
+                            class="text-fg-soft size-4 flex-none"
+                            aria-hidden="true"
+                        />
+                        {{ event.location }}
+                    </span>
+                </template>
+                <template #description>
+                    <p
+                        v-if="event.description"
+                        class="max-w-[65ch] text-[17px] break-words whitespace-pre-line"
+                    >
+                        <LinkifiedText :text="event.description" />
+                    </p>
+                </template>
+                <template #main="{ action }">
+                    <Button
+                        v-if="permissions.can_create_sub_event"
+                        as-child
+                        v-bind="action"
+                        data-feature="F-12"
+                    >
+                        <Link
+                            :href="
+                                (event.group_slug
+                                    ? createEvent(event.group_slug, {
+                                          query: { parent_event_id: event.id },
+                                      })
+                                    : createEventAny({
+                                          query: { parent_event_id: event.id },
+                                      })
+                                ).url
                             "
-                            :revoke-url="revokeInviteLink(event.slug).url"
-                            :hint="t('entityLink.eventHint')"
-                            data-feature="F-26"
-                        />
-                        <Button
-                            v-if="permissions.can_edit"
-                            as-child
-                            variant="outline"
-                            :class="outlineClass"
                         >
-                            <Link :href="editEvent(event.slug).url">
-                                <Pencil aria-hidden="true" />
-                                {{ t('event.edit') }}
-                            </Link>
-                        </Button>
-                        <Button
-                            v-if="permissions.can_create_sub_event"
-                            as-child
-                            variant="outline"
-                            :class="outlineClass"
-                            data-feature="F-12"
-                        >
-                            <Link
-                                :href="
-                                    (event.group_slug
-                                        ? createEvent(event.group_slug, {
-                                              query: {
-                                                  parent_event_id: event.id,
-                                              },
-                                          })
-                                        : createEventAny({
-                                              query: {
-                                                  parent_event_id: event.id,
-                                              },
-                                          })
-                                    ).url
-                                "
-                            >
-                                <Plus aria-hidden="true" />
-                                {{ t('event.subEvent.new') }}
-                            </Link>
-                        </Button>
-                        <Button
-                            v-if="permissions.can_withdraw"
-                            variant="outline"
-                            :class="outlineClass"
-                            data-feature="F-11"
-                            @click="withdrawOpen = true"
-                        >
-                            <LogOut aria-hidden="true" />
-                            {{ t('event.withdraw') }}
-                        </Button>
-                    </div>
-                </div>
-            </header>
+                            <Plus aria-hidden="true" />
+                            {{ t('event.subEvent.new') }}
+                        </Link>
+                    </Button>
+                </template>
+                <template #leave="{ action }">
+                    <Button
+                        v-if="permissions.can_withdraw"
+                        v-bind="action"
+                        data-feature="F-11"
+                        @click="withdrawOpen = true"
+                    >
+                        <LogOut aria-hidden="true" />
+                        {{ t('event.withdraw') }}
+                    </Button>
+                </template>
+            </EntityHeader>
 
             <SectionBox
                 id="participation-title"

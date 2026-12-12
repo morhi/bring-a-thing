@@ -21,6 +21,8 @@ class EventFormData extends Data
         public ?array $groups = null,
         public bool $can_delete = false,
         public ?EventDeleteCountsData $delete_counts = null,
+        public ?string $parent_event_slug = null,
+        public bool $from_all = false,
     ) {}
 
     /**
@@ -37,9 +39,10 @@ class EventFormData extends Data
         return new self(
             group_slug: $group?->slug,
             group_name: $group?->name,
-            event: $event ? EventData::fromEvent($event) : null,
+            event: $event && $user ? EventData::fromEvent($event, $user) : null,
             parent_event_id: $parent?->id,
             parent_event_title: $parent?->title,
+            parent_event_slug: $parent?->slug,
             can_delete: $canDelete,
             delete_counts: $canDelete ? EventDeleteCountsData::fromEvent($event) : null,
         );
@@ -51,14 +54,16 @@ class EventFormData extends Data
      * Creating is allowed in every group the user is a member of, the same
      * set as the group page's create buttons, or standalone without a group;
      * the form posts to events.store-any with an optional group_id.
+     * from_all returns back and cancel to "All events" (F-10).
      */
-    public static function forCreate(User $user): self
+    public static function forCreate(User $user, bool $fromAll = false): self
     {
         return new self(
             group_slug: '',
             group_name: '',
             event: null,
             groups: RosterParentData::forGroups($user),
+            from_all: $fromAll,
         );
     }
 }

@@ -6,6 +6,7 @@ use App\Enums\PollGranularity;
 use App\Enums\PollType;
 use App\Models\Poll;
 use App\Models\PollOption;
+use App\Models\User;
 use App\Support\WallClock;
 use Spatie\LaravelData\Data;
 
@@ -40,12 +41,12 @@ class PollData extends Data
      *
      * granularity "day" is the "by day" mode and "hour" the "time slots"
      * mode; uses_time_slots states the same as a flag. source_event is set
-     * for a follow-up poll (F-12). id names the broadcast channels (F-21).
+     * for a follow-up poll whose event the viewer may open, else null (F-12, F-26). id names the broadcast channels (F-21).
      * group_slug and group_name are null for a standalone poll (F-29).
      * answer_deadline is a UTC instant the page shows in the viewer's zone;
      * has_passed_deadline uses the server clock, so the header agrees with auto-close (F-08).
      */
-    public static function fromPoll(Poll $poll): self
+    public static function fromPoll(Poll $poll, User $viewer): self
     {
         $poll->loadMissing('group', 'organizer', 'event', 'options.responses', 'options.event');
         $poll->options->each(fn (PollOption $option) => $option->setRelation('poll', $poll));
@@ -68,7 +69,7 @@ class PollData extends Data
             group_name: $poll->group?->name,
             organizer_id: $poll->organizer_id,
             organizer_name: $poll->organizer?->name,
-            source_event: $poll->event ? EventSummaryData::fromEvent($poll->event) : null,
+            source_event: $poll->event && $viewer->can('view', $poll->event) ? EventSummaryData::fromEvent($poll->event) : null,
             options: $poll->options
                 ->map(fn (PollOption $option) => PollOptionData::fromOption($option, $bestOptionIds->contains($option->id)))
                 ->all(),

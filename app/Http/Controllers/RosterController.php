@@ -37,7 +37,7 @@ class RosterController extends Controller
         }
 
         return Inertia::render('Rosters/Create', [
-            'form' => RosterFormData::forCreate($request->user(), $group, $event),
+            'form' => RosterFormData::forCreate($request->user(), $group, $event, $request->query('from') === 'all'),
         ]);
     }
 
@@ -96,9 +96,9 @@ class RosterController extends Controller
     }
 
     /**
-     * Delete the roster and return to its event, its group or the dashboard.
+     * Delete the roster and return to its event, if the person may open it, else its group or the dashboard.
      */
-    public function destroy(Roster $roster): RedirectResponse
+    public function destroy(Request $request, Roster $roster): RedirectResponse
     {
         $this->authorize('delete', $roster);
 
@@ -107,7 +107,9 @@ class RosterController extends Controller
 
         if ($roster->event !== null) {
             EventUpdated::dispatch($roster->event_id);
+        }
 
+        if ($roster->event !== null && $request->user()->can('view', $roster->event)) {
             return to_route('events.show', $roster->event)->with('success', __('ui.list.settings.deleted'));
         }
 

@@ -33,11 +33,8 @@ withDefaults(
         texts?: Record<string, string>;
         // Wording of the action that opens the shared page, defaults to the join page
         openLabel?: string;
-        // Matches the sibling header buttons of the page
-        size?: 'default' | 'sm' | 'lg';
-        triggerClass?: string;
     }>(),
-    { size: 'lg', triggerClass: 'h-(--control-height) px-4' },
+    { texts: undefined, openLabel: undefined },
 );
 
 const { t } = useI18n();
@@ -49,8 +46,8 @@ const { t } = useI18n();
             <Button
                 type="button"
                 variant="outline"
-                :size="size"
-                :class="triggerClass"
+                size="lg"
+                class="h-(--control-height) px-4"
             >
                 <Share2 aria-hidden="true" />
                 {{ t('share.button') }}

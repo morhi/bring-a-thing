@@ -26,6 +26,7 @@ class RosterFormData extends Data
         public bool $can_delete,
         public bool $can_duplicate,
         public bool $can_manage_fields,
+        public bool $from_all = false,
     ) {}
 
     /**
@@ -33,8 +34,9 @@ class RosterFormData extends Data
      *
      * groups offers every group of the user as placement; an event list
      * is only created from its event, so event is set or null.
+     * from_all returns back and cancel to "All lists" (F-13).
      */
-    public static function forCreate(User $user, ?Group $group = null, ?Event $event = null): self
+    public static function forCreate(User $user, ?Group $group = null, ?Event $event = null, bool $fromAll = false): self
     {
         return new self(
             roster: null,
@@ -48,6 +50,7 @@ class RosterFormData extends Data
             can_delete: false,
             can_duplicate: false,
             can_manage_fields: false,
+            from_all: $fromAll,
         );
     }
 

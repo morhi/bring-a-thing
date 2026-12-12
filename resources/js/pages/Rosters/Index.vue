@@ -85,7 +85,9 @@ function shortDate(date: string): string {
                     </p>
                 </div>
                 <Button as-child variant="outline">
-                    <Link :href="createList().url" class="no-underline"
+                    <Link
+                        :href="createList({ query: { from: 'all' } }).url"
+                        class="no-underline"
                         ><Plus aria-hidden="true" />
                         {{ t('dash.lists.new') }}</Link
                     >

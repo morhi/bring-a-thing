@@ -17,6 +17,7 @@ class RosterPermissionsData extends Data
         public bool $can_edit_items,
         public bool $can_manage_claims,
         public bool $can_share,
+        public bool $can_view_event,
     ) {}
 
     /**
@@ -24,6 +25,7 @@ class RosterPermissionsData extends Data
      *
      * can_edit_items mirrors RosterItemPolicy update and delete, which hold for every item of the list alike (F-14).
      * can_share shows the Share button, matching the sharing routes (F-19).
+     * can_view_event makes the event of an event list the parent to link and return to (F-13).
      * Claiming needs no permission here: everyone who sees the list claims (F-15).
      */
     public static function forUser(Roster $roster, User $user): self
@@ -36,6 +38,7 @@ class RosterPermissionsData extends Data
             can_edit_items: $roster->isManagedBy($user),
             can_manage_claims: $roster->isManagedBy($user),
             can_share: $user->can('update', $roster),
+            can_view_event: $roster->event !== null && $user->can('view', $roster->event),
         );
     }
 }

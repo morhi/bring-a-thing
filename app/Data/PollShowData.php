@@ -42,6 +42,7 @@ class PollShowData extends Data
         public int $note_max_length,
         public int $event_title_max_length,
         public int $role_max_length,
+        public bool $is_own_standalone,
     ) {}
 
     /**
@@ -67,11 +68,12 @@ class PollShowData extends Data
      * carries for everyone; a note alone is not an answer (F-06).
      * event_title_max_length caps the event titles entered while fixing (F-09).
      * Every respondent carries the role saved on the topmost ancestor (F-35).
+     * is_own_standalone marks the polls the page "Without groups" lists (F-29).
      */
     public static function forUser(Poll $poll, User $user): self
     {
         $poll->loadMissing('group.members', 'options.responses.user', 'options.notes', 'options.event', 'event.participations', 'comments.user', 'rows');
-        $pollData = PollData::fromPoll($poll);
+        $pollData = PollData::fromPoll($poll, $user);
         $optionCount = $poll->options->count();
 
         $answersByUser = $poll->options
@@ -124,6 +126,7 @@ class PollShowData extends Data
             note_max_length: PollOptionNote::MAX_LENGTH,
             event_title_max_length: Event::TITLE_MAX_LENGTH,
             role_max_length: PersonRole::MAX_LENGTH,
+            is_own_standalone: $poll->group_id === null && $poll->event_id === null && $poll->organizer_id === $user->id,
         );
     }
 

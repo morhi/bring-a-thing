@@ -3,6 +3,7 @@
 namespace App\Data;
 
 use App\Models\Event;
+use App\Models\User;
 use App\Support\WallClock;
 use Spatie\LaravelData\Data;
 
@@ -25,6 +26,7 @@ class EventData extends Data
         public ?string $organizer_name,
         public ?string $origin_poll_slug,
         public ?EventSummaryData $parent_event,
+        public bool $is_child,
     ) {}
 
     /**
@@ -32,9 +34,11 @@ class EventData extends Data
      *
      * Dates are Y-m-d and times H:i; is_past is the event's only status.
      * id names the private broadcast channel event.{id} (F-21). group_slug
-     * and group_name are null for a standalone event (F-29).
+     * and group_name are null for a standalone event (F-29). parent_event is
+     * null when the viewer may not open the parent, so its title never reaches
+     * them; is_child still says that the event is a sub-event (F-26).
      */
-    public static function fromEvent(Event $event): self
+    public static function fromEvent(Event $event, User $viewer): self
     {
         return new self(
             id: $event->id,
@@ -52,7 +56,8 @@ class EventData extends Data
             organizer_id: $event->organizer_id,
             organizer_name: $event->organizer?->name,
             origin_poll_slug: $event->originPollOption?->poll?->slug,
-            parent_event: $event->parentEvent ? EventSummaryData::fromEvent($event->parentEvent) : null,
+            parent_event: $event->parentEvent && $viewer->can('view', $event->parentEvent) ? EventSummaryData::fromEvent($event->parentEvent) : null,
+            is_child: $event->parent_event_id !== null,
         );
     }
 }

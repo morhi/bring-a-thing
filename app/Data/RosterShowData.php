@@ -31,6 +31,7 @@ class RosterShowData extends Data
         public array $attendance_options,
         public bool $is_all_taken,
         public RosterPermissionsData $permissions,
+        public bool $is_own_standalone,
     ) {}
 
     /**
@@ -42,6 +43,7 @@ class RosterShowData extends Data
      * claim_targets lists the people a manager may claim for: on event
      * lists everyone the event admits (F-15), on group lists the members,
      * on standalone lists the owner and everyone holding a claim.
+     * is_own_standalone marks the lists the page "Without groups" lists (F-29).
      */
     public static function forUser(Roster $roster, User $user): self
     {
@@ -75,6 +77,7 @@ class RosterShowData extends Data
             attendance_options: $permissions->can_add_items || $permissions->can_edit_items ? AttendanceOptionData::forGroup($roster->group, $user) : [],
             is_all_taken: $items->isNotEmpty() && $items->every(fn (RosterItemData $item) => $item->is_fully_claimed),
             permissions: $permissions,
+            is_own_standalone: $roster->group_id === null && $roster->event_id === null && $roster->owner_id === $user->id,
         );
     }
 

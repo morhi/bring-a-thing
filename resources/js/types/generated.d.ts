@@ -97,6 +97,7 @@ answered: number,
 total: number,
 is_closed: boolean,
 answer_deadline: string | null,
+source_event: App.Data.EventLinkData | null,
 };
 export type DashboardWaitingData = {
 kind: App.Enums.DashboardWaitingKind,
@@ -155,6 +156,7 @@ organizer_id: number,
 organizer_name: string | null,
 origin_poll_slug: string | null,
 parent_event: App.Data.EventSummaryData | null,
+is_child: boolean,
 };
 export type EventDeleteCountsData = {
 lists: number,
@@ -170,6 +172,8 @@ parent_event_title: string | null,
 groups: App.Data.RosterParentData[] | null,
 can_delete: boolean,
 delete_counts: App.Data.EventDeleteCountsData | null,
+parent_event_slug: string | null,
+from_all: boolean,
 };
 export type EventLinkData = {
 slug: string,
@@ -185,6 +189,7 @@ can_create_sub_event: boolean,
 can_create_list: boolean,
 can_manage_invite_link: boolean,
 can_view_group: boolean,
+can_view_parent: boolean,
 can_withdraw: boolean,
 can_manage_roles: boolean,
 };
@@ -204,6 +209,7 @@ unread_count: number,
 permissions: App.Data.EventPermissionsData,
 invite_link: App.Data.EntityInviteLinkData | null,
 role_max_length: number,
+is_own_standalone: boolean,
 };
 export type EventSummaryData = {
 slug: string,
@@ -335,6 +341,7 @@ lists: App.Data.GroupListData[],
 permissions: App.Data.GroupPermissionsData,
 invite_link: App.Data.GroupInviteLinkData | null,
 friends: App.Data.InviteFriendData[],
+pending_request_count: number,
 };
 export type InviteFriendData = {
 id: number,
@@ -420,6 +427,7 @@ today: string,
 default_slot_start: string,
 default_slot_end: string,
 groups: App.Data.RosterParentData[] | null,
+from_all: boolean,
 };
 export type PollOptionData = {
 slug: string,
@@ -446,6 +454,7 @@ can_close: boolean,
 can_reopen: boolean,
 can_manage_invite_link: boolean,
 can_view_group: boolean,
+can_view_source_event: boolean,
 can_withdraw: boolean,
 can_edit_answers: boolean,
 can_reorder: boolean,
@@ -477,6 +486,7 @@ unread_count: number,
 note_max_length: number,
 event_title_max_length: number,
 role_max_length: number,
+is_own_standalone: boolean,
 };
 export type PollsFiltersData = {
 unanswered: boolean,
@@ -520,6 +530,7 @@ attendance_options: App.Data.AttendanceOptionData[],
 can_delete: boolean,
 can_duplicate: boolean,
 can_manage_fields: boolean,
+from_all: boolean,
 };
 export type RosterItemData = {
 id: number,
@@ -555,6 +566,7 @@ can_add_items: boolean,
 can_edit_items: boolean,
 can_manage_claims: boolean,
 can_share: boolean,
+can_view_event: boolean,
 };
 export type RosterShowData = {
 roster: App.Data.RosterData,
@@ -566,6 +578,7 @@ claim_targets: App.Data.ClaimTargetData[],
 attendance_options: App.Data.AttendanceOptionData[],
 is_all_taken: boolean,
 permissions: App.Data.RosterPermissionsData,
+is_own_standalone: boolean,
 };
 export type SearchData = {
 query: string,

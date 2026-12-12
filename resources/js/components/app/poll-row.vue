@@ -27,7 +27,19 @@ const statusClass: Record<App.Enums.DashboardPollStatus, string> = {
         count-class="w-[8.5rem]"
         data-feature="F-06"
     >
-        <template #title>{{ poll.title }}</template>
+        <template #title>
+            {{ poll.title }}
+            <span
+                v-if="poll.source_event"
+                class="text-fg-muted block text-sm font-normal"
+                data-feature="F-12"
+                >{{
+                    t('group.polls.followUp', {
+                        event: poll.source_event.title,
+                    })
+                }}</span
+            >
+        </template>
         <template #context>{{
             poll.group_name ?? t('newList.standalone')
         }}</template>

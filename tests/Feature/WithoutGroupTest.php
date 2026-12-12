@@ -1,6 +1,9 @@
 <?php
 
 use App\Enums\ParticipationStatus;
+use App\Models\Event;
+use App\Models\Group;
+use App\Models\Poll;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -117,4 +120,33 @@ it('F-29: the page needs no additional queries for more lists', function () {
     $populate(3);
 
     expect($queryCount())->toBe($small);
+});
+
+it('F-29: only an own standalone item links to "Without groups"', function (string $route, Closure $setup, bool $own) {
+    [$group, $owner, $member] = dashboardGroup();
+    $item = $setup($member, $group, $owner);
+
+    $this->actingAs($member)->get(route($route, $item))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('page.is_own_standalone', $own));
+})->with(function () {
+    $granted = function (Event|Poll $item, User $user): Event|Poll {
+        grantOn($item, $user);
+
+        return $item;
+    };
+
+    return [
+        'own standalone event' => ['events.show', fn (User $user) => dashboardEvent(null, $user), true],
+        'foreign standalone event' => ['events.show', fn (User $user) => $granted(dashboardEvent(null, User::factory()->create()), $user), false],
+        'own group event' => ['events.show', fn (User $user, Group $group) => dashboardEvent($group, $user), false],
+        'own standalone sub-event' => ['events.show', fn (User $user) => dashboardEvent(null, $user, null, null, ['parent_event_id' => dashboardEvent(null, $user)->id]), false],
+        'own standalone poll' => ['polls.show', fn (User $user) => dashboardPoll(null, $user, 1), true],
+        'foreign standalone poll' => ['polls.show', fn (User $user) => $granted(dashboardPoll(null, User::factory()->create(), 1), $user), false],
+        'own group poll' => ['polls.show', fn (User $user, Group $group) => dashboardPoll($group, $user, 1), false],
+        'own follow-up poll of a standalone event' => ['polls.show', fn (User $user) => dashboardPoll(null, $user, 1, attributes: ['event_id' => dashboardEvent(null, $user)->id]), false],
+        'own standalone list' => ['rosters.show', fn (User $user) => dashboardList($user), true],
+        'foreign standalone list' => ['rosters.show', fn (User $user) => dashboardList(User::factory()->create(), [], $user), false],
+        'own group list' => ['rosters.show', fn (User $user, Group $group) => dashboardList($user, ['group_id' => $group->id]), false],
+        'own list of a standalone event' => ['rosters.show', fn (User $user) => dashboardList($user, ['event_id' => dashboardEvent(null, $user)->id]), false],
+    ];
 });

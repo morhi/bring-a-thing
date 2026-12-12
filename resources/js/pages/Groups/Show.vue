@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
-    ArrowLeft,
     CalendarDays,
     ChevronRight,
     CornerDownRight,
@@ -40,8 +39,8 @@ import {
 } from '@/actions/App/Http/Controllers/RosterController';
 import DateBlock from '@/components/app/date-block.vue';
 import EmptyState from '@/components/app/empty-state.vue';
+import EntityHeader from '@/components/app/entity-header.vue';
 import InviteField from '@/components/app/invite-field.vue';
-import ShareDialog from '@/components/app/share-dialog.vue';
 import type { InviteSelection } from '@/components/app/invite-field.vue';
 import {
     dayOf,
@@ -247,131 +246,117 @@ const rowClass =
     <Head :title="page.name" />
 
     <div class="flex flex-col gap-10">
-        <header class="flex flex-col gap-[18px]" data-feature="F-03">
-            <Link
-                :href="dashboard().url"
-                class="text-fg-muted hover:text-fg -my-0.5 inline-flex min-h-6 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold no-underline"
-            >
-                <ArrowLeft class="size-4" aria-hidden="true" />
-                {{ t('nav.backToDashboard') }}
-            </Link>
-            <div class="flex flex-wrap items-start justify-between gap-4">
-                <div class="flex min-w-0 flex-col gap-2">
-                    <h1
-                        class="text-h1 flex flex-wrap items-center gap-3.5 break-words"
-                    >
-                        {{ page.name }}
-                        <Badge
-                            v-if="page.is_guest"
-                            class="bg-info-soft text-info font-sans"
-                            data-feature="F-26"
-                            >{{ t('group.guest') }}</Badge
-                        >
-                        <Badge
-                            v-else-if="
-                                page.own_role && page.own_role !== 'member'
-                            "
-                            variant="outline"
-                            class="font-sans"
-                            >{{ t(roleLabel[page.own_role]) }}</Badge
-                        >
-                    </h1>
-                    <p
-                        class="text-fg-muted flex flex-wrap gap-x-[18px] gap-y-2.5 text-[15px]"
-                    >
-                        <span v-if="!page.is_guest"
-                            ><b class="text-fg font-semibold tabular-nums">{{
-                                page.members.length
-                            }}</b>
-                            {{
-                                tc('word.memberCount', page.members.length)
-                            }}</span
-                        >
-                        <span v-if="openPolls.length"
-                            ><b class="text-fg font-semibold tabular-nums">{{
-                                openPolls.length
-                            }}</b>
-                            {{ tc('word.openPolls', openPolls.length) }}</span
-                        >
-                        <span v-if="upcomingEvents.length"
-                            ><b class="text-fg font-semibold tabular-nums">{{
-                                upcomingEvents.length
-                            }}</b>
-                            {{ t('word.upcoming') }}</span
-                        >
-                    </p>
-                    <!-- Guests reach single items through links; the notice explains why the page looks sparse -->
-                    <p
-                        v-if="page.is_guest"
-                        class="text-fg-muted max-w-[60ch]"
-                        data-feature="F-26"
-                    >
-                        {{ t('group.guest.notice', { group: page.name }) }}
-                    </p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <ShareDialog
-                        v-if="page.invite_link"
-                        id="group-link"
-                        size="sm"
-                        trigger-class=""
-                        :url="page.invite_link.url"
-                        :create-url="storeInviteLink(page.slug).url"
-                        :regenerate-url="regenerateInviteLink(page.slug).url"
-                        :revoke-url="revokeInviteLink(page.slug).url"
-                        :hint="t('groupSettings.link.hint')"
-                        data-feature="F-04"
-                    />
-                    <Button
-                        v-if="page.permissions.can_manage_settings"
-                        as-child
-                        variant="outline"
-                        size="sm"
-                        data-feature="F-03"
-                    >
-                        <Link :href="editGroup(page.slug).url">
-                            <Settings aria-hidden="true" />
-                            {{ t('group.settings') }}
-                        </Link>
-                    </Button>
-                    <Button
-                        v-if="page.permissions.can_request_membership"
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        data-feature="F-03"
-                        :disabled="requestingMembership"
-                        @click="requestMembership()"
-                    >
-                        <UserPlus aria-hidden="true" />
-                        {{ t('group.requestMembership') }}
-                    </Button>
-                    <Button
-                        v-else-if="
-                            page.permissions.has_pending_membership_request
-                        "
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        data-feature="F-03"
-                        disabled
-                    >
-                        <Send aria-hidden="true" />
-                        {{ t('group.requestMembership.sent') }}
-                    </Button>
-                    <Button
-                        v-if="page.permissions.can_leave"
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        data-feature="F-03"
-                        @click="leaveOpen = true"
-                    >
-                        <LogOut aria-hidden="true" />
-                        {{ t('group.leave') }}
-                    </Button>
-                </div>
-            </div>
+        <EntityHeader
+            data-feature="F-03"
+            :title="page.name"
+            :back="{ href: dashboard().url, label: t('nav.backToDashboard') }"
+            :share="
+                page.invite_link
+                    ? {
+                          id: 'group-link',
+                          url: page.invite_link.url,
+                          createUrl: storeInviteLink(page.slug).url,
+                          regenerateUrl: regenerateInviteLink(page.slug).url,
+                          revokeUrl: revokeInviteLink(page.slug).url,
+                          hint: t('groupSettings.link.hint'),
+                          feature: 'F-04',
+                      }
+                    : null
+            "
+            :edit="
+                page.permissions.can_manage_settings
+                    ? {
+                          href: editGroup(page.slug).url,
+                          label: t('group.settings'),
+                          icon: Settings,
+                          count: page.pending_request_count,
+                          countLabel: tc(
+                              'group.pendingRequests',
+                              page.pending_request_count,
+                          ),
+                      }
+                    : null
+            "
+        >
+            <template #badges>
+                <Badge
+                    v-if="page.is_guest"
+                    class="bg-info-soft text-info"
+                    data-feature="F-26"
+                    >{{ t('group.guest') }}</Badge
+                >
+                <Badge
+                    v-else-if="page.own_role && page.own_role !== 'member'"
+                    variant="outline"
+                    >{{ t(roleLabel[page.own_role]) }}</Badge
+                >
+            </template>
+            <template #meta>
+                <span v-if="!page.is_guest"
+                    ><b class="text-fg font-semibold tabular-nums">{{
+                        page.members.length
+                    }}</b>
+                    {{ tc('word.memberCount', page.members.length) }}</span
+                >
+                <span v-if="openPolls.length"
+                    ><b class="text-fg font-semibold tabular-nums">{{
+                        openPolls.length
+                    }}</b>
+                    {{ tc('word.openPolls', openPolls.length) }}</span
+                >
+                <span v-if="upcomingEvents.length"
+                    ><b class="text-fg font-semibold tabular-nums">{{
+                        upcomingEvents.length
+                    }}</b>
+                    {{ t('word.upcoming') }}</span
+                >
+            </template>
+            <template #description>
+                <!-- Guests reach single items through links; the notice explains why the page looks sparse -->
+                <p
+                    v-if="page.is_guest"
+                    class="text-fg-muted max-w-[60ch]"
+                    data-feature="F-26"
+                >
+                    {{ t('group.guest.notice', { group: page.name }) }}
+                </p>
+            </template>
+            <template #main="{ action }">
+                <Button
+                    v-if="page.permissions.can_request_membership"
+                    type="button"
+                    v-bind="action"
+                    data-feature="F-03"
+                    :disabled="requestingMembership"
+                    @click="requestMembership()"
+                >
+                    <UserPlus aria-hidden="true" />
+                    {{ t('group.requestMembership') }}
+                </Button>
+                <Button
+                    v-else-if="page.permissions.has_pending_membership_request"
+                    type="button"
+                    v-bind="action"
+                    data-feature="F-03"
+                    disabled
+                >
+                    <Send aria-hidden="true" />
+                    {{ t('group.requestMembership.sent') }}
+                </Button>
+            </template>
+            <template #leave="{ action }">
+                <Button
+                    v-if="page.permissions.can_leave"
+                    type="button"
+                    v-bind="action"
+                    data-feature="F-03"
+                    @click="leaveOpen = true"
+                >
+                    <LogOut aria-hidden="true" />
+                    {{ t('group.leave') }}
+                </Button>
+            </template>
+
             <div
                 v-if="page.permissions.can_create"
                 class="flex flex-wrap gap-2.5"
@@ -413,7 +398,7 @@ const rowClass =
                     </Link>
                 </Button>
             </div>
-        </header>
+        </EntityHeader>
 
         <!-- Guests get no members column, so the content takes the full width -->
         <div

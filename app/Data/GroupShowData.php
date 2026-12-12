@@ -35,6 +35,7 @@ class GroupShowData extends Data
         public GroupPermissionsData $permissions,
         public ?GroupInviteLinkData $invite_link,
         public array $friends,
+        public int $pending_request_count,
     ) {}
 
     /**
@@ -43,7 +44,8 @@ class GroupShowData extends Data
      * Polls: open first, newest first, follow-up polls included (F-12). Events: upcoming by start, then past with the most
      * recent first. Lists: group lists only, event lists live in the event.
      * Invite link, friend suggestions and other members' emails only reach
-     * owners and admins.
+     * owners and admins. pending_request_count badges the settings button for
+     * whoever resolves membership requests, and is 0 for everyone else (F-03).
      */
     public static function forUser(Group $group, User $user): self
     {
@@ -71,6 +73,7 @@ class GroupShowData extends Data
             permissions: GroupPermissionsData::forUser($group, $user),
             invite_link: $user->can('manageInviteLink', $group) ? GroupInviteLinkData::fromGroup($group) : null,
             friends: $canInvite ? InviteFriendData::listFor($user) : [],
+            pending_request_count: $user->can('resolveMembershipRequest', $group) ? $group->membershipRequests()->count() : 0,
         );
     }
 
@@ -102,6 +105,7 @@ class GroupShowData extends Data
             permissions: GroupPermissionsData::forGuest($group, $user),
             invite_link: null,
             friends: [],
+            pending_request_count: 0,
         );
     }
 

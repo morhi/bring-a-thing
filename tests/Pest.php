@@ -372,3 +372,56 @@ function stashListClaim(Roster $roster, RosterItem $item): string
 
     return $from;
 }
+
+/**
+ * Create a group whose owner organizes an event with one accepted, one pending and one uninvolved member.
+ *
+ * @return array{0: Group, 1: User, 2: Event, 3: User, 4: User, 5: User}
+ */
+function followUpGroup(): array
+{
+    $owner = User::factory()->create();
+    $group = Group::factory()->create(['owner_id' => $owner->id]);
+    $group->addMember($owner, GroupRole::Owner, now());
+
+    [$accepted, $pending, $uninvolved] = User::factory()->count(3)->create()->all();
+
+    foreach ([$accepted, $pending, $uninvolved] as $member) {
+        $group->addMember($member, GroupRole::Member, now());
+    }
+
+    $event = Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id]);
+    $event->participations()->create(['user_id' => $owner->id, 'status' => ParticipationStatus::Accepted]);
+    $event->participations()->create(['user_id' => $accepted->id, 'status' => ParticipationStatus::Accepted]);
+    $event->participations()->create(['user_id' => $pending->id, 'status' => ParticipationStatus::Pending]);
+
+    return [$group, $owner, $event, $accepted, $pending, $uninvolved];
+}
+
+/**
+ * Valid input for a date finder follow-up poll with two days.
+ *
+ * @return array<string, mixed>
+ */
+function followUpPollInput(): array
+{
+    return [
+        'title' => 'Rehearsal',
+        'type' => 'date_finder',
+        'granularity' => 'day',
+        'options' => [['date' => '2027-05-03'], ['date' => '2027-05-04']],
+    ];
+}
+
+/**
+ * Create a follow-up poll on the event, organized by the given user, with one option.
+ *
+ * @return array{0: Poll, 1: PollOption}
+ */
+function followUpPoll(Event $event, User $organizer): array
+{
+    $poll = Poll::factory()->create(['group_id' => $event->group_id, 'organizer_id' => $organizer->id, 'event_id' => $event->id]);
+    $option = PollOption::factory()->create(['poll_id' => $poll->id]);
+
+    return [$poll, $option];
+}

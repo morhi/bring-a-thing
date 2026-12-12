@@ -40,6 +40,7 @@ class EventShowData extends Data
         public EventPermissionsData $permissions,
         public ?EntityInviteLinkData $invite_link,
         public int $role_max_length,
+        public bool $is_own_standalone,
     ) {}
 
     /**
@@ -57,6 +58,7 @@ class EventShowData extends Data
      * opened it, all of them if never (F-20).
      * Guests with a grant on the event (F-26, F-27) join the participants
      * after the group members. invite_link is only set for managers (F-26).
+     * is_own_standalone marks the events the page "Without groups" lists (F-29).
      * Every participant carries the role saved on the topmost ancestor (F-35).
      */
     public static function forUser(Event $event, User $user): self
@@ -75,7 +77,7 @@ class EventShowData extends Data
         $permissions = EventPermissionsData::forUser($event, $user);
 
         return new self(
-            event: EventData::fromEvent($event),
+            event: EventData::fromEvent($event, $user),
             own_status: $event->statusOf($user),
             accepted_count: $event->participations->where('status', ParticipationStatus::Accepted)->count(),
             pending_count: $event->participations->where('status', ParticipationStatus::Pending)->count(),
@@ -90,6 +92,7 @@ class EventShowData extends Data
             permissions: $permissions,
             invite_link: $permissions->can_manage_invite_link ? EntityInviteLinkData::fromEntity($event) : null,
             role_max_length: PersonRole::MAX_LENGTH,
+            is_own_standalone: $event->group_id === null && $event->parent_event_id === null && $event->organizer_id === $user->id,
         );
     }
 }

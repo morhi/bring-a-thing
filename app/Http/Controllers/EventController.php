@@ -62,7 +62,7 @@ class EventController extends Controller
         }
 
         return Inertia::render('Events/Create', [
-            'form' => EventFormData::forCreate($request->user()),
+            'form' => EventFormData::forCreate($request->user(), $request->query('from') === 'all'),
         ]);
     }
 
@@ -146,13 +146,14 @@ class EventController extends Controller
     /**
      * Delete the event with its lists, follow-up polls and child events.
      *
-     * A standalone event returns to the dashboard, since it has no group page (F-29).
+     * A sub-event returns to its parent event, if the person may open it. A standalone event returns to the dashboard, since it has no group page (F-29).
      */
-    public function destroy(Event $event, DeleteEvent $deleteEvent): RedirectResponse
+    public function destroy(Request $request, Event $event, DeleteEvent $deleteEvent): RedirectResponse
     {
         $this->authorize('delete', $event);
 
         $group = $event->group;
+        $parent = $event->parentEvent;
         $recipients = DashboardChanged::recipientsOf($event);
         $deleteEvent->handle($event);
 
@@ -161,6 +162,10 @@ class EventController extends Controller
 
         if ($event->parent_event_id !== null) {
             EventUpdated::dispatch($event->parent_event_id);
+        }
+
+        if ($parent !== null && $request->user()->can('view', $parent)) {
+            return to_route('events.show', $parent)->with('success', __('ui.event.deleted'));
         }
 
         if ($group === null) {

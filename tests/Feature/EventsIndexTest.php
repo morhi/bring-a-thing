@@ -131,3 +131,16 @@ it('F-32: the page needs no additional queries for more events', function () {
 
     expect($queryCount())->toBe($small);
 });
+
+it('F-10: a create page opened from an "All ..." page is marked to return there', function (string $route) {
+    $user = User::factory()->create();
+
+    foreach ([['from' => 'all'], [], ['from' => 'https://example.com']] as $query) {
+        $this->actingAs($user)->get(route($route, $query))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('form.from_all', ($query['from'] ?? null) === 'all'));
+    }
+})->with([
+    'event' => ['events.create-any'],
+    'poll' => ['polls.create-any'],
+    'list' => ['rosters.create'],
+]);

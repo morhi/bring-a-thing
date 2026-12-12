@@ -162,7 +162,7 @@ class DashboardData extends Data
             ->visibleTo($user)
             ->with([
                 'group',
-                'event',
+                'event' => fn ($query) => $query->visibleTo($user),
                 'options.event',
                 'options.responses' => fn ($query) => $query->where('user_id', $user->getKey()),
             ])

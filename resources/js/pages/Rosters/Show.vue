@@ -6,14 +6,12 @@ import {
     usePresenceChannel,
 } from '@laravel/echo-vue';
 import {
-    ArrowLeft,
     CalendarDays,
     Check,
     Link2,
     ListChecks,
     Plus,
-    Settings,
-    Users,
+    Pencil,
 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
@@ -52,17 +50,16 @@ import type {
     ClaimId,
     ClaimRequest,
 } from '@/components/app/claim-controls.vue';
-import ChatButton from '@/components/app/chat-button.vue';
 import ChatDock from '@/components/app/chat-dock.vue';
 import ChatPanel from '@/components/app/chat-panel.vue';
 import CommentThread from '@/components/app/comment-thread.vue';
 import type { ThreadComment } from '@/components/app/comment-thread.vue';
 import EmptyState from '@/components/app/empty-state.vue';
+import EntityHeader from '@/components/app/entity-header.vue';
 import ItemFormDialog from '@/components/app/item-form-dialog.vue';
 import ItemRow from '@/components/app/item-row.vue';
 import { formatDate } from '@/components/app/poll/dates';
 import ProgressBar from '@/components/app/progress-bar.vue';
-import ShareDialog from '@/components/app/share-dialog.vue';
 import SectionBox from '@/components/app/section-box.vue';
 import SectionBoxItem from '@/components/app/section-box-item.vue';
 import {
@@ -90,6 +87,7 @@ import {
     relativeDay,
 } from '@/lib/roster-items';
 import { dashboard } from '@/routes';
+import { show as showWithoutGroup } from '@/routes/without-group';
 
 defineOptions({ layout: AppLayout });
 
@@ -105,11 +103,16 @@ const roster = computed(() => props.page.roster);
 const permissions = computed(() => props.page.permissions);
 const userId = computed(() => inertiaPage.props.auth.user?.id ?? null);
 
+// The event of an event list is its parent, unless the viewer may not open it (F-13)
+const parent = computed(() =>
+    permissions.value.can_view_event ? roster.value.event : null,
+);
+
 const back = computed(() => {
-    if (roster.value.event) {
+    if (parent.value) {
         return {
-            href: showEvent(roster.value.event.slug).url,
-            label: t('list.back.event', { event: roster.value.event.title }),
+            href: showEvent(parent.value.slug).url,
+            label: t('list.back.event', { event: parent.value.title }),
         };
     }
 
@@ -120,7 +123,33 @@ const back = computed(() => {
         };
     }
 
+    if (props.page.is_own_standalone) {
+        return {
+            href: showWithoutGroup().url,
+            label: t('nav.backTo', { name: t('withoutGroup.title') }),
+        };
+    }
+
     return { href: dashboard().url, label: t('nav.backToDashboard') };
+});
+
+// An event list is placed by its event, which the parent chip names
+const group = computed(() => {
+    if (roster.value.group) {
+        return {
+            name: roster.value.group.title,
+            href: showGroup(roster.value.group.slug).url,
+        };
+    }
+
+    if (roster.value.placement === 'event') {
+        return null;
+    }
+
+    return {
+        name: t('newList.standalone'),
+        href: props.page.is_own_standalone ? showWithoutGroup().url : null,
+    };
 });
 
 const listDate = computed(() =>
@@ -407,8 +436,6 @@ watch(connection, (status) => {
 });
 
 const buttonClass = 'h-(--control-height) px-4';
-const badgeLinkClass =
-    'border-border text-fg-muted hover:border-primary hover:text-primary inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
 const chipClass =
     'border-border text-fg-muted inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-semibold';
 </script>
@@ -418,145 +445,112 @@ const chipClass =
 
     <ChatDock>
         <div class="flex flex-col gap-10">
-            <header class="flex flex-col gap-[18px]" data-feature="F-13">
-                <Link
-                    :href="back.href"
-                    class="text-fg-muted hover:text-fg -my-0.5 inline-flex min-h-6 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold"
-                >
-                    <ArrowLeft class="size-4" aria-hidden="true" />
-                    {{ back.label }}
-                </Link>
-
-                <div class="flex flex-wrap items-start justify-between gap-4">
-                    <div class="flex min-w-0 flex-[1_1_320px] flex-col gap-2.5">
-                        <h1 class="text-h1 break-words">{{ roster.title }}</h1>
-                        <p
-                            v-if="roster.description"
-                            class="text-fg-muted max-w-[65ch] text-[17px] break-words whitespace-pre-line"
-                        >
-                            <LinkifiedText :text="roster.description" />
-                        </p>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span v-if="listDate" :class="chipClass">
-                                <CalendarDays
-                                    class="size-3.5"
-                                    aria-hidden="true"
-                                />
-                                {{ listDate }}
-                            </span>
-                            <Badge
-                                v-if="roster.date && roster.is_past"
-                                class="bg-surface-muted text-fg-muted"
-                                >{{ t('list.past') }}</Badge
-                            >
-                            <Badge
-                                v-else-if="roster.date"
-                                class="bg-primary-soft text-primary-soft-fg"
-                                >{{ relativeDay(roster.date) }}</Badge
-                            >
-                            <Link
-                                v-if="roster.event"
-                                :href="showEvent(roster.event.slug).url"
-                                :class="badgeLinkClass"
-                            >
-                                <CalendarDays
-                                    class="size-3.5"
-                                    aria-hidden="true"
-                                />
-                                {{
-                                    t('list.placement.event', {
-                                        event: roster.event.title,
-                                    })
-                                }}
-                            </Link>
-                            <Link
-                                v-else-if="roster.group"
-                                :href="showGroup(roster.group.slug).url"
-                                :class="badgeLinkClass"
-                            >
-                                <Users class="size-3.5" aria-hidden="true" />
-                                {{
-                                    t('list.placement.group', {
-                                        group: roster.group.title,
-                                    })
-                                }}
-                            </Link>
-                            <span v-else :class="chipClass">
-                                <ListChecks
-                                    class="size-3.5"
-                                    aria-hidden="true"
-                                />
-                                {{ t('list.placement.standalone') }}
-                            </span>
-                            <AttendanceDay
-                                v-if="roster.attendance_day"
-                                variant="chip"
-                                :label="
-                                    attendanceDayLabel(
-                                        roster.attendance_day,
-                                        locale,
-                                    )
-                                "
-                                :href="
-                                    roster.attendance_day.poll_slug
-                                        ? showPoll(
-                                              roster.attendance_day.poll_slug,
-                                          ).url
-                                        : null
-                                "
-                            />
-                            <span
-                                v-if="roster.share_url"
-                                :class="chipClass"
-                                data-feature="F-19"
-                            >
-                                <Link2 class="size-3.5" aria-hidden="true" />
-                                {{ t('dash.lists.shared') }}
-                            </span>
-                        </div>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <ChatButton
-                            size="lg"
-                            :unread="page.unread_count"
-                            :open="chatOpen"
-                            :class="buttonClass"
-                            @toggle="chatOpen = !chatOpen"
+            <EntityHeader
+                data-feature="F-13"
+                :title="roster.title"
+                :back="back"
+                :parent="
+                    parent
+                        ? {
+                              href: showEvent(parent.slug).url,
+                              label: t('list.placement.event', {
+                                  event: parent.title,
+                              }),
+                              icon: CalendarDays,
+                          }
+                        : null
+                "
+                :group="group"
+                :chat="{ unread: page.unread_count, open: chatOpen }"
+                :share="
+                    permissions.can_share
+                        ? {
+                              id: 'list-link',
+                              url: roster.share_url,
+                              createUrl: enableSharing(roster.slug).url,
+                              regenerateUrl: regenerateSharing(roster.slug).url,
+                              revokeUrl: disableSharing(roster.slug).url,
+                              hint: t('list.share.hint'),
+                              texts: shareTexts,
+                              openLabel: t('list.share.open'),
+                              feature: 'F-19',
+                          }
+                        : null
+                "
+                :edit="
+                    permissions.can_edit
+                        ? {
+                              href: editRoster(roster.slug).url,
+                              label: t('common.edit'),
+                              icon: Pencil,
+                          }
+                        : null
+                "
+                @toggle-chat="chatOpen = !chatOpen"
+            >
+                <template #badges>
+                    <Badge
+                        v-if="roster.date && roster.is_past"
+                        class="bg-surface-muted text-fg-muted"
+                        >{{ t('list.past') }}</Badge
+                    >
+                    <Badge
+                        v-else-if="roster.date"
+                        class="bg-primary-soft text-primary-soft-fg"
+                        >{{ relativeDay(roster.date) }}</Badge
+                    >
+                    <AttendanceDay
+                        v-if="roster.attendance_day"
+                        variant="chip"
+                        :label="
+                            attendanceDayLabel(roster.attendance_day, locale)
+                        "
+                        :href="
+                            roster.attendance_day.poll_slug
+                                ? showPoll(roster.attendance_day.poll_slug).url
+                                : null
+                        "
+                    />
+                    <span
+                        v-if="roster.share_url"
+                        :class="chipClass"
+                        data-feature="F-19"
+                    >
+                        <Link2 class="size-3.5" aria-hidden="true" />
+                        {{ t('dash.lists.shared') }}
+                    </span>
+                </template>
+                <template #meta>
+                    <span
+                        v-if="listDate"
+                        class="inline-flex items-center gap-1.5"
+                    >
+                        <CalendarDays
+                            class="text-fg-soft size-4"
+                            aria-hidden="true"
                         />
-                        <ShareDialog
-                            v-if="permissions.can_share"
-                            id="list-link"
-                            :url="roster.share_url"
-                            :create-url="enableSharing(roster.slug).url"
-                            :regenerate-url="regenerateSharing(roster.slug).url"
-                            :revoke-url="disableSharing(roster.slug).url"
-                            :hint="t('list.share.hint')"
-                            :texts="shareTexts"
-                            :open-label="t('list.share.open')"
-                            data-feature="F-19"
-                        />
-                        <Button
-                            v-if="permissions.can_edit"
-                            as-child
-                            variant="outline"
-                            :class="buttonClass"
-                        >
-                            <Link :href="editRoster(roster.slug).url">
-                                <Settings aria-hidden="true" />
-                                {{ t('list.edit.title') }}
-                            </Link>
-                        </Button>
-                        <Button
-                            v-if="permissions.can_add_items && items.length"
-                            :class="buttonClass"
-                            data-feature="F-14"
-                            @click="openItemDialog()"
-                        >
-                            <Plus aria-hidden="true" />
-                            {{ t('list.item.add') }}
-                        </Button>
-                    </div>
-                </div>
+                        {{ listDate }}
+                    </span>
+                </template>
+                <template #description>
+                    <p
+                        v-if="roster.description"
+                        class="max-w-[65ch] text-[17px] break-words whitespace-pre-line"
+                    >
+                        <LinkifiedText :text="roster.description" />
+                    </p>
+                </template>
+                <template #main="{ action }">
+                    <Button
+                        v-if="permissions.can_add_items && items.length"
+                        v-bind="action"
+                        data-feature="F-14"
+                        @click="openItemDialog()"
+                    >
+                        <Plus aria-hidden="true" />
+                        {{ t('list.item.add') }}
+                    </Button>
+                </template>
 
                 <div
                     v-if="items.length || otherViewers.length"
@@ -605,7 +599,7 @@ const chipClass =
                         {{ t('list.allTaken.text') }}</span
                     >
                 </div>
-            </header>
+            </EntityHeader>
 
             <SectionBox
                 id="items-title"

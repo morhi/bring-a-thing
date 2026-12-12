@@ -2,7 +2,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { useEcho, usePresenceChannel } from '@laravel/echo-vue';
 import {
-    ArrowLeft,
     CalendarDays,
     Check,
     CheckCheck,
@@ -11,10 +10,8 @@ import {
     Clock,
     LogOut,
     Pencil,
-    Settings,
     Sparkles,
     Table2,
-    Users,
     X,
 } from '@lucide/vue';
 import { createReusableTemplate } from '@vueuse/core';
@@ -52,13 +49,13 @@ import {
 } from '@/actions/App/Http/Controllers/PollRowController';
 import { updateForPoll as updateRole } from '@/actions/App/Http/Controllers/PersonRoleController';
 import { dashboard } from '@/routes';
-import ChatButton from '@/components/app/chat-button.vue';
+import { show as showWithoutGroup } from '@/routes/without-group';
 import ChatDock from '@/components/app/chat-dock.vue';
 import ChatPanel from '@/components/app/chat-panel.vue';
 import AvatarStack from '@/components/app/avatar-stack.vue';
 import DateBlock from '@/components/app/date-block.vue';
 import EmptyState from '@/components/app/empty-state.vue';
-import ShareDialog from '@/components/app/share-dialog.vue';
+import EntityHeader from '@/components/app/entity-header.vue';
 import PollCalendar from '@/components/app/poll-calendar.vue';
 import PollGrid from '@/components/app/poll-grid.vue';
 import NoteDialog from '@/components/app/poll/note-dialog.vue';
@@ -154,16 +151,26 @@ const deadlineLabel = computed(() => {
     });
 });
 
-const backLink = computed(() => {
-    if (poll.value.source_event) {
+// The source event of a follow-up poll is its parent, unless the viewer may not open it (F-12)
+const parent = computed(() =>
+    permissions.value.can_view_source_event ? poll.value.source_event : null,
+);
+
+const back = computed(() => {
+    if (parent.value) {
         return {
-            href: showEvent(poll.value.source_event.slug).url,
-            name: poll.value.source_event.title,
+            href: showEvent(parent.value.slug).url,
+            label: t('poll.back', { name: parent.value.title }),
         };
     }
 
     if (!poll.value.group_slug) {
-        return { href: dashboard().url, name: null };
+        return props.page.is_own_standalone
+            ? {
+                  href: showWithoutGroup().url,
+                  label: t('nav.backTo', { name: t('withoutGroup.title') }),
+              }
+            : { href: dashboard().url, label: t('nav.backToDashboard') };
     }
 
     if (!permissions.value.can_view_group) {
@@ -172,7 +179,23 @@ const backLink = computed(() => {
 
     return {
         href: showGroup(poll.value.group_slug).url,
-        name: poll.value.group_name ?? '',
+        label: t('poll.back', { name: poll.value.group_name ?? '' }),
+    };
+});
+
+const group = computed(() => {
+    const slug = poll.value.group_slug;
+
+    if (slug) {
+        return {
+            name: poll.value.group_name ?? '',
+            href: permissions.value.can_view_group ? showGroup(slug).url : null,
+        };
+    }
+
+    return {
+        name: t('newList.standalone'),
+        href: props.page.is_own_standalone ? showWithoutGroup().url : null,
     };
 });
 
@@ -1054,7 +1077,7 @@ useEcho<{ deleted?: boolean }>(
         }
 
         if (payload.deleted) {
-            router.visit(backLink.value?.href ?? dashboard().url);
+            router.visit(back.value?.href ?? dashboard().url);
 
             return;
         }
@@ -1087,8 +1110,6 @@ const otherViewers = computed(() =>
 );
 
 const buttonClass = 'h-(--control-height) px-4';
-const outlineClass =
-    'bg-control text-fg hover:bg-surface-muted dark:bg-control dark:hover:bg-surface-muted';
 </script>
 
 <template>
@@ -1147,153 +1168,131 @@ const outlineClass =
 
     <ChatDock>
         <div class="flex flex-col gap-10">
-            <header class="flex flex-col gap-[18px]" :data-feature="featureId">
-                <Link
-                    v-if="backLink"
-                    :href="backLink.href"
-                    class="text-fg-muted hover:text-fg -my-0.5 inline-flex min-h-6 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold"
-                >
-                    <ArrowLeft class="size-4" aria-hidden="true" />
-                    {{
-                        backLink.name === null
-                            ? t('nav.backToDashboard')
-                            : t('poll.back', { name: backLink.name })
-                    }}
-                </Link>
-                <div class="flex flex-wrap items-start gap-x-5 gap-y-4">
-                    <div class="flex min-w-0 flex-[1_1_280px] flex-col gap-2.5">
-                        <h1 class="text-h1 break-words">{{ poll.title }}</h1>
-                        <div
-                            class="text-fg-muted flex flex-wrap items-center gap-x-3 gap-y-2 text-sm"
-                        >
-                            <Badge :variant="status.variant">{{
-                                status.label
-                            }}</Badge>
-                            <Badge variant="outline">{{
-                                isDateFinder
-                                    ? t('group.polls.dateFinder')
-                                    : t('group.polls.attendance')
-                            }}</Badge>
-                            <Badge variant="outline">{{
-                                poll.uses_time_slots
-                                    ? t('newPoll.mode.slots')
-                                    : t('newPoll.mode.day')
-                            }}</Badge>
-                            <Link
-                                v-if="
-                                    permissions.can_view_group &&
-                                    poll.group_slug
-                                "
-                                :href="showGroup(poll.group_slug).url"
-                                class="text-primary hover:text-primary-hover inline-flex items-center gap-1.5 rounded-sm font-semibold underline-offset-[3px] hover:underline"
-                            >
-                                <Users class="size-4" aria-hidden="true" />
-                                {{ poll.group_name }}
-                            </Link>
-                            <span
-                                v-else
-                                class="inline-flex items-center gap-1.5 font-semibold"
-                            >
-                                <Users class="size-4" aria-hidden="true" />
-                                {{ poll.group_name ?? t('newList.standalone') }}
-                            </span>
-                            <span class="inline-flex items-center gap-1.5">
-                                <UserAvatar
-                                    :name="poll.organizer_name"
-                                    size="sm"
-                                />
-                                {{
-                                    t('poll.by', {
-                                        name:
-                                            poll.organizer_name ??
-                                            t('common.noName'),
-                                    })
-                                }}
-                            </span>
-                            <span
-                                v-if="deadlineLabel"
-                                class="inline-flex items-center gap-1.5"
-                                :class="
-                                    poll.has_passed_deadline && 'text-warning'
-                                "
-                                data-feature="F-08"
-                            >
-                                <Clock class="size-4" aria-hidden="true" />
-                                {{ deadlineLabel }}
-                            </span>
-                        </div>
-                        <p
-                            v-if="poll.description"
-                            class="max-w-[65ch] text-[17px] break-words whitespace-pre-line"
-                        >
-                            <LinkifiedText :text="poll.description" />
-                        </p>
-                    </div>
-                    <div
-                        class="flex w-full flex-wrap gap-2 min-[720px]:ml-auto min-[720px]:w-auto"
+            <EntityHeader
+                :data-feature="featureId"
+                :title="poll.title"
+                :back="back"
+                :parent="
+                    parent
+                        ? {
+                              href: showEvent(parent.slug).url,
+                              label: t('group.polls.followUp', {
+                                  event: parent.title,
+                              }),
+                              icon: CalendarDays,
+                          }
+                        : null
+                "
+                :group="group"
+                :organizer="{
+                    name: poll.organizer_name,
+                    label: t('event.organizer', {
+                        name: poll.organizer_name ?? t('common.noName'),
+                    }),
+                }"
+                :chat="{ unread: page.unread_count, open: chatOpen }"
+                :share="
+                    page.invite_link
+                        ? {
+                              id: 'poll-link',
+                              url: page.invite_link.url,
+                              createUrl: storeInviteLink(poll.slug).url,
+                              regenerateUrl: regenerateInviteLink(poll.slug)
+                                  .url,
+                              revokeUrl: revokeInviteLink(poll.slug).url,
+                              hint: t('entityLink.pollHint'),
+                              feature: 'F-27',
+                          }
+                        : null
+                "
+                :edit="
+                    permissions.can_edit
+                        ? {
+                              href: editPoll(poll.slug).url,
+                              label: t('common.edit'),
+                              icon: Pencil,
+                          }
+                        : null
+                "
+                @toggle-chat="chatOpen = !chatOpen"
+            >
+                <template #badges>
+                    <Badge :variant="status.variant">{{ status.label }}</Badge>
+                    <Badge variant="outline">{{
+                        isDateFinder
+                            ? t('group.polls.dateFinder')
+                            : t('group.polls.attendance')
+                    }}</Badge>
+                    <Badge variant="outline">{{
+                        poll.uses_time_slots
+                            ? t('newPoll.mode.slots')
+                            : t('newPoll.mode.day')
+                    }}</Badge>
+                </template>
+                <template #meta>
+                    <span
+                        v-if="deadlineLabel"
+                        class="inline-flex items-center gap-1.5"
+                        :class="poll.has_passed_deadline && 'text-warning'"
                         data-feature="F-08"
                     >
-                        <Button
-                            type="button"
-                            v-if="permissions.can_close"
-                            variant="outline"
-                            :class="outlineClass"
-                            @click="close"
-                        >
-                            {{ t('poll.actions.close') }}
-                        </Button>
-                        <Button
-                            type="button"
-                            v-if="permissions.can_reopen"
-                            variant="outline"
-                            :class="outlineClass"
-                            @click="reopen"
-                        >
-                            {{ t('poll.actions.reopen') }}
-                        </Button>
-                        <Button
-                            v-if="permissions.can_edit"
-                            as-child
-                            variant="outline"
-                            :class="outlineClass"
-                        >
-                            <Link :href="editPoll(poll.slug).url">
-                                <Settings aria-hidden="true" />
-                                {{ t('poll.edit.title') }}
-                            </Link>
-                        </Button>
-                        <ChatButton
-                            :unread="page.unread_count"
-                            :open="chatOpen"
-                            :class="outlineClass"
-                            @toggle="chatOpen = !chatOpen"
-                        />
-                        <ShareDialog
-                            v-if="page.invite_link"
-                            id="poll-link"
-                            size="default"
-                            :trigger-class="outlineClass"
-                            :url="page.invite_link.url"
-                            :create-url="storeInviteLink(poll.slug).url"
-                            :regenerate-url="
-                                regenerateInviteLink(poll.slug).url
-                            "
-                            :revoke-url="revokeInviteLink(poll.slug).url"
-                            :hint="t('entityLink.pollHint')"
-                            data-feature="F-27"
-                        />
-                        <Button
-                            v-if="permissions.can_withdraw"
-                            type="button"
-                            variant="outline"
-                            :class="outlineClass"
-                            @click="withdrawOpen = true"
-                        >
-                            <LogOut aria-hidden="true" />
-                            {{ t('poll.withdraw') }}
-                        </Button>
-                    </div>
-                </div>
+                        <Clock class="size-4" aria-hidden="true" />
+                        {{ deadlineLabel }}
+                    </span>
+                </template>
+                <template #description>
+                    <p
+                        v-if="poll.description"
+                        class="max-w-[65ch] text-[17px] break-words whitespace-pre-line"
+                    >
+                        <LinkifiedText :text="poll.description" />
+                    </p>
+                </template>
+                <template #main="{ action }">
+                    <Button
+                        v-if="permissions.can_close"
+                        type="button"
+                        v-bind="action"
+                        data-feature="F-08"
+                        @click="close"
+                    >
+                        {{ t('poll.actions.close') }}
+                    </Button>
+                    <Button
+                        v-if="permissions.can_reopen"
+                        type="button"
+                        v-bind="action"
+                        data-feature="F-08"
+                        @click="reopen"
+                    >
+                        {{ t('poll.actions.reopen') }}
+                    </Button>
+                </template>
+                <template #leave="{ action }">
+                    <Button
+                        v-if="permissions.can_withdraw"
+                        type="button"
+                        v-bind="action"
+                        data-feature="F-08"
+                        @click="withdrawOpen = true"
+                    >
+                        <LogOut aria-hidden="true" />
+                        {{ t('poll.withdraw') }}
+                    </Button>
+                </template>
+                <template #hint>
+                    <p
+                        v-if="
+                            permissions.can_edit &&
+                            isOpen &&
+                            !permissions.can_close
+                        "
+                        class="text-fg-soft max-w-[40ch] text-sm min-[720px]:text-right"
+                        data-feature="F-08"
+                    >
+                        {{ t('poll.closesByFixing') }}
+                    </p>
+                </template>
 
                 <div
                     v-if="!isOpen"
@@ -1327,7 +1326,7 @@ const outlineClass =
                     <AvatarStack :people="otherViewers" :max="5" />
                     <span>{{ t('poll.presence') }}</span>
                 </div>
-            </header>
+            </EntityHeader>
 
             <section
                 aria-labelledby="grid-title"

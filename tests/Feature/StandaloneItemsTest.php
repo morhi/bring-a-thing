@@ -147,7 +147,10 @@ it('F-12: follow-up polls, sub-events and fixed events of standalone items stay 
     $followUp = Poll::query()->where('title', 'Rehearsal')->firstOrFail();
 
     $this->actingAs($organizer)->get(route('events.create-any', ['parent_event_id' => $event->id]))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('form.parent_event_id', $event->id)->where('form.group_slug', null));
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('form.parent_event_id', $event->id)
+            ->where('form.parent_event_slug', $event->slug)
+            ->where('form.group_slug', null));
     $this->actingAs($organizer)->post(route('events.store-any'), [
         'title' => 'Soundcheck',
         'date' => now()->addWeek()->format('Y-m-d'),

@@ -4,6 +4,7 @@ use App\Enums\GroupRole;
 use App\Models\Event;
 use App\Models\Friend;
 use App\Models\Group;
+use App\Models\GroupMembershipRequest;
 use App\Models\Poll;
 use App\Models\Roster;
 use App\Models\User;
@@ -229,3 +230,21 @@ it('F-04: shows member emails to owners and admins only, members see their own e
             ->where('page.members.1.email', null)
             ->where('page.members.2.email', 'mia@example.com'));
 });
+
+it('F-03: the group page sends the pending membership request count only to who can resolve requests', function (string $viewer, int $count) {
+    [$group, $owner, $member] = dashboardGroup();
+    $admin = groupAdminOf($group);
+    $guest = User::factory()->create();
+    grantOn(dashboardEvent($group, $owner), $guest);
+    GroupMembershipRequest::factory()->count(2)->for($group)->create();
+    GroupMembershipRequest::factory()->create();
+    $user = ['owner' => $owner, 'admin' => $admin, 'member' => $member, 'guest' => $guest][$viewer];
+
+    $this->actingAs($user)->get(route('groups.show', $group))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('page.pending_request_count', $count));
+})->with([
+    'owner' => ['owner', 2],
+    'admin' => ['admin', 0],
+    'member' => ['member', 0],
+    'link guest' => ['guest', 0],
+]);

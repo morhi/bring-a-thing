@@ -472,7 +472,10 @@ it('F-10: a manager creates a sub-event that starts with the parent participants
     $this->actingAs($organizer)
         ->get(route('events.create', ['group' => $group, 'parent_event_id' => $parent->id]))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('form.parent_event_id', $parent->id)->where('form.parent_event_title', $parent->title));
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('form.parent_event_id', $parent->id)
+            ->where('form.parent_event_title', $parent->title)
+            ->where('form.parent_event_slug', $parent->slug));
 
     $this->actingAs($organizer)
         ->post(route('events.store', $group), eventInput(['parent_event_id' => $parent->id, 'date' => '2027-03-12', 'end_date' => '2027-03-13']))
@@ -542,3 +545,51 @@ it('F-10: a parent event from another group is rejected', function () {
 
     expect(Event::query()->where('parent_event_id', $foreign->id)->exists())->toBeFalse();
 });
+
+it('F-10: deleting a sub-event returns to its parent event', function (bool $standalone) {
+    [$group, $owner] = eventGroup(0);
+    $groupId = $standalone ? null : $group->id;
+    $parent = Event::factory()->create(['group_id' => $groupId, 'organizer_id' => $owner->id]);
+    $child = Event::factory()->create(['group_id' => $groupId, 'organizer_id' => $owner->id, 'parent_event_id' => $parent->id]);
+
+    $this->actingAs($owner)
+        ->delete(route('events.destroy', $child))
+        ->assertRedirect(route('events.show', $parent))
+        ->assertSessionHas('success', 'Event deleted');
+
+    expect(Event::query()->pluck('id')->all())->toBe([$parent->id]);
+})->with([
+    'group event' => [false],
+    'standalone event' => [true],
+]);
+
+it('F-10: deleting a sub-event whose parent the person may not open skips the parent', function () {
+    [$organizer, $childOrganizer] = User::factory()->count(2)->create()->all();
+    $parent = dashboardEvent(null, $organizer);
+    $child = dashboardEvent(null, $childOrganizer, null, null, ['parent_event_id' => $parent->id]);
+
+    $this->actingAs($childOrganizer)->delete(route('events.destroy', $child))->assertRedirect(route('dashboard'));
+});
+
+it('F-10: a sub-event names its parent only to who may open it', function (bool $mayOpen) {
+    [$group, $owner] = dashboardGroup();
+    $guest = User::factory()->create();
+    $parent = dashboardEvent($group, $owner, null, null, ['title' => 'Hidden parent']);
+    $child = dashboardEvent($group, $owner, null, null, ['parent_event_id' => $parent->id, 'title' => 'Opened child']);
+    // A join through the child's link also grants the parent (F-26), so this state is built directly
+    grantOn($child, $guest);
+
+    if ($mayOpen) {
+        grantOn($parent, $guest);
+    }
+
+    $response = $this->actingAs($guest)->get(route('events.show', $child))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('page.permissions.can_view_parent', $mayOpen)
+        ->where('page.event.is_child', true));
+
+    expect($response->inertiaProps('page.event.parent_event.slug'))->toBe($mayOpen ? $parent->slug : null)
+        ->and(str_contains(json_encode($response->inertiaProps()), 'Hidden parent'))->toBe($mayOpen);
+})->with([
+    'may open the parent' => [true],
+    'may not open the parent' => [false],
+]);
