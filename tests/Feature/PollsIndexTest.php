@@ -210,3 +210,19 @@ it('F-22: a follow-up poll row on the dashboard and on "All polls" names its eve
     'dashboard' => ['dashboard'],
     'all polls' => ['polls.index'],
 ]);
+
+it('F-09: a poll whose dates are all fixed asks nobody for an answer', function () {
+    [$group, $owner, $member] = dashboardGroup();
+    $poll = dashboardPoll($group, $owner, 1);
+    dashboardEvent($group, $owner, attributes: ['origin_poll_option_id' => $poll->options()->sole()->id]);
+
+    expect(pollsIndexSlugs($member))->toBe([$poll->slug])
+        ->and(pollsIndexSlugs($member, ['unanswered' => 1]))->toBe([]);
+
+    $this->actingAs($member)->get(route('polls.index'))->assertInertia(fn (Assert $page) => $page
+        ->where('polls.0.total', 0)
+        ->where('polls.0.status', null));
+    $this->actingAs($member)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        ->has('waiting', 0)
+        ->where('polls.0.status', null));
+});

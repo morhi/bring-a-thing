@@ -82,7 +82,7 @@ const feature = computed(() => {
         </template>
         <template #count>
             <span class="flex flex-col text-[13px] leading-4">
-                <span>{{
+                <span v-if="poll.total">{{
                     ownProgressLabel(
                         poll.answered,
                         poll.total,
@@ -100,7 +100,7 @@ const feature = computed(() => {
         <template #badges>
             <PollStatusBadge :closed="poll.is_closed" :fixed="poll.is_fixed" />
             <Badge
-                v-if="!poll.is_closed"
+                v-if="!poll.is_closed && poll.status"
                 variant="outline"
                 :class="statusClass[poll.status]"
                 >{{ t(`dash.polls.status.${poll.status}`) }}</Badge

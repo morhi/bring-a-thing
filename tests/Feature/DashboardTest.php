@@ -269,7 +269,7 @@ it('F-22: current polls carries the own answer status', function (int $answered,
     'none' => [0, 'unanswered', 1],
 ]);
 
-it('F-09: while a poll is open, only unfixed options count towards the own status', function (array $answered, string $status, int $done, int $total, int $waiting, int $fixedCount) {
+it('F-09: while a poll is open, only unfixed options count towards the own status', function (array $answered, ?string $status, int $done, int $total, int $waiting, int $fixedCount) {
     [$group, $owner, $member] = dashboardGroup();
     $poll = dashboardPoll($group, $owner, 3);
     $options = $poll->options()->orderBy('id')->get();
@@ -291,7 +291,7 @@ it('F-09: while a poll is open, only unfixed options count towards the own statu
     'unfixed answered, fixed not' => [[1, 2], 'answered', 2, 2, 0, 1],
     'one unfixed answered' => [[1], 'partial', 1, 2, 1, 1],
     'only the fixed one answered' => [[0], 'unanswered', 0, 2, 1, 1],
-    'every option fixed' => [[], 'unanswered', 0, 0, 0, 3],
+    'every option fixed' => [[], null, 0, 0, 0, 3],
 ]);
 
 it('F-22: a poll of a group the person is not in is not under current polls', function () {

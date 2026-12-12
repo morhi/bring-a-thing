@@ -190,3 +190,19 @@ it('F-25: member and guest groups share the limit of five and list a group once'
 
     expect(searchTitles($response->json())['groups'])->toBe(['Gig 1', 'Gig 2', 'Gig 3', 'Gig 4', 'Gig 5']);
 });
+
+it('F-25: event dates read like the rows, with the same month abbreviations', function (string $language, string $date, string $expected) {
+    $user = User::factory()->create(['language' => $language]);
+    $group = searchGroup($user);
+    Event::factory()->create(['group_id' => $group->id, 'title' => 'Gig', 'date' => $date]);
+
+    $this->actingAs($user)->getJson(route('search', ['q' => 'gig']))
+        ->assertOk()
+        ->assertJsonPath('sections.0.results.0.context', $expected.' · Band');
+})->with([
+    'German December' => ['de', '2026-12-25', 'Fr, 25. Dez. 2026'],
+    'German March' => ['de', '2027-03-14', 'So, 14. März 2027'],
+    'German May' => ['de', '2027-05-03', 'Mo, 3. Mai 2027'],
+    'English September' => ['en', '2026-09-25', 'Fri, 25 Sept 2026'],
+    'English December' => ['en', '2026-12-25', 'Fri, 25 Dec 2026'],
+]);

@@ -541,6 +541,7 @@ return [
     'poll.empty.title' => 'No answers yet',
     'poll.empty.text' => 'Nobody has answered so far. Your row above is ready for your answer.',
     'poll.empty.textDone' => 'Nobody has answered so far. You marked your row as done.',
+    'poll.empty.textNothing' => 'Nobody has answered so far, and there is nothing left to answer.',
     'poll.actions.fix' => 'Fix dates',
     'poll.actions.close' => 'Close poll',
     'poll.actions.reopen' => 'Reopen poll',

@@ -392,6 +392,13 @@ const ownRespondent = computed(() =>
     ),
 );
 const isRespondent = computed(() => ownRespondent.value !== undefined);
+// Nothing is left to answer on a closed poll or once every date is fixed (F-09)
+const isAnswerable = computed(
+    () =>
+        permissions.value.can_respond &&
+        poll.value.options.some((option) => !option.is_fixed),
+);
+
 // Fixed options keep their answers (F-09), so "Fill open" leaves them out
 const hasOpenOptions = computed(() =>
     poll.value.options.some(
@@ -1503,7 +1510,9 @@ const buttonClass = 'h-(--control-height) px-4';
                     :text="
                         page.own_done
                             ? t('poll.empty.textDone')
-                            : t('poll.empty.text')
+                            : isAnswerable
+                              ? t('poll.empty.text')
+                              : t('poll.empty.textNothing')
                     "
                 />
             </section>

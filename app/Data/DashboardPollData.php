@@ -21,7 +21,7 @@ class DashboardPollData extends Data
         public string $title,
         public PollType $type,
         public bool $uses_time_slots,
-        public DashboardPollStatus $status,
+        public ?DashboardPollStatus $status,
         public ?string $group_name,
         public int $answered,
         public int $total,
@@ -73,9 +73,9 @@ class DashboardPollData extends Data
      * Build one poll row with the viewer's own progress and the people who answered (F-06 to F-09, F-22).
      *
      * While the poll is open only unfixed options count for the own progress,
-     * since fixed ones are locked (F-09). A poll without options counts as
-     * not answered; answered_count counts audience members with at least one
-     * answer. group_name is null for a standalone poll. answer_deadline is a
+     * since fixed ones are locked (F-09). With no option to count, total is 0
+     * and there is no own status; answered_count counts audience members with
+     * at least one answer. group_name is null for a standalone poll. answer_deadline is a
      * UTC instant, shown in the viewer's zone (F-08).
      */
     private static function fromPoll(Poll $poll, User $viewer, bool $namesEvent): self
@@ -108,10 +108,14 @@ class DashboardPollData extends Data
     }
 
     /**
-     * Map the answered option count to the own status.
+     * Map the answered option count to the own status, or none when there is nothing to answer.
      */
-    private static function status(int $answered, int $total): DashboardPollStatus
+    private static function status(int $answered, int $total): ?DashboardPollStatus
     {
+        if ($total === 0) {
+            return null;
+        }
+
         if ($answered === 0) {
             return DashboardPollStatus::Unanswered;
         }

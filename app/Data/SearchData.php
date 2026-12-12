@@ -18,6 +18,14 @@ use Spatie\LaravelData\Data;
 class SearchData extends Data
 {
     /**
+     * The month abbreviations of "de-CH" and "en-GB".
+     */
+    private const SHORT_MONTHS = [
+        'de' => ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'],
+        'en' => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'],
+    ];
+
+    /**
      * How many records each type returns; the palette is a jump list, not a result page.
      */
     public const int LIMIT = 5;
@@ -217,14 +225,17 @@ class SearchData extends Data
 
     /**
      * Format a date like the rows do, with weekday and year: "Thu, 15 Oct 2026" or "Do, 15. Okt. 2026".
+     *
+     * The rows use the browser's month abbreviations, which Carbon does not match.
      */
     private static function formatDate(CarbonInterface $date, string $locale): string
     {
         $date = $date->locale($locale);
+        $month = self::SHORT_MONTHS[$locale === 'de' ? 'de' : 'en'][$date->month - 1];
 
         // German short weekdays carry a period, which the rows drop
         return $locale === 'de'
-            ? rtrim($date->isoFormat('dd'), '.').', '.$date->isoFormat('D. MMM YYYY')
-            : $date->isoFormat('ddd, D MMM YYYY');
+            ? rtrim($date->isoFormat('dd'), '.').', '.$date->day.'. '.$month.' '.$date->year
+            : $date->isoFormat('ddd').', '.$date->day.' '.$month.' '.$date->year;
     }
 }

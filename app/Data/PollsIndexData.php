@@ -35,7 +35,7 @@ class PollsIndexData extends Data
             ->orderBy('id')
             ->get();
         $rows = collect(DashboardPollData::rowsFor($polls, $user))
-            ->when($filters->unanswered, fn ($rows) => $rows->filter(fn (DashboardPollData $poll) => $poll->status !== DashboardPollStatus::Answered));
+            ->when($filters->unanswered, fn ($rows) => $rows->filter(fn (DashboardPollData $poll) => in_array($poll->status, [DashboardPollStatus::Unanswered, DashboardPollStatus::Partial], true)));
 
         return new self(
             polls: $rows->values()->all(),
