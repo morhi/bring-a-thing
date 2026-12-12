@@ -777,7 +777,10 @@ function cellTint(column: {
                                     size="sm"
                                     :class="avatarClass"
                                 />
-                                <span class="min-w-0 flex-1">
+                                <!-- As high as name and role, so rows without a role are just as tall -->
+                                <span
+                                    class="flex min-h-10 min-w-0 flex-1 flex-col justify-center"
+                                >
                                     <!-- Only the name truncates; on phones "(you)" leaves it the room, as the own row is tinted and edged -->
                                     <span
                                         class="flex min-w-0 gap-1"

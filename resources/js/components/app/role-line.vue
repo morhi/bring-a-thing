@@ -111,8 +111,9 @@ onBeforeUnmount(() => setEditing(false));
 </script>
 
 <template>
-    <!-- One fixed height in every state, so rows never move -->
+    <!-- One fixed height in every state, so rows never move; without a role or a field it takes no room and the name centres -->
     <span
+        v-if="editable || role"
         class="text-fg-muted relative block h-5 min-w-0 text-(length:--role-size) leading-5 font-normal"
         :style="sizeStyle"
         data-feature="F-35"

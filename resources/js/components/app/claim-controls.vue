@@ -273,6 +273,18 @@ watch(
     () => closeForm(),
 );
 
+const hasControls = computed(
+    () =>
+        (props.canClaim &&
+            (ownClaim.value ? !isTask.value : remaining.value > 0)) ||
+        !!ownClaim.value?.canRemove ||
+        showClaimFor.value,
+);
+// Without a control to share the row with, the actions join the claims instead of taking a row of their own
+const actionsBesideClaims = computed(
+    () => !form.value && !hasControls.value && props.claims.length > 0,
+);
+
 const formError = computed(() => localError.value || props.error || '');
 const formLabel = computed(() =>
     form.value?.name
@@ -283,22 +295,34 @@ const formLabel = computed(() =>
 
 <template>
     <div class="flex flex-col gap-3" data-feature="F-15">
-        <ul
+        <div
             v-if="claims.length"
-            class="border-border flex flex-col border-t pt-1.5"
+            class="border-border flex items-end gap-2 border-t pt-1.5"
         >
-            <li v-for="claim in claims" :key="claim.id">
-                <ClaimBadge
-                    :name="claim.name"
-                    :quantity="isTask ? null : claim.quantity"
-                    :unit="unit"
-                    :is-own="claim.isOwn"
-                    :can-remove="claim.canRemove && !claim.isOwn"
-                    :disabled="processing"
-                    @remove="askRelease(claim)"
-                />
-            </li>
-        </ul>
+            <ul class="flex min-w-0 flex-1 flex-col">
+                <li v-for="claim in claims" :key="claim.id">
+                    <ClaimBadge
+                        :name="claim.name"
+                        :quantity="isTask ? null : claim.quantity"
+                        :unit="unit"
+                        :is-own="claim.isOwn"
+                        :can-remove="claim.canRemove && !claim.isOwn"
+                        :disabled="processing"
+                        @remove="askRelease(claim)"
+                    />
+                </li>
+            </ul>
+            <div
+                v-if="actionsBesideClaims"
+                :class="[
+                    'flex shrink-0 items-center gap-2 empty:hidden',
+                    // Level with a single claim, else with the last one
+                    claims.length === 1 ? 'self-center' : 'mb-0.5',
+                ]"
+            >
+                <slot name="actions" />
+            </div>
+        </div>
 
         <p
             v-if="showOwnWarning"
@@ -360,7 +384,7 @@ const formLabel = computed(() =>
         </form>
 
         <!-- The actions sit outside the wrapping group so they never drop onto a line of their own -->
-        <div v-else class="flex items-end gap-2">
+        <div v-else-if="!actionsBesideClaims" class="flex items-end gap-2">
             <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                 <template v-if="canClaim">
                     <Button

@@ -182,6 +182,11 @@ function waitingHref(item: App.Data.DashboardWaitingData): string {
         : showEvent(item.slug).url;
 }
 
+// A date wraps as a whole, never between its parts
+function unbroken(text: string): string {
+    return text.replaceAll(' ', '\u00a0');
+}
+
 function waitingMeta(item: App.Data.DashboardWaitingData): string {
     if (item.kind === 'poll') {
         const answered = item.answered
@@ -195,9 +200,11 @@ function waitingMeta(item: App.Data.DashboardWaitingData): string {
         return `${item.group_name ?? t('newList.standalone')} · ${answered}`;
     }
 
-    const when = formatEventDate(
-        { date: item.date, starts_at: item.starts_at },
-        locale.value,
+    const when = unbroken(
+        formatEventDate(
+            { date: item.date, starts_at: item.starts_at },
+            locale.value,
+        ),
     );
 
     const accepted = tc('dash.waiting.eventMeta', item.accepted_count ?? 0, {
@@ -210,7 +217,7 @@ function waitingMeta(item: App.Data.DashboardWaitingData): string {
 // Parents can share a title, so the reference carries the parent's date and time too
 function parentReference(parent: App.Data.EventSummaryData): string {
     return t('event.partOf', {
-        event: `${parent.title}, ${formatEventDate(parent, locale.value)}`,
+        event: `${parent.title}, ${unbroken(formatEventDate(parent, locale.value))}`,
     });
 }
 
