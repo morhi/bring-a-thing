@@ -359,78 +359,83 @@ const formLabel = computed(() =>
             </p>
         </form>
 
-        <div v-else class="flex flex-wrap items-center gap-2">
-            <template v-if="canClaim">
-                <Button
-                    v-if="!ownClaim && remaining > 0"
-                    type="button"
-                    size="sm"
-                    :disabled="processing"
-                    @click="claimOwn"
-                >
-                    <Check aria-hidden="true" />
-                    {{ isTask ? t('list.claim.task') : t('list.claim.part') }}
-                </Button>
-                <Button
-                    v-if="ownClaim && !isTask"
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    :disabled="processing"
-                    @click="openForm(null, null, null)"
-                >
-                    {{ t('list.claim.change') }}
-                </Button>
-            </template>
-            <Button
-                v-if="ownClaim?.canRemove"
-                type="button"
-                variant="ghost"
-                size="sm"
-                :disabled="processing"
-                @click="emit('release', ownClaim.id)"
-            >
-                {{ t('list.claim.removeOwn') }}
-            </Button>
-
-            <DropdownMenu v-if="showClaimFor">
-                <DropdownMenuTrigger as-child>
+        <!-- The actions sit outside the wrapping group so they never drop onto a line of their own -->
+        <div v-else class="flex items-end gap-2">
+            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <template v-if="canClaim">
                     <Button
+                        v-if="!ownClaim && remaining > 0"
                         type="button"
-                        variant="ghost"
                         size="sm"
                         :disabled="processing"
+                        @click="claimOwn"
                     >
-                        <UserPlus aria-hidden="true" />
-                        {{ t('list.claim.for') }}
+                        <Check aria-hidden="true" />
+                        {{
+                            isTask ? t('list.claim.task') : t('list.claim.part')
+                        }}
                     </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                    align="start"
-                    class="max-h-[60vh] min-w-56"
-                >
-                    <DropdownMenuLabel>{{
-                        t('list.claim.for')
-                    }}</DropdownMenuLabel>
-                    <DropdownMenuItem
-                        v-for="candidate in candidates"
-                        :key="candidate.id"
-                        @select="claimFor(candidate)"
+                    <Button
+                        v-if="ownClaim && !isTask"
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        :disabled="processing"
+                        @click="openForm(null, null, null)"
                     >
-                        <span class="min-w-0 flex-1 truncate">{{
-                            candidate.name
-                        }}</span>
-                        <CircleHelp
-                            v-if="candidate.warning"
-                            class="text-warning"
-                            aria-hidden="true"
-                        />
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
+                        {{ t('list.claim.change') }}
+                    </Button>
+                </template>
+                <Button
+                    v-if="ownClaim?.canRemove"
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    :disabled="processing"
+                    @click="emit('release', ownClaim.id)"
+                >
+                    {{ t('list.claim.removeOwn') }}
+                </Button>
 
-            <span class="flex-1" aria-hidden="true" />
-            <slot name="actions" />
+                <DropdownMenu v-if="showClaimFor">
+                    <DropdownMenuTrigger as-child>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            :disabled="processing"
+                        >
+                            <UserPlus aria-hidden="true" />
+                            {{ t('list.claim.for') }}
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                        align="start"
+                        class="max-h-[60vh] min-w-56"
+                    >
+                        <DropdownMenuLabel>{{
+                            t('list.claim.for')
+                        }}</DropdownMenuLabel>
+                        <DropdownMenuItem
+                            v-for="candidate in candidates"
+                            :key="candidate.id"
+                            @select="claimFor(candidate)"
+                        >
+                            <span class="min-w-0 flex-1 truncate">{{
+                                candidate.name
+                            }}</span>
+                            <CircleHelp
+                                v-if="candidate.warning"
+                                class="text-warning"
+                                aria-hidden="true"
+                            />
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+            <div class="flex shrink-0 items-center gap-2 empty:hidden">
+                <slot name="actions" />
+            </div>
         </div>
 
         <AlertDialog v-model:open="releaseOpen">
