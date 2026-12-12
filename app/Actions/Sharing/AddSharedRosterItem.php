@@ -16,7 +16,7 @@ class AddSharedRosterItem
      * field values outside the list's own fields are dropped, since a
      * stashed draft may outlive a field the owner deleted meanwhile.
      *
-     * @param  array<string, mixed>  $draft  name, quantity, unit, notes and custom_fields keyed by field ID
+     * @param  array<string, mixed>  $draft  name, quantity, unit, notes, date and custom_fields keyed by field ID
      */
     public function handle(Roster $roster, array $draft): RosterItem
     {
@@ -26,6 +26,7 @@ class AddSharedRosterItem
             'quantity' => $draft['quantity'] ?? null,
             'unit' => $draft['unit'] ?? null,
             'notes' => $draft['notes'] ?? null,
+            'date' => $draft['date'] ?? null,
         ]);
 
         $fieldIds = $roster->customFields()->pluck('id')->all();

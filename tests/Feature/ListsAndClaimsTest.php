@@ -503,17 +503,115 @@ it('F-18: a list manager who may not see the linked poll receives no other peopl
             ->where('page.items.0.attendance_day.unavailable_user_ids', []));
 });
 
-it('F-19: a share link visitor receives no attendance answers', function () {
+it('F-18: a shared list without a linked day shows no day and no warning', function () {
     $owner = User::factory()->create();
-    $absent = User::factory()->create();
-    [$roster, $option] = listsAttendanceRoster($owner, [$absent]);
-    $option->responses()->create(['user_id' => $absent->id, 'status' => PollResponseStatus::No]);
+    $roster = Roster::factory()->create(['owner_id' => $owner->id, 'group_id' => listsGroupWith($owner)->id]);
     $roster->enableSharing();
     RosterItem::factory()->create(['roster_id' => $roster->id]);
 
+    $this->actingAs(User::factory()->create())->get(route('shared-rosters.show', $roster->share_token))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Shared/RosterShow', false)
+            ->where('roster.attendance_day', null)
+            ->where('roster.items.0.attendance_day', null)
+            ->where('roster.items.0.attendance_warning', false));
+});
+
+/**
+ * Create a shared group list linked to day A with a "Cake" item on it and a "Chairs" item on day B,
+ * where one member answered yes and one no on both days.
+ *
+ * @return array{0: Roster, 1: PollOption, 2: PollOption}
+ */
+function listsSharedAttendanceRoster(): array
+{
+    $owner = User::factory()->create();
+    $present = User::factory()->create();
+    $absent = User::factory()->create();
+    [$roster, $dayA] = listsAttendanceRoster($owner, [$present, $absent]);
+    $dayA->update(['date' => '2027-03-12']);
+    $dayB = PollOption::factory()->create(['poll_id' => $dayA->poll_id, 'date' => '2027-03-13']);
+
+    foreach ([$dayA, $dayB] as $day) {
+        $day->responses()->create(['user_id' => $present->id, 'status' => PollResponseStatus::Yes]);
+        $day->responses()->create(['user_id' => $absent->id, 'status' => PollResponseStatus::No]);
+    }
+
+    $roster->enableSharing();
+    RosterItem::factory()->create(['roster_id' => $roster->id, 'name' => 'Cake']);
+    RosterItem::factory()->create(['roster_id' => $roster->id, 'name' => 'Chairs', 'attendance_poll_option_id' => $dayB->id]);
+
+    return [$roster, $dayA, $dayB];
+}
+
+it('F-18: a guest with the share link sees the list day and item days without anyone\'s answers', function () {
+    [$roster, $dayA, $dayB] = listsSharedAttendanceRoster();
+
     $this->get(route('shared-rosters.show', $roster->share_token))
         ->assertOk()
-        ->assertDontSee('available_user_ids');
+        ->assertDontSee($dayA->poll->slug)
+        ->assertDontSee($dayA->poll->title)
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Shared/RosterShow', false)
+            ->where('roster.attendance_day.option_id', $dayA->id)
+            ->where('roster.attendance_day.date', '2027-03-12')
+            ->where('roster.attendance_day.available_user_ids', [])
+            ->where('roster.attendance_day.unavailable_user_ids', [])
+            ->where('roster.items.0.name', 'Cake')
+            ->where('roster.items.0.attendance_day.option_id', $dayA->id)
+            ->where('roster.items.0.attendance_day.date', '2027-03-12')
+            ->where('roster.items.0.attendance_day.available_user_ids', [])
+            ->where('roster.items.0.attendance_day.unavailable_user_ids', [])
+            ->where('roster.items.0.attendance_warning', false)
+            ->where('roster.items.1.attendance_day.option_id', $dayB->id)
+            ->where('roster.items.1.attendance_day.date', '2027-03-13')
+            ->where('roster.items.1.attendance_day.available_user_ids', [])
+            ->where('roster.items.1.attendance_day.unavailable_user_ids', [])
+            ->where('roster.items.1.attendance_warning', false));
+});
+
+it('F-18: a logged-in viewer of the shared list is warned by their own answer for each item\'s day', function (?PollResponseStatus $onDayA, ?PollResponseStatus $onDayB, bool $warnsCake, bool $warnsChairs) {
+    [$roster, $dayA, $dayB] = listsSharedAttendanceRoster();
+    $viewer = User::factory()->create();
+    grantOn($dayA->poll, $viewer);
+
+    foreach ([[$dayA, $onDayA], [$dayB, $onDayB]] as [$day, $status]) {
+        if ($status !== null) {
+            $day->responses()->create(['user_id' => $viewer->id, 'status' => $status]);
+        }
+    }
+
+    $available = fn (?PollResponseStatus $status): array => $status === null || $status === PollResponseStatus::No ? [] : [$viewer->id];
+    $unavailable = fn (?PollResponseStatus $status): array => $status === PollResponseStatus::No ? [$viewer->id] : [];
+
+    $this->actingAs($viewer)->get(route('shared-rosters.show', $roster->share_token))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Shared/RosterShow', false)
+            ->where('roster.attendance_day.available_user_ids', $available($onDayA))
+            ->where('roster.attendance_day.unavailable_user_ids', $unavailable($onDayA))
+            ->where('roster.items.0.attendance_day.available_user_ids', $available($onDayA))
+            ->where('roster.items.0.attendance_day.unavailable_user_ids', $unavailable($onDayA))
+            ->where('roster.items.0.attendance_warning', $warnsCake)
+            ->where('roster.items.1.attendance_day.available_user_ids', $available($onDayB))
+            ->where('roster.items.1.attendance_day.unavailable_user_ids', $unavailable($onDayB))
+            ->where('roster.items.1.attendance_warning', $warnsChairs));
+})->with([
+    'yes, no' => [PollResponseStatus::Yes, PollResponseStatus::No, false, true],
+    'no, yes' => [PollResponseStatus::No, PollResponseStatus::Yes, true, false],
+    'maybe, none' => [PollResponseStatus::Maybe, null, false, true],
+]);
+
+it('F-18: a warned viewer can still claim through the share link', function () {
+    [$roster, $dayA] = listsSharedAttendanceRoster();
+    $viewer = User::factory()->create();
+    grantOn($dayA->poll, $viewer);
+    $dayA->responses()->create(['user_id' => $viewer->id, 'status' => PollResponseStatus::No]);
+    $item = $roster->items()->firstWhere('name', 'Cake');
+
+    $this->actingAs($viewer)->post(route('shared-rosters.items.claim.store', [$roster->share_token, $item]))
+        ->assertSessionHas('success', 'Claim saved');
+
+    $this->assertDatabaseHas('roster_item_claims', ['roster_item_id' => $item->id, 'user_id' => $viewer->id]);
 });
 
 it('F-18 offers only attendance polls of the same group', function () {

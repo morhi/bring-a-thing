@@ -7,6 +7,7 @@ use App\Models\PollOption;
 use App\Models\PollResponse;
 use App\Models\User;
 use App\Support\WallClock;
+use Illuminate\Support\Collection;
 use Spatie\LaravelData\Data;
 
 class AttendanceDayData extends Data
@@ -17,8 +18,8 @@ class AttendanceDayData extends Data
      */
     public function __construct(
         public int $option_id,
-        public string $poll_slug,
-        public string $poll_title,
+        public ?string $poll_slug,
+        public ?string $poll_title,
         public ?string $date,
         public ?string $starts_at,
         public ?string $label,
@@ -45,10 +46,42 @@ class AttendanceDayData extends Data
             ? $option->responses
             : $option->responses->where('user_id', $viewer->getKey());
 
+        return self::build($option, $responses, $option->poll->slug, $option->poll->title);
+    }
+
+    /**
+     * Build the linked day of the shared list for a share link visitor (F-18, F-19).
+     *
+     * The visitor gets their own answer at most, and nothing that names the
+     * poll, since the link does not open it.
+     */
+    public static function forShareLink(PollOption $option, ?User $viewer): self
+    {
+        $option->loadMissing('responses');
+        $responses = $viewer ? $option->responses->where('user_id', $viewer->getKey()) : $option->responses->take(0);
+
+        return self::build($option, $responses, null, null);
+    }
+
+    /**
+     * Whether claiming on this day needs the "Claim anyway" confirmation for the given person (F-18).
+     */
+    public function warns(User $user): bool
+    {
+        return ! in_array($user->getKey(), $this->available_user_ids, true);
+    }
+
+    /**
+     * Build the day with the given answers.
+     *
+     * @param  Collection<int, PollResponse>  $responses
+     */
+    private static function build(PollOption $option, Collection $responses, ?string $pollSlug, ?string $pollTitle): self
+    {
         return new self(
             option_id: $option->id,
-            poll_slug: $option->poll->slug,
-            poll_title: $option->poll->title,
+            poll_slug: $pollSlug,
+            poll_title: $pollTitle,
             date: $option->date?->format('Y-m-d'),
             starts_at: WallClock::iso($option->starts_at),
             label: $option->label,
@@ -63,13 +96,5 @@ class AttendanceDayData extends Data
                 ->values()
                 ->all(),
         );
-    }
-
-    /**
-     * Whether claiming on this day needs the "Claim anyway" confirmation for the given person (F-18).
-     */
-    public function warns(User $user): bool
-    {
-        return ! in_array($user->getKey(), $this->available_user_ids, true);
     }
 }

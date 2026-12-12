@@ -126,3 +126,54 @@ export function attendanceDayLabel(
 
     return parts.join(', ');
 }
+
+/**
+ * Name the item's own attendance day, unless it is the list's day, which the list head shows (F-18).
+ */
+export function ownAttendanceDay(
+    item: App.Data.RosterItemData,
+    listDay: App.Data.AttendanceDayData | null,
+    language: Locale,
+): { label: string; day: App.Data.AttendanceDayData } | null {
+    const day = item.attendance_day;
+
+    if (!day || day.option_id === listDay?.option_id) {
+        return null;
+    }
+
+    return { label: attendanceDayLabel(day, language), day };
+}
+
+/**
+ * Say why a claim for the person needs "Claim anyway" (F-18); a null name addresses the viewer.
+ */
+export function attendanceWarning(
+    day: App.Data.AttendanceDayData | null,
+    personId: number | null,
+    name: string | null,
+    language: Locale,
+): string | null {
+    if (
+        !day ||
+        personId === null ||
+        day.available_user_ids.includes(personId)
+    ) {
+        return null;
+    }
+
+    const date = attendanceDayLabel(
+        { date: dayOf(day), starts_at: null, label: null },
+        language,
+    );
+    const said = day.unavailable_user_ids.includes(personId);
+
+    if (name === null) {
+        return said
+            ? t('list.attendance.youNo', { date })
+            : t('list.attendance.youNone', { date });
+    }
+
+    return said
+        ? t('list.attendance.otherNo', { name, date })
+        : t('list.attendance.otherNone', { name, date });
+}

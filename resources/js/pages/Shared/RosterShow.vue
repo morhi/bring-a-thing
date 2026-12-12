@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import {
     CalendarDays,
     Check,
@@ -16,12 +16,13 @@ import {
     store as storeSharedClaim,
 } from '@/actions/App/Http/Controllers/SharedRosterClaimController';
 import { store as storeSharedItem } from '@/actions/App/Http/Controllers/SharedRosterItemController';
+import AttendanceDay from '@/components/app/attendance-day.vue';
 import type {
     ClaimEntry,
     ClaimRequest,
 } from '@/components/app/claim-controls.vue';
 import EmptyState from '@/components/app/empty-state.vue';
-import FormField from '@/components/app/form-field.vue';
+import ItemFormDialog from '@/components/app/item-form-dialog.vue';
 import ItemRow from '@/components/app/item-row.vue';
 import LoginForm from '@/components/app/login-form.vue';
 import type { LoginPendingClaim } from '@/components/app/login-form.vue';
@@ -31,20 +32,17 @@ import SectionBox from '@/components/app/section-box.vue';
 import SectionBoxItem from '@/components/app/section-box-item.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import LinkifiedText from '@/components/app/linkified-text.vue';
 import { useI18n } from '@/composables/use-i18n';
 import WebsiteLayout from '@/layouts/WebsiteLayout.vue';
-import { groupItemsByDate, itemFields, relativeDay } from '@/lib/roster-items';
+import {
+    attendanceDayLabel,
+    attendanceWarning,
+    groupItemsByDate,
+    itemFields,
+    ownAttendanceDay,
+    relativeDay,
+} from '@/lib/roster-items';
 
 defineOptions({ layout: WebsiteLayout });
 
@@ -88,6 +86,18 @@ function claimsOf(item: App.Data.RosterItemData): ClaimEntry[] {
         isOwn: claim.is_own,
         canRemove: claim.is_own,
     }));
+}
+
+// Only a logged-in viewer has an answer to be warned about (F-18)
+function ownWarning(item: App.Data.RosterItemData): string | null {
+    return item.attendance_warning
+        ? attendanceWarning(
+              item.attendance_day,
+              page.props.auth.user?.id ?? null,
+              null,
+              locale.value,
+          )
+        : null;
 }
 
 // In-place login (F-01, F-19): claims and adds wait in the session and complete in order after the login
@@ -167,51 +177,16 @@ function release(item: App.Data.RosterItemData): void {
 // Adding (F-14 setting): a guest's draft waits in the session until the login on this page
 
 const addOpen = ref(false);
-const addForm = useForm({
-    name: '',
-    quantity: '' as string | number,
-    unit: '',
-    notes: '',
-    custom_fields: {} as Record<number, string>,
-});
 
-function startAdd(): void {
-    addForm.reset();
-    addForm.clearErrors();
-    addForm.custom_fields = Object.fromEntries(
-        props.roster.custom_fields.map((field) => [field.id, '']),
-    );
-    addOpen.value = true;
-}
-
-function saveItem(): void {
-    const hasQuantity = addForm.quantity !== '' && addForm.quantity !== null;
-
-    addForm
-        .transform((data) => ({
-            name: data.name,
-            quantity: hasQuantity ? Number(data.quantity) : null,
-            unit: hasQuantity && data.unit.trim() ? data.unit.trim() : null,
-            notes: data.notes.trim() || null,
-            custom_fields: data.custom_fields,
-        }))
-        .post(storeSharedItem(props.roster.token).url, {
-            preserveScroll: true,
-            onSuccess: () => {
-                addOpen.value = false;
-
-                if (!loggedIn.value) {
-                    openLogin();
-                }
-            },
-        });
+function onItemSaved(): void {
+    if (!loggedIn.value) {
+        openLogin();
+    }
 }
 
 const buttonClass = 'h-(--control-height) px-4';
 const chipClass =
     'border-border text-fg-muted inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-semibold';
-const inputClass =
-    'bg-control border-control-border hover:border-fg-soft focus-visible:border-primary-ring placeholder:text-fg-soft h-(--control-height) rounded-(--control-radius) px-3.5 text-[15px]';
 </script>
 
 <template>
@@ -223,29 +198,54 @@ const inputClass =
                 <div class="flex min-w-0 flex-[1_1_320px] flex-col gap-2.5">
                     <h1 class="text-h1 break-words">{{ roster.title }}</h1>
                     <p
+                        v-if="roster.parent_title"
+                        class="text-fg-muted text-sm font-semibold break-words"
+                    >
+                        {{
+                            t('list.placement.for', {
+                                title: roster.parent_title,
+                            })
+                        }}
+                    </p>
+                    <p
                         v-if="roster.description"
                         class="text-fg-muted max-w-[65ch] text-[17px] break-words whitespace-pre-line"
                     >
                         <LinkifiedText :text="roster.description" />
                     </p>
                     <div
-                        v-if="listDate && roster.date"
+                        v-if="roster.date || roster.attendance_day"
                         class="flex flex-wrap items-center gap-2"
                     >
-                        <span :class="chipClass">
-                            <CalendarDays class="size-3.5" aria-hidden="true" />
-                            {{ listDate }}
-                        </span>
-                        <Badge
-                            v-if="roster.is_past"
-                            class="bg-surface-muted text-fg-muted"
-                            >{{ t('list.past') }}</Badge
-                        >
-                        <Badge
-                            v-else
-                            class="bg-primary-soft text-primary-soft-fg"
-                            >{{ relativeDay(roster.date) }}</Badge
-                        >
+                        <template v-if="listDate && roster.date">
+                            <span :class="chipClass">
+                                <CalendarDays
+                                    class="size-3.5"
+                                    aria-hidden="true"
+                                />
+                                {{ listDate }}
+                            </span>
+                            <Badge
+                                v-if="roster.is_past"
+                                class="bg-surface-muted text-fg-muted"
+                                >{{ t('list.past') }}</Badge
+                            >
+                            <Badge
+                                v-else
+                                class="bg-primary-soft text-primary-soft-fg"
+                                >{{ relativeDay(roster.date) }}</Badge
+                            >
+                        </template>
+                        <AttendanceDay
+                            v-if="roster.attendance_day"
+                            variant="chip"
+                            :label="
+                                attendanceDayLabel(
+                                    roster.attendance_day,
+                                    locale,
+                                )
+                            "
+                        />
                     </div>
                 </div>
                 <div class="flex flex-wrap gap-2">
@@ -262,7 +262,7 @@ const inputClass =
                         v-if="roster.can_add_items && items.length"
                         :class="buttonClass"
                         data-feature="F-14"
-                        @click="startAdd"
+                        @click="addOpen = true"
                     >
                         <Plus aria-hidden="true" />
                         {{ t('list.item.add') }}
@@ -389,9 +389,15 @@ const inputClass =
                                         item,
                                         roster.custom_fields,
                                     ),
+                                    attendanceDay: ownAttendanceDay(
+                                        item,
+                                        roster.attendance_day,
+                                        locale,
+                                    ),
                                 }"
                                 :claims="claimsOf(item)"
                                 :can-claim="item.can_claim"
+                                :attendance-warning="ownWarning(item)"
                                 :error="claimErrors[item.id] || null"
                                 :processing="claimingItem === item.id"
                                 @claim="claim(item, $event)"
@@ -416,7 +422,7 @@ const inputClass =
                     size="lg"
                     :class="buttonClass"
                     data-feature="F-14"
-                    @click="startAdd"
+                    @click="addOpen = true"
                 >
                     <Plus aria-hidden="true" />
                     {{ t('list.empty.add') }}
@@ -424,141 +430,12 @@ const inputClass =
             </EmptyState>
         </SectionBox>
 
-        <Dialog v-model:open="addOpen">
-            <DialogContent
-                class="box-float max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:max-w-lg"
-            >
-                <DialogHeader>
-                    <DialogTitle class="font-display text-xl">{{
-                        t('list.item.addTitle')
-                    }}</DialogTitle>
-                    <DialogDescription class="sr-only">{{
-                        roster.title
-                    }}</DialogDescription>
-                </DialogHeader>
-                <form
-                    id="shared-item-form"
-                    class="flex flex-col gap-(--space-stack)"
-                    novalidate
-                    data-feature="F-14"
-                    @submit.prevent="saveItem"
-                >
-                    <FormField
-                        :label="t('list.item.name')"
-                        control="shared-item-name"
-                        required
-                        :error="addForm.errors.name"
-                    >
-                        <template #default="{ describedBy, invalid }">
-                            <Input
-                                id="shared-item-name"
-                                v-model="addForm.name"
-                                required
-                                :placeholder="t('list.item.namePlaceholder')"
-                                :aria-describedby="describedBy"
-                                :aria-invalid="invalid || undefined"
-                                :class="inputClass"
-                            />
-                        </template>
-                    </FormField>
-                    <div class="grid gap-(--space-stack) sm:grid-cols-2">
-                        <FormField
-                            :label="t('list.item.quantity')"
-                            control="shared-item-quantity"
-                            :hint="t('list.item.quantityHint')"
-                            :error="addForm.errors.quantity"
-                        >
-                            <template #default="{ describedBy, invalid }">
-                                <Input
-                                    id="shared-item-quantity"
-                                    v-model="addForm.quantity"
-                                    type="number"
-                                    min="0"
-                                    step="any"
-                                    inputmode="decimal"
-                                    :aria-describedby="describedBy"
-                                    :aria-invalid="invalid || undefined"
-                                    :class="inputClass"
-                                />
-                            </template>
-                        </FormField>
-                        <FormField
-                            :label="t('list.item.unit')"
-                            control="shared-item-unit"
-                            :error="addForm.errors.unit"
-                        >
-                            <template #default="{ describedBy, invalid }">
-                                <Input
-                                    id="shared-item-unit"
-                                    v-model="addForm.unit"
-                                    :placeholder="
-                                        t('list.item.unitPlaceholder')
-                                    "
-                                    :disabled="
-                                        addForm.quantity === '' ||
-                                        addForm.quantity === null
-                                    "
-                                    :aria-describedby="describedBy"
-                                    :aria-invalid="invalid || undefined"
-                                    :class="inputClass"
-                                />
-                            </template>
-                        </FormField>
-                    </div>
-                    <FormField
-                        :label="t('list.item.notes')"
-                        control="shared-item-notes"
-                        :error="addForm.errors.notes"
-                    >
-                        <template #default="{ describedBy, invalid }">
-                            <Textarea
-                                id="shared-item-notes"
-                                v-model="addForm.notes"
-                                rows="2"
-                                :aria-describedby="describedBy"
-                                :aria-invalid="invalid || undefined"
-                            />
-                        </template>
-                    </FormField>
-                    <FormField
-                        v-for="field in roster.custom_fields"
-                        :key="field.id"
-                        :label="field.name"
-                        :control="`shared-item-field-${field.id}`"
-                        data-feature="F-16"
-                    >
-                        <template #default="{ id, describedBy }">
-                            <Input
-                                :id="id"
-                                v-model="addForm.custom_fields[field.id]"
-                                :aria-describedby="describedBy"
-                                :class="inputClass"
-                            />
-                        </template>
-                    </FormField>
-                    <p
-                        v-if="addForm.errors.custom_fields"
-                        class="text-danger text-sm"
-                        role="alert"
-                    >
-                        {{ addForm.errors.custom_fields }}
-                    </p>
-                </form>
-                <DialogFooter class="-mx-6 -mb-6 flex-wrap gap-2 px-6">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        @click="addOpen = false"
-                        >{{ t('dialog.cancel') }}</Button
-                    >
-                    <Button
-                        type="submit"
-                        form="shared-item-form"
-                        :disabled="addForm.processing"
-                        >{{ t('list.item.add') }}</Button
-                    >
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <ItemFormDialog
+            v-model:open="addOpen"
+            :list-title="roster.title"
+            :custom-fields="roster.custom_fields"
+            :url="storeSharedItem(roster.token).url"
+            @saved="onItemSaved"
+        />
     </div>
 </template>

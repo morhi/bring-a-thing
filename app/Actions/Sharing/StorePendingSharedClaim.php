@@ -99,7 +99,7 @@ class StorePendingSharedClaim
     /**
      * Append a guest's validated item draft to the pending actions.
      *
-     * @param  array<string, mixed>  $draft  name, quantity, unit, notes and custom_fields keyed by field ID
+     * @param  array<string, mixed>  $draft  name, quantity, unit, notes, date and custom_fields keyed by field ID
      */
     public function queueItem(Request $request, Roster $roster, array $draft): void
     {

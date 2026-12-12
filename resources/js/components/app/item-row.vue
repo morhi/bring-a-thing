@@ -7,14 +7,14 @@ export type ItemRowItem = {
     notes?: string | null;
     fields?: { name: string; value: string }[];
     // Attendance day of the item itself (F-18); the list's own day is shown in the list head.
-    attendanceDay?: { label: string; href: string } | null;
+    attendanceDay?: { label: string; href?: string | null } | null;
 };
 </script>
 
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
-import { CalendarCheck, Ellipsis, MessageSquare } from '@lucide/vue';
+import { Ellipsis, MessageSquare } from '@lucide/vue';
 import { computed, useId } from 'vue';
+import AttendanceDay from '@/components/app/attendance-day.vue';
 import type {
     ClaimCandidate,
     ClaimEntry,
@@ -170,19 +170,11 @@ const hasMenu = computed(() => showAddComment.value || props.canEdit);
                         <dd class="m-0 break-words">{{ field.value }}</dd>
                     </div>
                 </dl>
-                <Link
+                <AttendanceDay
                     v-if="item.attendanceDay"
+                    :label="item.attendanceDay.label"
                     :href="item.attendanceDay.href"
-                    class="text-primary hover:text-primary-hover inline-flex w-fit items-center gap-1.5 text-sm font-semibold hover:underline"
-                    data-feature="F-18"
-                >
-                    <CalendarCheck class="size-4" aria-hidden="true" />
-                    {{
-                        t('list.attendance.day', {
-                            date: item.attendanceDay.label,
-                        })
-                    }}
-                </Link>
+                />
             </div>
             <span
                 :class="

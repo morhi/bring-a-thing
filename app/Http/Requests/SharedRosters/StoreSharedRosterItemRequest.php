@@ -33,6 +33,7 @@ class StoreSharedRosterItemRequest extends FormRequest
             'quantity' => ['nullable', 'numeric', 'min:0.01'],
             'unit' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string'],
+            'date' => ['nullable', 'date'],
             'custom_fields' => ['array'],
             'custom_fields.*' => ['nullable', 'string'],
         ];

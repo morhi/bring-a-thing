@@ -23,6 +23,8 @@ class SharedRosterData extends Data
         public ?string $description,
         public ?string $date,
         public bool $is_past,
+        public ?string $parent_title,
+        public ?AttendanceDayData $attendance_day,
         public bool $can_add_items,
         public bool $is_all_taken,
         public array $custom_fields,
@@ -37,15 +39,19 @@ class SharedRosterData extends Data
      * the link lifetime feed the login on the same page (F-01). A
      * logged-in viewer's own claims are marked so they can change them. A
      * guest's pending claims and adds on this list feed the login panel.
+     * The event or group is named by its title only, without a link.
      *
      * @param  list<array<string, mixed>>  $pendingActions  see StorePendingSharedClaim
      */
     public static function fromRoster(Roster $roster, ?User $viewer = null, array $pendingActions = []): self
     {
         $roster->load([
+            'attendancePollOption.responses',
             'customFields',
+            'event:id,title',
+            'group:id,name',
             'items' => fn ($query) => $query
-                ->with(['claims.user:id,name', 'customFieldValues', 'attendancePollOption'])
+                ->with(['claims.user:id,name', 'customFieldValues', 'attendancePollOption.responses'])
                 ->orderBy('date'),
         ]);
 
@@ -58,6 +64,8 @@ class SharedRosterData extends Data
             description: $roster->description,
             date: $roster->date?->format('Y-m-d'),
             is_past: $roster->isPast(),
+            parent_title: $roster->event?->title ?? $roster->group?->name,
+            attendance_day: $roster->attendancePollOption ? AttendanceDayData::forShareLink($roster->attendancePollOption, $viewer) : null,
             can_add_items: $roster->canBeAddedToByShareLinkVisitor(),
             is_all_taken: $items->isNotEmpty() && $items->every(fn (RosterItemData $item) => $item->is_fully_claimed),
             custom_fields: $roster->customFields->map(fn (CustomField $field) => CustomFieldData::fromField($field))->all(),

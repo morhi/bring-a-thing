@@ -26,7 +26,7 @@ class SharedRosterItemController extends Controller
 
         abort_unless($roster->canBeAddedToByShareLinkVisitor(), 403);
 
-        $draft = $request->safe()->only(['name', 'quantity', 'unit', 'notes', 'custom_fields']);
+        $draft = $request->safe()->only(['name', 'quantity', 'unit', 'notes', 'date', 'custom_fields']);
 
         if (! $user = $request->user()) {
             $pendingActions->queueItem($request, $roster, $draft);

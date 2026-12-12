@@ -64,13 +64,18 @@ class RosterItemData extends Data
     /**
      * Build an item of the shared list for a share link visitor (F-19).
      *
-     * Leaves out user IDs, comments and attendance details; claiming opens
-     * the login on the same page. A logged-in visitor's own claim stays
-     * changeable even when the item is fully claimed.
+     * Leaves out user IDs of claimants, comments and other people's
+     * attendance answers; claiming opens the login on the same page. A
+     * logged-in visitor is warned by their own answer (F-18), and their own
+     * claim stays changeable even when the item is fully claimed.
      */
     public static function forShareLink(RosterItem $item, ?User $viewer = null): self
     {
         $data = self::build($item, false, $viewer);
+        $attendanceOption = $item->effective_attendance_poll_option;
+
+        $data->attendance_day = $attendanceOption ? AttendanceDayData::forShareLink($attendanceOption, $viewer) : null;
+        $data->attendance_warning = $viewer && ($data->attendance_day?->warns($viewer) ?? false);
         $ownClaim = $viewer ? $item->claims->firstWhere('user_id', $viewer->getKey()) : null;
         $data->can_claim = $ownClaim !== null || ! $data->is_fully_claimed;
 

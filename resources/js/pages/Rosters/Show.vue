@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     useConnectionStatus,
     useEcho,
@@ -7,7 +7,6 @@ import {
 } from '@laravel/echo-vue';
 import {
     ArrowLeft,
-    CalendarCheck,
     CalendarDays,
     Check,
     Link2,
@@ -45,6 +44,7 @@ import {
     store as storeItem,
     update as updateItem,
 } from '@/actions/App/Http/Controllers/RosterItemController';
+import AttendanceDay from '@/components/app/attendance-day.vue';
 import AvatarStack from '@/components/app/avatar-stack.vue';
 import type {
     ClaimCandidate,
@@ -57,11 +57,10 @@ import ChatDock from '@/components/app/chat-dock.vue';
 import ChatPanel from '@/components/app/chat-panel.vue';
 import CommentThread from '@/components/app/comment-thread.vue';
 import type { ThreadComment } from '@/components/app/comment-thread.vue';
-import DatePicker from '@/components/app/date-picker.vue';
 import EmptyState from '@/components/app/empty-state.vue';
-import FormField from '@/components/app/form-field.vue';
+import ItemFormDialog from '@/components/app/item-form-dialog.vue';
 import ItemRow from '@/components/app/item-row.vue';
-import { dayOf, formatDate } from '@/components/app/poll/dates';
+import { formatDate } from '@/components/app/poll/dates';
 import ProgressBar from '@/components/app/progress-bar.vue';
 import ShareDialog from '@/components/app/share-dialog.vue';
 import SectionBox from '@/components/app/section-box.vue';
@@ -78,29 +77,16 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import {
-    NativeSelect,
-    NativeSelectOptGroup,
-    NativeSelectOption,
-} from '@/components/ui/native-select';
-import { Textarea } from '@/components/ui/textarea';
 import LinkifiedText from '@/components/app/linkified-text.vue';
 import { useChatPanel } from '@/composables/use-chat-panel';
 import { useI18n } from '@/composables/use-i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     attendanceDayLabel,
+    attendanceWarning,
     groupItemsByDate,
     itemFields,
+    ownAttendanceDay,
     relativeDay,
 } from '@/lib/roster-items';
 import { dashboard } from '@/routes';
@@ -148,14 +134,6 @@ const listDate = computed(() =>
         : null,
 );
 
-// The poll title rides in every option, because the closed select and screen readers show the option text alone
-function attendanceOptionLabel(
-    pollTitle: string,
-    option: App.Data.AttendanceOptionData,
-): string {
-    return `${pollTitle}: ${attendanceDayLabel(option, locale.value)}`;
-}
-
 function showError(errors: Record<string, string>): void {
     toast.error(Object.values(errors)[0] ?? t('list.notFound'));
 }
@@ -182,50 +160,24 @@ const grouped = computed(
     () => groups.value.length > 1 || groups.value[0]?.key !== 'all',
 );
 
-// Attendance day (F-18): an item's own day overrides the list's, so only a differing day shows on the item
-
-function attendanceWarningFor(
-    day: App.Data.AttendanceDayData | null,
-    personId: number | null,
-    name: string | null,
-): string | null {
-    if (
-        !day ||
-        personId === null ||
-        day.available_user_ids.includes(personId)
-    ) {
-        return null;
-    }
-
-    const date = attendanceDayLabel(
-        { date: dayOf(day), starts_at: null, label: null },
-        locale.value,
-    );
-    const said = day.unavailable_user_ids.includes(personId);
-
-    if (name === null) {
-        return said
-            ? t('list.attendance.youNo', { date })
-            : t('list.attendance.youNone', { date });
-    }
-
-    return said
-        ? t('list.attendance.otherNo', { name, date })
-        : t('list.attendance.otherNone', { name, date });
-}
+// Attendance day (F-18)
 
 function itemDay(
     item: App.Data.RosterItemData,
-): { label: string; href: string } | null {
-    const day = item.attendance_day;
+): { label: string; href: string | null } | null {
+    const own = ownAttendanceDay(
+        item,
+        roster.value.attendance_day,
+        locale.value,
+    );
 
-    if (!day || day.option_id === roster.value.attendance_day?.option_id) {
+    if (!own) {
         return null;
     }
 
     return {
-        label: attendanceDayLabel(day, locale.value),
-        href: showPoll(day.poll_slug).url,
+        label: own.label,
+        href: own.day.poll_slug ? showPoll(own.day.poll_slug).url : null,
     };
 }
 
@@ -264,10 +216,11 @@ function candidatesFor(item: App.Data.RosterItemData): ClaimCandidate[] {
             return {
                 id: target.user_id,
                 name,
-                warning: attendanceWarningFor(
+                warning: attendanceWarning(
                     item.attendance_day,
                     target.user_id,
                     name,
+                    locale.value,
                 ),
             };
         });
@@ -275,7 +228,12 @@ function candidatesFor(item: App.Data.RosterItemData): ClaimCandidate[] {
 
 function ownWarning(item: App.Data.RosterItemData): string | null {
     return item.attendance_warning
-        ? attendanceWarningFor(item.attendance_day, userId.value, null)
+        ? attendanceWarning(
+              item.attendance_day,
+              userId.value,
+              null,
+              locale.value,
+          )
         : null;
 }
 
@@ -360,86 +318,20 @@ function deleteComment(url: string): void {
 
 const itemDialogOpen = ref(false);
 const editingItem = ref<App.Data.RosterItemData | null>(null);
-const itemForm = useForm({
-    name: '',
-    quantity: '' as string | number,
-    unit: '',
-    notes: '',
-    date: null as string | null,
-    attendance_poll_option_id: '' as string | number,
-    custom_fields: {} as Record<number, string>,
-});
-
-const attendanceGroups = computed(() => {
-    const byPoll = new Map<string, App.Data.AttendanceOptionData[]>();
-
-    for (const option of props.page.attendance_options) {
-        byPoll.set(option.poll_title, [
-            ...(byPoll.get(option.poll_title) ?? []),
-            option,
-        ]);
-    }
-
-    return [...byPoll.entries()].map(([title, options]) => ({
-        title,
-        options,
-    }));
-});
 
 function openItemDialog(item: App.Data.RosterItemData | null = null): void {
     editingItem.value = item;
-    itemForm.clearErrors();
-    itemForm.name = item?.name ?? '';
-    itemForm.quantity = item?.quantity ?? '';
-    itemForm.unit = item?.unit ?? '';
-    itemForm.notes = item?.notes ?? '';
-    itemForm.date = item?.date ?? null;
-    itemForm.attendance_poll_option_id =
-        item?.attendance_day &&
-        item.attendance_day.option_id !== roster.value.attendance_day?.option_id
-            ? item.attendance_day.option_id
-            : '';
-    itemForm.custom_fields = Object.fromEntries(
-        props.page.custom_fields.map((field) => [
-            field.id,
-            item?.custom_field_values.find(
-                (value) => value.custom_field_id === field.id,
-            )?.value ?? '',
-        ]),
-    );
     itemDialogOpen.value = true;
 }
 
-function saveItem(): void {
-    const hasQuantity = itemForm.quantity !== '' && itemForm.quantity !== null;
-
-    itemForm.transform((data) => ({
-        ...data,
-        quantity: hasQuantity ? Number(data.quantity) : null,
-        unit: hasQuantity && data.unit.trim() ? data.unit.trim() : null,
-        notes: data.notes.trim() || null,
-        attendance_poll_option_id:
-            data.attendance_poll_option_id === ''
-                ? null
-                : Number(data.attendance_poll_option_id),
-    }));
-
-    const options = {
-        preserveScroll: true,
-        onSuccess: () => (itemDialogOpen.value = false),
-    };
-
-    if (editingItem.value) {
-        itemForm.patch(
-            updateItem([roster.value.slug, editingItem.value.slug]).url,
-            options,
-        );
-
-        return;
-    }
-
-    itemForm.post(storeItem(roster.value.slug).url, options);
-}
+const itemAction = computed(() =>
+    editingItem.value
+        ? {
+              url: updateItem([roster.value.slug, editingItem.value.slug]).url,
+              method: 'patch' as const,
+          }
+        : { url: storeItem(roster.value.slug).url, method: 'post' as const },
+);
 
 const deleteTarget = ref<App.Data.RosterItemData | null>(null);
 const deleteOpen = ref(false);
@@ -519,8 +411,6 @@ const badgeLinkClass =
     'border-border text-fg-muted hover:border-primary hover:text-primary inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
 const chipClass =
     'border-border text-fg-muted inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-semibold';
-const inputClass =
-    'bg-control border-control-border hover:border-fg-soft focus-visible:border-primary-ring placeholder:text-fg-soft h-(--control-height) rounded-(--control-radius) px-3.5 text-[15px]';
 </script>
 
 <template>
@@ -598,28 +488,23 @@ const inputClass =
                                 />
                                 {{ t('list.placement.standalone') }}
                             </span>
-                            <Link
+                            <AttendanceDay
                                 v-if="roster.attendance_day"
-                                :href="
-                                    showPoll(roster.attendance_day.poll_slug)
-                                        .url
+                                variant="chip"
+                                :label="
+                                    attendanceDayLabel(
+                                        roster.attendance_day,
+                                        locale,
+                                    )
                                 "
-                                :class="badgeLinkClass"
-                                data-feature="F-18"
-                            >
-                                <CalendarCheck
-                                    class="size-3.5"
-                                    aria-hidden="true"
-                                />
-                                {{
-                                    t('list.attendance.day', {
-                                        date: attendanceDayLabel(
-                                            roster.attendance_day,
-                                            locale,
-                                        ),
-                                    })
-                                }}
-                            </Link>
+                                :href="
+                                    roster.attendance_day.poll_slug
+                                        ? showPoll(
+                                              roster.attendance_day.poll_slug,
+                                          ).url
+                                        : null
+                                "
+                            />
                             <span
                                 v-if="roster.share_url"
                                 :class="chipClass"
@@ -842,214 +727,18 @@ const inputClass =
                 </EmptyState>
             </SectionBox>
 
-            <Dialog v-model:open="itemDialogOpen">
-                <DialogContent
-                    class="box-float max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:max-w-lg"
-                >
-                    <DialogHeader>
-                        <DialogTitle class="font-display text-xl">{{
-                            editingItem
-                                ? t('list.item.editTitle')
-                                : t('list.item.addTitle')
-                        }}</DialogTitle>
-                        <DialogDescription class="sr-only">{{
-                            roster.title
-                        }}</DialogDescription>
-                    </DialogHeader>
-                    <form
-                        id="item-form"
-                        class="flex flex-col gap-(--space-stack)"
-                        novalidate
-                        data-feature="F-14"
-                        @submit.prevent="saveItem"
-                    >
-                        <FormField
-                            :label="t('list.item.name')"
-                            control="item-name"
-                            required
-                            :error="itemForm.errors.name"
-                        >
-                            <template #default="{ describedBy, invalid }">
-                                <Input
-                                    id="item-name"
-                                    v-model="itemForm.name"
-                                    required
-                                    :placeholder="
-                                        t('list.item.namePlaceholder')
-                                    "
-                                    :aria-describedby="describedBy"
-                                    :aria-invalid="invalid || undefined"
-                                    :class="inputClass"
-                                />
-                            </template>
-                        </FormField>
-                        <div class="grid gap-(--space-stack) sm:grid-cols-2">
-                            <FormField
-                                :label="t('list.item.quantity')"
-                                control="item-quantity"
-                                :hint="t('list.item.quantityHint')"
-                                :error="itemForm.errors.quantity"
-                            >
-                                <template #default="{ describedBy, invalid }">
-                                    <Input
-                                        id="item-quantity"
-                                        v-model="itemForm.quantity"
-                                        type="number"
-                                        min="0"
-                                        step="any"
-                                        inputmode="decimal"
-                                        :aria-describedby="describedBy"
-                                        :aria-invalid="invalid || undefined"
-                                        :class="inputClass"
-                                    />
-                                </template>
-                            </FormField>
-                            <FormField
-                                :label="t('list.item.unit')"
-                                control="item-unit"
-                                :error="itemForm.errors.unit"
-                            >
-                                <template #default="{ describedBy, invalid }">
-                                    <Input
-                                        id="item-unit"
-                                        v-model="itemForm.unit"
-                                        :placeholder="
-                                            t('list.item.unitPlaceholder')
-                                        "
-                                        :disabled="
-                                            itemForm.quantity === '' ||
-                                            itemForm.quantity === null
-                                        "
-                                        :aria-describedby="describedBy"
-                                        :aria-invalid="invalid || undefined"
-                                        :class="inputClass"
-                                    />
-                                </template>
-                            </FormField>
-                        </div>
-                        <FormField
-                            :label="t('list.item.notes')"
-                            control="item-notes"
-                            :error="itemForm.errors.notes"
-                        >
-                            <template #default="{ describedBy, invalid }">
-                                <Textarea
-                                    id="item-notes"
-                                    v-model="itemForm.notes"
-                                    rows="2"
-                                    :aria-describedby="describedBy"
-                                    :aria-invalid="invalid || undefined"
-                                />
-                            </template>
-                        </FormField>
-                        <FormField
-                            :label="t('list.item.date')"
-                            control="item-date"
-                            :hint="t('list.item.dateHint')"
-                            :error="itemForm.errors.date"
-                        >
-                            <template #default="{ describedBy, invalid }">
-                                <DatePicker
-                                    id="item-date"
-                                    v-model="itemForm.date"
-                                    :described-by="describedBy"
-                                    :invalid="invalid"
-                                />
-                            </template>
-                        </FormField>
-                        <FormField
-                            v-for="field in page.custom_fields"
-                            :key="field.id"
-                            :label="field.name"
-                            :control="`item-field-${field.id}`"
-                            data-feature="F-16"
-                        >
-                            <template #default="{ id, describedBy }">
-                                <Input
-                                    :id="id"
-                                    v-model="itemForm.custom_fields[field.id]"
-                                    :aria-describedby="describedBy"
-                                    :class="inputClass"
-                                />
-                            </template>
-                        </FormField>
-                        <FormField
-                            v-if="attendanceGroups.length"
-                            :label="t('list.attendance.itemLabel')"
-                            control="item-attendance"
-                            :hint="t('list.attendance.itemHint')"
-                            :error="itemForm.errors.attendance_poll_option_id"
-                            data-feature="F-18"
-                        >
-                            <template #default="{ describedBy, invalid }">
-                                <NativeSelect
-                                    id="item-attendance"
-                                    v-model="itemForm.attendance_poll_option_id"
-                                    class="w-full"
-                                    :aria-describedby="describedBy"
-                                    :aria-invalid="invalid || undefined"
-                                >
-                                    <NativeSelectOption value="">{{
-                                        t('list.attendance.sameAsList')
-                                    }}</NativeSelectOption>
-                                    <NativeSelectOptGroup
-                                        v-for="poll in attendanceGroups"
-                                        :key="poll.title"
-                                        :label="poll.title"
-                                    >
-                                        <NativeSelectOption
-                                            v-for="option in poll.options"
-                                            :key="option.id"
-                                            :value="option.id"
-                                            >{{
-                                                attendanceOptionLabel(
-                                                    poll.title,
-                                                    option,
-                                                )
-                                            }}</NativeSelectOption
-                                        >
-                                    </NativeSelectOptGroup>
-                                </NativeSelect>
-                            </template>
-                        </FormField>
-                        <p
-                            v-if="itemForm.errors.custom_fields"
-                            class="text-danger text-sm"
-                            role="alert"
-                        >
-                            {{ itemForm.errors.custom_fields }}
-                        </p>
-                    </form>
-                    <DialogFooter class="-mx-6 -mb-6 flex-wrap gap-2 px-6">
-                        <Button
-                            v-if="editingItem && permissions.can_edit_items"
-                            type="button"
-                            variant="ghost"
-                            class="text-danger sm:mr-auto"
-                            @click="askDeleteItem(editingItem)"
-                        >
-                            {{ t('list.item.delete') }}
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            @click="itemDialogOpen = false"
-                            >{{ t('dialog.cancel') }}</Button
-                        >
-                        <Button
-                            type="submit"
-                            form="item-form"
-                            :disabled="itemForm.processing"
-                        >
-                            {{
-                                editingItem
-                                    ? t('list.item.save')
-                                    : t('list.item.add')
-                            }}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <ItemFormDialog
+                v-model:open="itemDialogOpen"
+                :item="editingItem"
+                :list-title="roster.title"
+                :custom-fields="page.custom_fields"
+                :attendance-options="page.attendance_options"
+                :list-attendance-option-id="roster.attendance_day?.option_id"
+                :url="itemAction.url"
+                :method="itemAction.method"
+                :can-delete="permissions.can_edit_items"
+                @delete="askDeleteItem"
+            />
 
             <AlertDialog v-model:open="deleteOpen">
                 <AlertDialogContent>

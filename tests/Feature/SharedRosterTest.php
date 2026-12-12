@@ -1,8 +1,12 @@
 <?php
 
 use App\Enums\GroupRole;
+use App\Enums\PollType;
 use App\Events\ClaimChanged;
+use App\Models\Event as EventModel;
 use App\Models\Group;
+use App\Models\Poll;
+use App\Models\PollOption;
 use App\Models\Roster;
 use App\Models\RosterItem;
 use App\Models\User;
@@ -326,3 +330,81 @@ it('F-19: still adds the guest item when the pending claim fails because the amo
     $this->assertDatabaseHas('roster_items', ['roster_id' => $roster->id, 'name' => 'Salad']);
     expect(session('pending_shared_actions'))->toBeNull();
 });
+
+it('F-19: the shared list names the event or group it belongs to, without a link', function (string $kind) {
+    $group = Group::factory()->create(['name' => 'Brass Band']);
+    $event = EventModel::factory()->create(['group_id' => $group->id, 'title' => 'Summer Gig']);
+    $roster = Roster::factory()->create([
+        'group_id' => $kind === 'group' ? $group->id : null,
+        'event_id' => $kind === 'event' ? $event->id : null,
+    ]);
+    $roster->enableSharing();
+
+    $response = $this->get(route('shared-rosters.show', $roster->share_token))
+        ->assertInertia(fn ($page) => $page->where('roster.parent_title', ['standalone' => null, 'group' => 'Brass Band', 'event' => 'Summer Gig'][$kind]))
+        ->assertDontSee($event->slug)
+        ->assertDontSee($group->slug);
+
+    if ($kind === 'event') {
+        $response->assertDontSee('Brass Band');
+    }
+})->with(['standalone', 'group', 'event']);
+
+it('F-19: rejects an invalid item date from the share link', function () {
+    $roster = Roster::factory()->create(['members_can_add_items' => true]);
+    $roster->enableSharing();
+
+    $this->post(route('shared-rosters.items.store', $roster->share_token), ['name' => 'Salad', 'date' => 'not-a-date'])
+        ->assertSessionHasErrors('date')
+        ->assertSessionMissing('pending_shared_actions');
+
+    $this->assertDatabaseCount('roster_items', 0);
+});
+
+it('F-19: an item added through the share link keeps its date', function (string $date, ?string $stored, string $effective) {
+    $roster = Roster::factory()->create(['members_can_add_items' => true, 'date' => '2027-03-12']);
+    $roster->enableSharing();
+    $outsider = User::factory()->create();
+
+    $this->actingAs($outsider)->post(route('shared-rosters.items.store', $roster->share_token), ['name' => 'Salad', 'date' => $date])
+        ->assertSessionHasNoErrors();
+
+    expect($roster->items()->sole()->date?->format('Y-m-d'))->toBe($stored);
+    $this->actingAs($outsider)->get(route('shared-rosters.show', $roster->share_token))
+        ->assertInertia(fn ($page) => $page->where('roster.items.0.effective_date', $effective));
+})->with([
+    'own date' => ['2027-03-14', '2027-03-14', '2027-03-14'],
+    'no date' => ['', null, '2027-03-12'],
+]);
+
+it('F-19: a guest\'s item date survives the login', function () {
+    $roster = Roster::factory()->create(['members_can_add_items' => true]);
+    $roster->enableSharing();
+
+    $this->post(route('shared-rosters.items.store', $roster->share_token), ['name' => 'Salad', 'date' => '2027-03-14']);
+    $this->assertDatabaseCount('roster_items', 0);
+
+    followMagicLink(User::factory()->create());
+
+    expect($roster->items()->sole()->date?->format('Y-m-d'))->toBe('2027-03-14');
+});
+
+it('F-19: the share link never stores an attendance day from another group', function (bool $loggedIn) {
+    $roster = Roster::factory()->create(['group_id' => Group::factory()->create()->id, 'members_can_add_items' => true]);
+    $roster->enableSharing();
+    $poll = Poll::factory()->create(['type' => PollType::Attendance, 'group_id' => Group::factory()->create()->id]);
+    $foreign = PollOption::factory()->create(['poll_id' => $poll->id]);
+    $user = User::factory()->create();
+
+    if ($loggedIn) {
+        $this->actingAs($user);
+    }
+
+    $this->post(route('shared-rosters.items.store', $roster->share_token), ['name' => 'Salad', 'attendance_poll_option_id' => $foreign->id]);
+
+    if (! $loggedIn) {
+        followMagicLink($user);
+    }
+
+    $this->assertDatabaseMissing('roster_items', ['attendance_poll_option_id' => $foreign->id]);
+})->with(['logged-in outsider' => [true], 'guest' => [false]]);
