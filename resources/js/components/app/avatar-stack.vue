@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import UserAvatar from '@/components/app/user-avatar.vue';
 import { useI18n } from '@/composables/use-i18n';
 
-export type AvatarStackPerson = {
+type AvatarStackPerson = {
     id: number | string;
     name?: string | null;
     email?: string | null;
