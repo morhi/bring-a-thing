@@ -50,6 +50,52 @@ it('F-22: an upcoming event with the status "pending" is waiting, a past one is 
         ->has('upcoming', 0));
 });
 
+it('F-22: an accepted sub-event gets no dashboard row', function () {
+    [$group, $owner, $member] = dashboardGroup();
+    $parent = dashboardEvent($group, $owner, $member, ParticipationStatus::Accepted);
+    dashboardEvent($group, $owner, $member, ParticipationStatus::Accepted, ['parent_event_id' => $parent->id]);
+
+    $this->actingAs($member)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        ->has('upcoming', 1)
+        ->where('upcoming.0.slug', $parent->slug));
+});
+
+it('F-22: a pending sub-event stays under "Waiting for you" and names its parent', function () {
+    [$group, $owner, $member] = dashboardGroup();
+    $parent = dashboardEvent($group, $owner, $member, ParticipationStatus::Accepted, ['date' => '2027-05-01', 'starts_at' => null]);
+    $child = dashboardEvent($group, $owner, $member, ParticipationStatus::Pending, ['parent_event_id' => $parent->id]);
+    $topLevel = dashboardEvent($group, $owner, $member, ParticipationStatus::Pending);
+
+    $this->actingAs($member)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        ->has('waiting', 2)
+        ->where('waiting', function (Collection $waiting) use ($parent, $child, $topLevel) {
+            $rows = $waiting->keyBy('slug');
+
+            return $rows[$child->slug]['parent_event']['slug'] === $parent->slug
+                && $rows[$child->slug]['parent_event']['title'] === $parent->title
+                && $rows[$child->slug]['parent_event']['date'] === '2027-05-01'
+                && $rows[$topLevel->slug]['parent_event'] === null;
+        })
+        ->has('upcoming', 1)
+        ->where('upcoming.0.slug', $parent->slug));
+});
+
+it('F-22: a pending sub-event names no parent the person may not open', function () {
+    [$group, $owner] = dashboardGroup();
+    $guest = User::factory()->create();
+    $parent = dashboardEvent($group, $owner, null, null, ['title' => 'Hidden parent']);
+    $child = dashboardEvent($group, $owner, $guest, ParticipationStatus::Pending, ['parent_event_id' => $parent->id]);
+    // A join through the child's link also grants the parent (F-26), so this state is built directly
+    grantOn($child, $guest);
+
+    $response = $this->actingAs($guest)->get(route('dashboard'))->assertOk();
+    $response->assertInertia(fn (Assert $page) => $page
+        ->has('waiting', 1)
+        ->where('waiting.0.slug', $child->slug)
+        ->where('waiting.0.parent_event', null));
+    expect(json_encode($response->viewData('page')['props']))->not->toContain('Hidden parent');
+});
+
 it('F-22: a pending event under "Waiting for you" carries how many accepted so far', function () {
     [$group, $owner, $member] = dashboardGroup();
     $event = dashboardEvent($group, $owner, $member, ParticipationStatus::Pending);
@@ -581,6 +627,7 @@ it('F-22: the dashboard needs no additional queries for more groups, polls, even
             $group->addMember($user, GroupRole::Member, now());
             $event = dashboardEvent($group, $owner, $user, ParticipationStatus::Pending);
             dashboardEvent($group, $owner, $user, ParticipationStatus::Accepted);
+            dashboardEvent($group, $owner, $user, ParticipationStatus::Pending, ['parent_event_id' => $event->id]);
             dashboardPoll($group, $owner, 3, $user, 1);
             dashboardPoll($group, $owner, 2, null, 0, ['event_id' => $event->id]);
             $roster = Roster::factory()->create(['owner_id' => $owner->id, 'event_id' => $event->id]);

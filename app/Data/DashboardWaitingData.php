@@ -22,6 +22,7 @@ class DashboardWaitingData extends Data
         public ?string $starts_at,
         public ?int $accepted_count,
         public ?EventSummaryData $source_event,
+        public ?EventSummaryData $parent_event,
     ) {}
 
     /**
@@ -43,13 +44,14 @@ class DashboardWaitingData extends Data
             starts_at: null,
             accepted_count: null,
             source_event: $poll->event ? EventSummaryData::fromEvent($poll->event) : null,
+            parent_event: null,
         );
     }
 
     /**
      * Build the row of an upcoming event the person has not answered yet (F-11).
      *
-     * Expects group and the accepted participations to be loaded.
+     * Expects group, the parent event and the accepted participations to be loaded.
      */
     public static function fromEvent(Event $event): self
     {
@@ -65,6 +67,7 @@ class DashboardWaitingData extends Data
             starts_at: WallClock::iso($event->starts_at),
             accepted_count: $event->participations->count(),
             source_event: null,
+            parent_event: $event->parentEvent ? EventSummaryData::fromEvent($event->parentEvent) : null,
         );
     }
 }

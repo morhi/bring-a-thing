@@ -243,6 +243,7 @@ it('F-10: deleting an event removes its follow-up polls and child events with th
     $option = PollOption::factory()->create(['poll_id' => $poll->id]);
     $child = Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id, 'parent_event_id' => $event->id, 'origin_poll_option_id' => $option->id]);
     Roster::factory()->create(['owner_id' => $owner->id, 'event_id' => $child->id]);
+    Poll::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id, 'event_id' => $child->id]);
     $unrelated = Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id]);
 
     $this->actingAs($owner)->delete(route('events.destroy', $event))->assertRedirect();
@@ -252,14 +253,26 @@ it('F-10: deleting an event removes its follow-up polls and child events with th
         ->and(Roster::query()->count())->toBe(0);
 });
 
+it('F-10: the delete confirmation counts what goes with the sub-events too', function () {
+    [$group, $owner] = eventGroup(1);
+    $event = Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id]);
+    [$child] = Event::factory()->count(2)->create(['parent_event_id' => $event->id, 'group_id' => $group->id, 'organizer_id' => $owner->id])->all();
+
+    foreach ([$event, $child] as $deleted) {
+        Roster::factory()->create(['event_id' => $deleted->id, 'group_id' => $group->id]);
+        Poll::factory()->create(['event_id' => $deleted->id, 'group_id' => $group->id, 'organizer_id' => $owner->id]);
+    }
+
+    $this->actingAs($owner)->get(route('events.edit', $event))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('form.delete_counts', ['lists' => 2, 'follow_up_polls' => 2, 'child_events' => 2]));
+});
+
 it('F-10: organizer, owner and admins edit and delete the event, other members do not', function () {
     [$group, $owner, $admin, $members] = eventGroup(2);
     [$organizer, $member] = $members;
     $event = Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $organizer->id]);
     $input = eventInput(['title' => 'Renamed', 'date' => $event->date->format('Y-m-d'), 'starts_at' => null]);
-    Roster::factory()->create(['event_id' => $event->id, 'group_id' => $group->id]);
-    Poll::factory()->create(['event_id' => $event->id, 'group_id' => $group->id, 'organizer_id' => $owner->id]);
-    Event::factory()->create(['parent_event_id' => $event->id, 'group_id' => $group->id, 'organizer_id' => $owner->id]);
 
     $this->actingAs($member)->patch(route('events.update', $event), $input)->assertForbidden();
     $this->actingAs($member)->delete(route('events.destroy', $event))->assertForbidden();
@@ -278,8 +291,7 @@ it('F-10: organizer, owner and admins edit and delete the event, other members d
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Events/Create')
                 ->where('form.event.title', 'Renamed')
-                ->where('form.can_delete', true)
-                ->where('form.delete_counts', ['lists' => 1, 'follow_up_polls' => 1, 'child_events' => 1]));
+                ->where('form.can_delete', true));
     }
 
     $this->actingAs($admin)->delete(route('events.destroy', $event))->assertRedirect();

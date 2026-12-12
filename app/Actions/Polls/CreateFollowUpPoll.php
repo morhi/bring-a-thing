@@ -23,13 +23,16 @@ class CreateFollowUpPoll
      * opens it to everyone who may open the event and attaches dates fixed
      * from it to the event as child events (F-09, F-12).
      *
-     * @param  array{title: string, type: PollType, granularity: PollGranularity, answer_deadline?: CarbonInterface|null, auto_close?: bool}  $attributes
+     * @param  array{title: string, description?: string|null, type: PollType, granularity: PollGranularity, answer_deadline?: CarbonInterface|null, auto_close?: bool}  $attributes
      * @param  array<int, array{date: string, starts_at?: string|null, ends_at?: string|null, label?: string|null}>  $options
      */
     public function handle(Event $event, User $organizer, array $attributes, bool $usesExplicitOptions, array $options, ?string $startsOn, ?string $endsOn): Poll
     {
         return DB::transaction(function () use ($event, $organizer, $attributes, $usesExplicitOptions, $options, $startsOn, $endsOn) {
-            $poll = Poll::query()->make(['title' => $attributes['title']]);
+            $poll = Poll::query()->make([
+                'title' => $attributes['title'],
+                'description' => $attributes['description'] ?? null,
+            ]);
             $poll->type = $attributes['type'];
             $poll->granularity = $attributes['granularity'];
             $poll->organizer_id = $organizer->getKey();

@@ -84,6 +84,16 @@ it('F-12: an accepted participant creates a follow-up poll within the event', fu
         ->and($poll->options()->count())->toBe(2);
 });
 
+it('F-12: a follow-up poll keeps its description', function () {
+    [, , $event, $accepted] = followUpGroup();
+
+    $this->actingAs($accepted)
+        ->post(route('events.polls.store', $event), [...followUpPollInput(), 'description' => 'Bring your notes'])
+        ->assertSessionHasNoErrors();
+
+    expect(Poll::query()->sole()->description)->toBe('Bring your notes');
+});
+
 it('F-12: a group member without participation, with "pending" and with "declined" sees the follow-up poll in the group, on the dashboard and on the event page, and answers it', function () {
     [$group, $owner, $event, $accepted, $pending, $uninvolved] = followUpGroup();
     [$poll, $option] = followUpPoll($event, $owner);

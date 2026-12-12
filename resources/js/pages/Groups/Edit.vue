@@ -46,7 +46,7 @@ defineOptions({ layout: AppLayout });
 
 const props = defineProps<{ page: App.Data.GroupSettingsData }>();
 
-const { t } = useI18n();
+const { t, tc } = useI18n();
 const currentUserId = computed(() => usePage().props.auth.user?.id ?? null);
 
 const roleLabel: Record<App.Enums.GroupRole, string> = {
@@ -134,10 +134,10 @@ function confirmDelete(): void {
         text: t('groupSettings.deleteText'),
         action: t('groupSettings.delete'),
         details: [
-            t('groupSettings.deleteMembers', { n: props.page.members.length }),
-            t('groupSettings.deletePolls', { n: props.page.poll_count }),
-            t('groupSettings.deleteEvents', { n: props.page.event_count }),
-            t('groupSettings.deleteLists', { n: props.page.list_count }),
+            tc('groupSettings.deleteMembers', props.page.members.length),
+            tc('groupSettings.deletePolls', props.page.poll_count),
+            tc('groupSettings.deleteEvents', props.page.event_count),
+            tc('groupSettings.deleteLists', props.page.list_count),
         ],
         run: () =>
             router.delete(destroyGroup(props.page.slug).url, {

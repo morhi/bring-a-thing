@@ -4,8 +4,8 @@
 
 - **Project:** Bring a Thing
 - **Type:** App
-- **Version:** 1.49
-- **Approved:** 11.12.2026
+- **Version:** 1.50
+- **Approved:** 12.12.2026
 
 ## 2. Goal
 
@@ -309,7 +309,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - An event belongs to a group, or is standalone without one (F-29), and has a title, description, location, start (date, optional time) and end (end date, optional end time). The end date is required and defaults to the start date, so a time range on one day needs only the times. An event fixed from a poll (F-09) gets the option's date as end date.
 - An event results from fixing a date (F-09) or is created directly: a member creates it and thereby asks all group members to accept or decline. This replaces a poll with only one date.
 - For a directly created event, every member starts as "pending". The organizer is "accepted". A standalone event starts with the organizer alone as "accepted"; others join through its invite link (F-26). Only its organizer manages it, and nobody else sets statuses for others.
-- Organizer, owner and admins edit and delete the event. The delete action sits only on the event edit page, never in the event header. Deleting removes its lists, follow-up polls and child events after a confirmation.
+- Organizer, owner and admins edit and delete the event. The delete action sits only on the event edit page, never in the event header. Deleting removes its lists, follow-up polls and child events after a confirmation. The confirmation counts everything that goes with the event, including the lists and follow-up polls of its child events, and leaves out kinds with nothing to delete.
 - Only a real change of the date or the start time can reset acceptances. Saving with an unchanged date and start time, for example after changing only the description, keeps all answers.
 - When the date or start time changes, the edit form asks before saving whether to reset all acceptances to "pending", because the acceptance applied to the old date, or to keep them.
 - The event shows acceptances, pending responses and declines with counts, then its follow-up polls, its child events and its lists, in this order (F-22). Each name in these lists shows the person's role (F-35).
@@ -328,6 +328,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - The event header shows no delete action; organizer, owner and admins find it on the event edit page.
 - The event page shows follow-up polls before child events and child events before lists.
 - Deleting an event with a list also removes the list.
+- The delete confirmation of an event with a list and a child event with another list counts two lists.
 - On the page opened outside a group, a member of two groups picks one and the event is created in that group; only the member's own groups are offered.
 - An event created as "Standalone" has no group; picking a group the person is not a member of is refused and creates nothing.
 - A sub-event of a standalone event is created only by its organizer and only under a standalone parent.
@@ -457,11 +458,14 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 
 **Rules:**
 - A group list or an item optionally references an option of an attendance poll of the same group. An item's reference overrides the list's.
-- List and item show the day with a link to the poll.
+- List and item show the day with a link to the poll. The shared list (F-19) shows the day as plain text, without a link and without naming the poll.
 - A person who answered no or nothing for that day sees a warning and must confirm a claim ("Claim anyway"). The app never blocks the claim. This also applies when claiming for others.
 
 **Acceptance criteria:**
 - A person with no for the linked day sees a confirmation before claiming; a person with yes does not.
+- A guest with the share link sees the day of the list and of each item, and nobody's answers.
+- A logged-in viewer of the shared list is warned by their own answer for each item's day and can still claim.
+- A shared list without a linked day shows no day and no warning.
 - The selection offers only attendance polls of the same group.
 
 #### F-19 Share link (Secondary)
@@ -471,12 +475,18 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **Rules:**
 - The list page header carries a "Share" button that opens a dialog. The dialog shows the share link with "Copy". The list owner enables, regenerates or disables the share link there, and regenerating invalidates the old link. The page has no separate share link section. Other people see the dialog only where they may copy an existing link, and today that is the list owner alone.
 - Anyone with the link sees the list without logging in. Other people's email addresses do not appear.
+- The shared list names the event or, without an event, the group of the list in a "For …" line with the title alone and no link.
+- The shared list shows the attendance days of list and items (F-18). A logged-in viewer is warned by their own answer and confirms a claim with "Claim anyway". Other people's answers never appear.
+- With the setting from F-14, the shared list adds items in the same dialog as the list page, including the date and without the attendance day.
 - Claiming and, with the setting from F-14, adding open the login on the same page. After login, the app completes the action automatically and returns to the list.
 - Whoever may see the list anyway lands on the normal list view.
 - When a guest logs in through the share link to claim or add, the guest also gets access to the topmost parent of the list: the event the list belongs to, or the poll that event was fixed from, by the rule of F-26. A list without an event grants nothing beyond the list. Viewing the list without a login grants nothing.
 
 **Acceptance criteria:**
 - A guest claims an item, logs in through the login link and then sees their claim in the list.
+- The shared list of an event list names the event, that of a group list the group, and that of a standalone list neither.
+- A date entered for an item on the shared list is stored with the item, also after a guest's login; an invalid date is rejected.
+- The share link never links an item to an attendance day of another group.
 - After regenerating, the old link shows a note that it is no longer valid.
 - A guest of an event list claims an item through the share link and logs in; the guest then opens the event.
 - A guest of a list without an event claims an item through the share link and logs in; the guest gets no other access.
@@ -539,7 +549,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - Wherever polls, events and lists appear together, they appear in the order polls, then events, then lists. This applies to the dashboard sections and the counts on group cards, the group page, the restricted group page, the "Without groups" page, the event page (follow-up polls, then child events, then lists) and search results (F-25).
 - The sections show the person's own standalone polls and events (F-29) like those of a group, without a group name.
 - Poll rows show the answer deadline (F-08) when one is set.
-- "Polls" also shows follow-up polls (F-12) to the people who see them. Child events get no rows of their own; they appear on their parent event page.
+- "Polls" also shows follow-up polls (F-12) to the people who see them. Accepted child events get no rows of their own; they appear on their parent event page. A child event with the status "pending" shows in "Waiting for you", and its tile names the parent event with the parent's date, and its time when it has one ("Part of: <parent event>, <parent date>"), when the person may open the parent.
 - Past events and lists are missing from the dashboard and stay reachable through group and event.
 - A poll the person withdrew from (F-08) is missing from every section and from the open poll count of its group card. An event they withdrew from (F-11) is missing from "Waiting for you" and the upcoming events.
 
@@ -550,7 +560,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - A section without content, for example "Lists" without active lists, shows the same empty state as "Waiting for you".
 - Every dashboard section shows an icon-only collapse toggle to the left of its title.
 - The dashboard shows the sections "Polls", "Events" and "Lists" in this order, and a group card shows its counts in the order polls, events, lists.
-- A child event has no dashboard row. An open follow-up poll shows under "Polls" for an accepted participant of its event, a person with "pending" and a group member without participation.
+- An accepted child event has no dashboard row. A pending child event shows under "Waiting for you" and names its parent event there; a top-level event there names none.
+- An open follow-up poll shows under "Polls" for an accepted participant of its event, a person with "pending" and a group member without participation.
 - A list of a past event is missing from the lists section.
 - The sections "Polls", "Events" and "Lists" show their "Show all" link and their "Create" button also when they are empty, and the targets of these links open.
 - Collapsing a section hides its content; the content shows again after expanding.- After joining one event of a group through its link, the group shows under "Groups" with the guest mark and the counts 0 for polls, 1 for events and 0 for lists the person may not open.

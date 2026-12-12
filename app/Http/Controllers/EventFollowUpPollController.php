@@ -43,6 +43,7 @@ class EventFollowUpPollController extends Controller
             $request->user(),
             [
                 'title' => $request->string('title')->value(),
+                'description' => $request->validated('description'),
                 'type' => $request->enum('type', PollType::class),
                 'granularity' => $request->enum('granularity', PollGranularity::class),
                 'answer_deadline' => $request->answerDeadline(),

@@ -160,6 +160,25 @@ function submit(): void {
 // Delete lives here, never in the event header (F-10)
 const deleteOpen = ref(false);
 
+// Only what really goes with the event is listed, so no zero badges
+const deleteCounts = computed(() => {
+    const counts = props.form.delete_counts;
+
+    if (!counts) {
+        return [];
+    }
+
+    return (
+        [
+            ['event.delete.lists', counts.lists],
+            ['event.delete.polls', counts.follow_up_polls],
+            ['event.delete.children', counts.child_events],
+        ] as const
+    )
+        .filter(([, count]) => count > 0)
+        .map(([key, count]) => tc(key, count));
+});
+
 function confirmDelete(): void {
     deleteOpen.value = false;
     router.delete(destroyEvent(props.form.event!.slug).url, {
@@ -432,27 +451,13 @@ const buttonClass = 'h-(--control-height) px-4';
                         t('event.delete.text')
                     }}</AlertDialogDescription>
                 </AlertDialogHeader>
-                <ul class="flex flex-wrap gap-2" data-feature="F-10">
-                    <li>
-                        <Badge variant="outline">{{
-                            tc('event.delete.lists', form.delete_counts.lists)
-                        }}</Badge>
-                    </li>
-                    <li>
-                        <Badge variant="outline">{{
-                            tc(
-                                'event.delete.polls',
-                                form.delete_counts.follow_up_polls,
-                            )
-                        }}</Badge>
-                    </li>
-                    <li>
-                        <Badge variant="outline">{{
-                            tc(
-                                'event.delete.children',
-                                form.delete_counts.child_events,
-                            )
-                        }}</Badge>
+                <ul
+                    v-if="deleteCounts.length"
+                    class="flex flex-wrap gap-2"
+                    data-feature="F-10"
+                >
+                    <li v-for="label in deleteCounts" :key="label">
+                        <Badge variant="outline">{{ label }}</Badge>
                     </li>
                 </ul>
                 <AlertDialogFooter>

@@ -2,8 +2,8 @@ declare namespace App {
 namespace Data {
 export type AttendanceDayData = {
 option_id: number,
-poll_slug: string,
-poll_title: string,
+poll_slug: string | null,
+poll_title: string | null,
 date: string | null,
 starts_at: string | null,
 label: string | null,
@@ -110,6 +110,7 @@ date: string | null,
 starts_at: string | null,
 accepted_count: number | null,
 source_event: App.Data.EventSummaryData | null,
+parent_event: App.Data.EventSummaryData | null,
 };
 export type DashboardWithoutGroupData = {
 lists_count: number,
@@ -629,6 +630,8 @@ title: string,
 description: string | null,
 date: string | null,
 is_past: boolean,
+parent_title: string | null,
+attendance_day: App.Data.AttendanceDayData | null,
 can_add_items: boolean,
 is_all_taken: boolean,
 custom_fields: App.Data.CustomFieldData[],

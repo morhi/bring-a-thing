@@ -83,7 +83,14 @@ const buttonClass = 'h-(--control-height) w-full px-4';
                 {{ t('join.title', { group: join.group_name }) }}
             </h1>
             <p class="text-fg-muted max-w-[52ch] text-lg">
-                {{ t('join.lede', { group: join.group_name }) }}
+                {{
+                    t(
+                        join.is_authenticated
+                            ? 'join.ledeLoggedIn'
+                            : 'join.lede',
+                        { group: join.group_name },
+                    )
+                }}
             </p>
             <div class="text-fg-muted flex items-center gap-2.5 text-[15px]">
                 <AvatarStack :people="join.members" :max="5" />

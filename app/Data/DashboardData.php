@@ -187,8 +187,9 @@ class DashboardData extends Data
      * The upcoming events of the person's groups where they have the given status (F-10, F-11).
      *
      * Includes own standalone events (F-29) and events reached through a
-     * grant (F-26, F-27). Loads the
-     * accepted participations, which fill the accepted count and names.
+     * grant (F-26, F-27). A sub-event only counts while pending, because it
+     * needs an answer then. Loads the accepted participations, which fill the
+     * accepted count and names.
      *
      * @param  array<int, int>  $groupIds
      * @return \Illuminate\Database\Eloquent\Collection<int, Event>
@@ -197,6 +198,7 @@ class DashboardData extends Data
     {
         return Event::query()
             ->upcoming()
+            ->when($status !== ParticipationStatus::Pending, fn (Builder $query) => $query->whereNull('parent_event_id'))
             ->where(fn (Builder $query) => $query
                 ->whereIn('group_id', $groupIds)
                 ->orWhere(fn (Builder $query) => $query->standaloneOrganizedBy($user))
@@ -206,6 +208,8 @@ class DashboardData extends Data
                 ->where('status', $status))
             ->with([
                 'group',
+                // A grant may reach a sub-event only, so the parent is named only to those who may open it
+                'parentEvent' => fn ($query) => $query->visibleTo($user),
                 'participations' => fn ($query) => $query->where('status', ParticipationStatus::Accepted)->with('user:id,name')->orderBy('id'),
             ])
             ->chronological()

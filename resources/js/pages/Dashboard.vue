@@ -216,6 +216,13 @@ function waitingMeta(item: App.Data.DashboardWaitingData): string {
     return `${item.group_name ?? t('newList.standalone')} · ${when} · ${accepted}`;
 }
 
+// Parents can share a title, so the reference carries the parent's date and time too
+function parentReference(parent: App.Data.EventSummaryData): string {
+    return t('event.partOf', {
+        event: `${parent.title}, ${formatEventDate(parent, locale.value)}`,
+    });
+}
+
 function waitingFeature(item: App.Data.DashboardWaitingData): string {
     if (item.kind === 'event') {
         return 'F-11';
@@ -305,6 +312,12 @@ function waitingFeature(item: App.Data.DashboardWaitingData): string {
                                 <span class="text-fg-muted text-sm">{{
                                     waitingMeta(item)
                                 }}</span>
+                                <span
+                                    v-if="item.parent_event"
+                                    class="text-fg-muted text-sm"
+                                >
+                                    {{ parentReference(item.parent_event) }}
+                                </span>
                                 <span
                                     v-if="item.source_event"
                                     class="text-fg-muted text-sm"
