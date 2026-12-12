@@ -372,7 +372,10 @@ const createActions = computed(() =>
                                     v-for="poll in section.polls"
                                     :key="poll.slug"
                                 >
-                                    <PollRow :poll="poll" />
+                                    <PollRow
+                                        :poll="poll"
+                                        :page-group="page.name"
+                                    />
                                 </li>
                             </ul>
                         </template>
@@ -413,7 +416,10 @@ const createActions = computed(() =>
                             :aria-labelledby="`events-${block.key}`"
                         >
                             <li v-for="event in block.events" :key="event.slug">
-                                <EventRow :event="event" />
+                                <EventRow
+                                    :event="event"
+                                    :page-group="page.name"
+                                />
                             </li>
                         </ul>
                     </div>
@@ -428,7 +434,7 @@ const createActions = computed(() =>
                 >
                     <ul class="divide-border flex min-w-0 flex-col divide-y">
                         <li v-for="list in page.lists" :key="list.slug">
-                            <ListRow :list="list" />
+                            <ListRow :list="list" :page-group="page.name" />
                         </li>
                     </ul>
                 </SectionBox>

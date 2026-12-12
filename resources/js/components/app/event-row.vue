@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { CalendarDays, CornerDownRight, Vote } from '@lucide/vue';
+import { computed } from 'vue';
 import { show as showEvent } from '@/actions/App/Http/Controllers/EventController';
 import DataRow from '@/components/app/data-row.vue';
 import { dayOf, formatEventDate } from '@/components/app/poll/dates';
@@ -7,8 +8,11 @@ import { Badge } from '@/components/ui/badge';
 import { useI18n } from '@/composables/use-i18n';
 import { relativeDay } from '@/lib/roster-items';
 
-defineProps<{
+const props = defineProps<{
     event: App.Data.DashboardEventData;
+    // The group and event a page is about, which its rows do not repeat
+    pageGroup?: string;
+    pageEvent?: string;
     // The dashboard lists accepted upcoming events only, so it shows how far away they are instead of the own status
     relative?: boolean;
 }>();
@@ -33,6 +37,14 @@ const ownStatus: Record<
     },
 };
 
+const context = computed(() => {
+    const group = props.event.group_name ?? t('newList.standalone');
+
+    return [group === props.pageGroup ? null : group, props.event.location]
+        .filter(Boolean)
+        .join(' · ');
+});
+
 // Parents can share a title, so the reference carries the parent's date and time too
 function parentReference(parent: App.Data.EventSummaryData): string {
     return t('event.partOf', {
@@ -52,7 +64,10 @@ function parentReference(parent: App.Data.EventSummaryData): string {
         <template #title>
             {{ event.title }}
         </template>
-        <template v-if="event.parent_event" #sub>
+        <template
+            v-if="event.parent_event && event.parent_event.title !== pageEvent"
+            #sub
+        >
             <span class="flex items-start gap-1.5">
                 <CornerDownRight
                     class="mt-0.5 size-3.5 flex-none"
@@ -63,12 +78,7 @@ function parentReference(parent: App.Data.EventSummaryData): string {
                 }}</span>
             </span>
         </template>
-        <template #context
-            >{{ event.group_name ?? t('newList.standalone')
-            }}<template v-if="event.location">
-                · {{ event.location }}</template
-            ></template
-        >
+        <template #context>{{ context }}</template>
         <template #date>{{ formatEventDate(event, locale) }}</template>
         <template #count>
             <span class="flex flex-col text-[13px] leading-4">

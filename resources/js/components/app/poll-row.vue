@@ -10,6 +10,9 @@ import { ownProgressLabel, pollTypeIcon } from '@/lib/poll-row';
 
 const props = defineProps<{
     poll: App.Data.DashboardPollData;
+    // The group and event a page is about, which its rows do not repeat
+    pageGroup?: string;
+    pageEvent?: string;
 }>();
 
 const { t, tc, locale } = useI18n();
@@ -45,12 +48,21 @@ const feature = computed(() => {
         <template #title>
             {{ poll.title }}
         </template>
-        <template v-if="poll.source_event" #sub>{{
-            t('group.polls.followUp', { event: poll.source_event.title })
-        }}</template>
-        <template #context>{{
-            poll.group_name ?? t('newList.standalone')
-        }}</template>
+        <template
+            v-if="poll.source_event && poll.source_event.title !== pageEvent"
+            #sub
+            >{{
+                t('group.polls.followUp', { event: poll.source_event.title })
+            }}</template
+        >
+        <template #context>
+            <template v-if="!poll.group_name">{{
+                t('newList.standalone')
+            }}</template>
+            <template v-else-if="poll.group_name !== pageGroup">{{
+                poll.group_name
+            }}</template>
+        </template>
         <template v-if="!poll.is_closed && poll.answer_deadline" #date>
             <span v-if="poll.deadline_passed" class="text-warning">{{
                 t('poll.deadlinePassed')

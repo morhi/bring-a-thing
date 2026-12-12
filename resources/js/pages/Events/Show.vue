@@ -807,7 +807,11 @@ const emptyText = computed(() => {
             >
                 <ul class="divide-border flex min-w-0 flex-col divide-y">
                     <li v-for="poll in page.follow_up_polls" :key="poll.slug">
-                        <PollRow :poll="poll" />
+                        <PollRow
+                            :poll="poll"
+                            :page-group="event.group_name ?? undefined"
+                            :page-event="event.title"
+                        />
                     </li>
                 </ul>
             </SectionBox>
@@ -821,7 +825,11 @@ const emptyText = computed(() => {
             >
                 <ul class="divide-border flex min-w-0 flex-col divide-y">
                     <li v-for="child in page.child_events" :key="child.slug">
-                        <EventRow :event="child" />
+                        <EventRow
+                            :event="child"
+                            :page-group="event.group_name ?? undefined"
+                            :page-event="event.title"
+                        />
                     </li>
                 </ul>
             </SectionBox>
@@ -835,7 +843,11 @@ const emptyText = computed(() => {
             >
                 <ul class="divide-border flex min-w-0 flex-col divide-y">
                     <li v-for="list in page.lists" :key="list.slug">
-                        <ListRow :list="list" />
+                        <ListRow
+                            :list="list"
+                            :page-group="event.group_name ?? undefined"
+                            :page-event="event.title"
+                        />
                     </li>
                 </ul>
             </SectionBox>
