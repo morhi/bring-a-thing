@@ -21,27 +21,19 @@ import { Button } from '@/components/ui/button';
             prop moves the actions below the title on small screens.
             SectionEmptyState is the empty state every dashboard section shows.
         </p>
-        <div
-            v-for="mode in ['', 'dark']"
-            :key="mode"
-            :class="mode"
-            class="bg-ground text-fg flex flex-col gap-8 rounded-2xl p-5"
-        >
-            <p class="text-fg-muted text-sm font-semibold">
-                {{ mode || 'light' }}
-            </p>
+        <div class="bg-ground text-fg flex flex-col gap-8 rounded-2xl p-5">
             <div class="flex flex-col gap-2">
                 <p class="text-h1">Page title (text-h1)</p>
                 <p class="text-h2">Section title (text-h2)</p>
             </div>
 
-            <SectionBox :id="`sb-plain-${mode}`" title="Title only">
+            <SectionBox id="sb-plain" title="Title only">
                 <p class="text-fg-muted">
                     Default slot with plain text content.
                 </p>
             </SectionBox>
 
-            <SectionBox :id="`sb-groups-${mode}`" title="Groups" :count="3">
+            <SectionBox id="sb-groups" title="Groups" :count="3">
                 <template #action>
                     <Button type="button" variant="outline" size="sm">
                         <Plus aria-hidden="true" />
@@ -79,7 +71,7 @@ import { Button } from '@/components/ui/button';
                 </div>
             </SectionBox>
 
-            <SectionBox :id="`sb-rows-${mode}`" title="Static rows" :count="2">
+            <SectionBox id="sb-rows" title="Static rows" :count="2">
                 <ul class="flex flex-col gap-3">
                     <SectionBoxItem as="li">
                         List item row, not interactive
@@ -91,7 +83,7 @@ import { Button } from '@/components/ui/button';
                 </ul>
             </SectionBox>
 
-            <SectionBox :id="`sb-empty-${mode}`" title="Lists" :count="0">
+            <SectionBox id="sb-empty" title="Lists" :count="0">
                 <template #action>
                     <Button type="button" variant="outline" size="sm">
                         <Plus aria-hidden="true" />
@@ -105,7 +97,7 @@ import { Button } from '@/components/ui/button';
             </SectionBox>
 
             <SectionBox
-                :id="`sb-collapsible-${mode}`"
+                id="sb-collapsible"
                 title="Collapsible"
                 :count="2"
                 collapsible
@@ -127,7 +119,7 @@ import { Button } from '@/components/ui/button';
             </SectionBox>
 
             <SectionBox
-                :id="`sb-section-empty-${mode}`"
+                id="sb-section-empty"
                 title="Events"
                 :count="0"
                 collapsible
@@ -139,7 +131,7 @@ import { Button } from '@/components/ui/button';
             </SectionBox>
 
             <SectionBox
-                :id="`sb-long-${mode}`"
+                id="sb-long"
                 title="A very long section title that keeps going to check how the heading row wraps next to its action"
                 :count="128"
             >

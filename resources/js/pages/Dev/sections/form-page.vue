@@ -9,26 +9,18 @@ import { Label } from '@/components/ui/label';
     <section class="flex flex-col gap-4">
         <h2 id="form-page" class="text-xl">FormPage</h2>
         <p class="text-fg-muted">
-            Page frame for create and edit pages. The page supplies the h1; here
-            it is shown inside a bordered preview, and the sticky bar sticks to
-            the bottom of the viewport.
+            Page frame for create and edit pages, with the title as its h1. The
+            sticky action bar sticks to the bottom of the viewport.
         </p>
-        <div
-            v-for="mode in ['', 'dark']"
-            :key="mode"
-            :class="mode"
-            class="bg-ground text-fg flex flex-col gap-8 rounded-2xl p-5"
-        >
-            <p class="text-fg-muted text-sm font-semibold">
-                {{ mode || 'light' }} (create)
-            </p>
+        <div class="bg-ground text-fg flex flex-col gap-8 rounded-2xl p-5">
+            <p class="text-fg-muted text-sm font-semibold">Create</p>
             <FormPage
                 title="New poll"
                 subtitle="Propose dates and let the group answer yes, maybe or no."
             >
                 <div class="flex flex-col gap-2">
-                    <Label :for="`fp-title-${mode}`">Title</Label>
-                    <Input :id="`fp-title-${mode}`" class="max-w-field" />
+                    <Label for="fp-title">Title</Label>
+                    <Input id="fp-title" class="max-w-field" />
                 </div>
                 <template #actions>
                     <Button type="button" variant="outline">Cancel</Button>
@@ -36,7 +28,7 @@ import { Label } from '@/components/ui/label';
                 </template>
             </FormPage>
             <p class="text-fg-muted text-sm font-semibold">
-                {{ mode || 'light' }} (edit, long title, no actions slot)
+                Edit, long title, no actions slot
             </p>
             <FormPage
                 title="Edit the rehearsal weekend with the whole extended choir including guests and a very long name"

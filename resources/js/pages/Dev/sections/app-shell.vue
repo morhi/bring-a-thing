@@ -64,7 +64,7 @@ const mergeChecks = [
         <h2 id="app-shell" class="text-xl">App shell</h2>
         <p class="text-fg-muted">
             Header states of both layouts. Signed in, the header holds only the
-            logo, notifications and the account menu (settings, friends,
+            logo, search, notifications and the account menu (settings, friends,
             language, theme, log out). Guests get language and theme inline, or
             in the menu button below 1024 px. The footer carries the language
             switch. The skip link appears on the first Tab of a page; each
@@ -81,16 +81,11 @@ const mergeChecks = [
                 }}</span>
             </li>
         </ul>
+        <!-- Full bleed on phones, so each header gets the width it has in the real layouts -->
         <div
-            v-for="mode in ['', 'dark']"
-            :key="mode"
-            :class="mode"
-            class="bg-ground text-fg flex flex-col gap-5 rounded-2xl p-5"
+            class="bg-ground text-fg flex flex-col gap-5 rounded-2xl p-5 max-sm:-mx-4 max-sm:rounded-none max-sm:px-0"
         >
-            <p class="text-fg-muted text-sm font-semibold">
-                {{ mode || 'light' }}
-            </p>
-            <div class="flex items-center gap-6">
+            <div class="flex flex-wrap items-center gap-6 max-sm:px-4">
                 <Wordmark />
                 <Wordmark large />
             </div>
@@ -99,8 +94,12 @@ const mergeChecks = [
                 :key="state.label"
                 class="flex flex-col gap-2"
             >
-                <p class="text-fg-muted text-sm">{{ state.label }}</p>
-                <div class="border-border overflow-hidden rounded-xl border">
+                <p class="text-fg-muted text-sm max-sm:px-4">
+                    {{ state.label }}
+                </p>
+                <div
+                    class="border-border overflow-hidden rounded-xl border max-sm:rounded-none max-sm:border-x-0"
+                >
                     <ConnectionNote v-if="state.offline" />
                     <AppHeader
                         :variant="state.variant"

@@ -117,10 +117,6 @@ const cases = computed<
         },
     },
     {
-        label: 'Locked: pending participant (F-15)',
-        props: { quantity: 10, unit: 'chairs', claims: others, locked: true },
-    },
-    {
         label: 'Attendance warning, claim anyway (F-18)',
         props: {
             quantity: null,

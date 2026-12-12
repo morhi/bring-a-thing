@@ -21,15 +21,7 @@ const people = [
             Named accounts get a tone derived from the name; shadow accounts (no
             name yet) are dashed with email initials.
         </p>
-        <div
-            v-for="mode in ['', 'dark']"
-            :key="mode"
-            :class="mode"
-            class="bg-surface-raised text-fg rounded-2xl p-5"
-        >
-            <p class="text-fg-muted mb-3 text-sm font-semibold">
-                {{ mode || 'light' }}
-            </p>
+        <div class="bg-surface-raised text-fg rounded-2xl p-5">
             <div
                 v-for="size in sizes"
                 :key="size"

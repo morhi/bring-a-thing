@@ -99,16 +99,9 @@ function requestRemove(index: number, option: OptionDraft): void {
             <code>request-remove</code> for the page to confirm.
         </p>
         <div
-            v-for="theme in ['', 'dark']"
-            :key="theme"
-            :class="theme"
             class="bg-surface-raised text-fg flex flex-col gap-8 rounded-2xl p-5"
         >
-            <p class="text-fg-muted text-sm font-semibold">
-                {{ theme || 'light' }}
-            </p>
-
-            <div class="flex max-w-[40rem] flex-col gap-3">
+            <div class="flex flex-col gap-3">
                 <h3 class="text-base">
                     By day, with labels, locked and fixed days
                 </h3>
@@ -118,6 +111,7 @@ function requestRemove(index: number, option: OptionDraft): void {
                     :today="today"
                 />
                 <OptionRows
+                    id-prefix="sg-days"
                     v-model="dayOptions"
                     mode="day"
                     show-meta
@@ -125,7 +119,7 @@ function requestRemove(index: number, option: OptionDraft): void {
                 />
             </div>
 
-            <div class="flex max-w-[40rem] flex-col gap-3">
+            <div class="flex flex-col gap-3">
                 <h3 class="text-base">Time slots, one locked slot</h3>
                 <OptionCalendar
                     v-model="slotOptions"
@@ -134,6 +128,7 @@ function requestRemove(index: number, option: OptionDraft): void {
                     :default-slot="defaultSlot"
                 />
                 <OptionRows
+                    id-prefix="sg-slots"
                     v-model="slotOptions"
                     mode="slots"
                     show-meta
@@ -145,7 +140,7 @@ function requestRemove(index: number, option: OptionDraft): void {
                 request-remove: {{ removeRequests.join(' · ') }}
             </p>
 
-            <div class="flex max-w-[40rem] flex-col gap-3">
+            <div class="flex flex-col gap-3">
                 <h3 class="text-base">Empty</h3>
                 <OptionCalendar
                     v-model="emptyOptions"
@@ -153,10 +148,14 @@ function requestRemove(index: number, option: OptionDraft): void {
                     :today="today"
                     :default-slot="defaultSlot"
                 />
-                <OptionRows v-model="emptyOptions" mode="slots" />
+                <OptionRows
+                    id-prefix="sg-empty"
+                    v-model="emptyOptions"
+                    mode="slots"
+                />
             </div>
 
-            <div class="flex max-w-[40rem] flex-col gap-3">
+            <div class="flex flex-col gap-3">
                 <h3 class="text-base">Disabled (closed poll)</h3>
                 <OptionCalendar
                     :model-value="closedOptions"
@@ -165,6 +164,7 @@ function requestRemove(index: number, option: OptionDraft): void {
                     disabled
                 />
                 <OptionRows
+                    id-prefix="sg-closed"
                     :model-value="closedOptions"
                     mode="slots"
                     show-meta

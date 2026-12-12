@@ -12,15 +12,7 @@ const answers: MarkAnswer[] = ['yes', 'maybe', 'no', 'none'];
             The answer is carried by icon and shape as well as color; the dashed
             circle means no answer.
         </p>
-        <div
-            v-for="mode in ['', 'dark']"
-            :key="mode"
-            :class="mode"
-            class="bg-surface-raised text-fg rounded-2xl p-5"
-        >
-            <p class="text-fg-muted mb-3 text-sm font-semibold">
-                {{ mode || 'light' }}
-            </p>
+        <div class="bg-surface-raised text-fg rounded-2xl p-5">
             <div class="flex flex-wrap items-center gap-4">
                 <span
                     v-for="answer in answers"

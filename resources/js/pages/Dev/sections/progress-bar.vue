@@ -18,15 +18,7 @@ const cases = [
             role=progressbar with a visible track in both modes; it fills the
             width its parent gives it.
         </p>
-        <div
-            v-for="mode in ['', 'dark']"
-            :key="mode"
-            :class="mode"
-            class="bg-surface-raised text-fg rounded-2xl p-5"
-        >
-            <p class="text-fg-muted mb-3 text-sm font-semibold">
-                {{ mode || 'light' }}
-            </p>
+        <div class="bg-surface-raised text-fg rounded-2xl p-5">
             <div
                 v-for="item in cases"
                 :key="`${item.done}-${item.total}`"

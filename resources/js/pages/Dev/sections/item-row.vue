@@ -145,13 +145,12 @@ function onRelease(id: ClaimId) {
             <li>
                 <ItemRow
                     :item="{
-                        id: 'locked',
+                        id: 'commented',
                         name: 'Drinks',
                         quantity: 24,
                         unit: 'bottles',
                     }"
                     :claims="others.slice(0, 1)"
-                    locked
                     can-comment
                     :comment-count="2"
                 />

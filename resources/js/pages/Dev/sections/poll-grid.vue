@@ -172,22 +172,15 @@ function answer(optionId: PollKey, value: PollAnswer): void {
             renders them. Only the grid scrolls sideways.
         </p>
         <div
-            v-for="theme in ['', 'dark']"
-            :key="theme"
-            :class="theme"
             class="bg-surface-raised text-fg flex min-w-0 flex-col gap-8 rounded-2xl p-5"
         >
-            <p class="text-fg-muted text-sm font-semibold">
-                {{ theme || 'light' }}
-            </p>
-
             <div class="flex min-w-0 flex-col gap-3">
                 <h3 class="text-base">
                     By day, open, best option decided by fewest no
                 </h3>
                 <PollGrid
                     :role-max-length="roleMaxLength"
-                    :id-prefix="`day-${theme}`"
+                    id-prefix="day"
                     :options="dayOptions"
                     :participants="people"
                     :answers="dayAnswers"
@@ -208,7 +201,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                 </h3>
                 <PollGrid
                     :role-max-length="roleMaxLength"
-                    :id-prefix="`tie-${theme}`"
+                    id-prefix="tie"
                     :options="slotOptions"
                     :participants="people"
                     :answers="slotAnswers"
@@ -222,7 +215,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                 <h3 class="text-base">Saving (own row busy)</h3>
                 <PollGrid
                     :role-max-length="roleMaxLength"
-                    :id-prefix="`busy-${theme}`"
+                    id-prefix="busy"
                     :options="slotOptions"
                     :participants="people"
                     :answers="slotAnswers"
@@ -240,7 +233,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                 </h3>
                 <PollGrid
                     :role-max-length="roleMaxLength"
-                    :id-prefix="`order-${theme}`"
+                    id-prefix="order"
                     :options="dayOptions"
                     :participants="orderedPeople"
                     :answers="dayAnswers"
@@ -263,7 +256,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                 </h3>
                 <PollGrid
                     :role-max-length="roleMaxLength"
-                    :id-prefix="`done-${theme}`"
+                    id-prefix="done"
                     :options="dayOptions"
                     :participants="[people[1], people[0], people[2]]"
                     :answers="dayAnswers"
@@ -277,7 +270,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                 <h3 class="text-base">Closed with fixed options</h3>
                 <PollGrid
                     :role-max-length="roleMaxLength"
-                    :id-prefix="`fixed-${theme}`"
+                    id-prefix="fixed"
                     :options="fixedOptions"
                     :participants="people"
                     :answers="dayAnswers"
@@ -294,7 +287,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                 </h3>
                 <PollGrid
                     :role-max-length="roleMaxLength"
-                    :id-prefix="`fixing-${theme}`"
+                    id-prefix="fixing"
                     :options="fixedOptions"
                     :participants="people"
                     :answers="dayAnswers"
@@ -312,7 +305,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                 </h3>
                 <PollGrid
                     :role-max-length="roleMaxLength"
-                    :id-prefix="`many-${theme}`"
+                    id-prefix="many"
                     :options="[...dayOptions, ...slotOptions]"
                     :participants="manyPeople"
                     :answers="manyAnswers"
@@ -325,7 +318,7 @@ function answer(optionId: PollKey, value: PollAnswer): void {
                 <h3 class="text-base">No answers yet</h3>
                 <PollGrid
                     :role-max-length="roleMaxLength"
-                    :id-prefix="`empty-${theme}`"
+                    id-prefix="empty"
                     :options="dayOptions"
                     :participants="[people[0]]"
                     :answers="{}"

@@ -13,18 +13,12 @@ const states = [
         <h2 id="login-form" class="text-xl">LoginForm</h2>
         <p class="text-fg-muted">
             One form for login and sign-up (F-01). The email decides the next
-            step: password, name or the link right away. Submitting sends real
-            requests to the local backend.
+            step: password, name or the link right away. Submitting looks the
+            email up; this page blocks the requests that would change data.
         </p>
         <div
-            v-for="mode in ['', 'dark']"
-            :key="mode"
-            :class="mode"
             class="bg-surface-raised text-fg flex flex-col gap-5 rounded-2xl p-5"
         >
-            <p class="text-fg-muted text-sm font-semibold">
-                {{ mode || 'light' }}
-            </p>
             <div class="grid gap-6 lg:grid-cols-3">
                 <div
                     v-for="(state, index) in states"
@@ -35,7 +29,7 @@ const states = [
                     <LoginForm
                         :expires-in-minutes="15"
                         :link-error="state.linkError"
-                        :id-prefix="`dev-login-${mode || 'light'}-${index}`"
+                        :id-prefix="`dev-login-${index}`"
                     />
                 </div>
             </div>

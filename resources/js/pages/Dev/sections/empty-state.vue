@@ -8,14 +8,8 @@ import { Button } from '@/components/ui/button';
     <section class="flex flex-col gap-4">
         <h2 id="empty-state" class="text-xl">EmptyState</h2>
         <div
-            v-for="mode in ['', 'dark']"
-            :key="mode"
-            :class="mode"
             class="bg-surface-raised text-fg flex flex-col gap-4 rounded-2xl p-5"
         >
-            <p class="text-fg-muted text-sm font-semibold">
-                {{ mode || 'light' }}
-            </p>
             <EmptyState title="Title only" />
             <EmptyState
                 title="No polls yet"

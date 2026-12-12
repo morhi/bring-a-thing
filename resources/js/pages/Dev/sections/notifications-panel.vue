@@ -121,15 +121,7 @@ const states = [
             header width. An entry without a target (deleted subject) is a
             button that only marks it as read.
         </p>
-        <div
-            v-for="mode in ['', 'dark']"
-            :key="mode"
-            :class="mode"
-            class="bg-ground text-fg flex flex-col gap-5 rounded-2xl p-5"
-        >
-            <p class="text-fg-muted text-sm font-semibold">
-                {{ mode || 'light' }}
-            </p>
+        <div class="bg-ground text-fg flex flex-col gap-5 rounded-2xl p-5">
             <div class="grid gap-5 lg:grid-cols-2">
                 <div
                     v-for="(state, index) in states"
@@ -138,7 +130,7 @@ const states = [
                 >
                     <p class="text-fg-muted text-sm">{{ state.label }}</p>
                     <NotificationsPanel
-                        :id="`dev-notifications-${mode || 'light'}-${index}`"
+                        :id="`dev-notifications-${index}`"
                         inline
                         :entries="state.entries"
                         :unread="state.unread"
