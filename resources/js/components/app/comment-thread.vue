@@ -162,24 +162,29 @@ function confirmDelete() {
                     aria-hidden="true"
                 />
                 <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <!-- Only name and time wrap, so the delete button never takes a line of its own -->
                     <div
-                        class="text-fg-soft flex flex-wrap items-center gap-2 text-[13px]"
+                        class="text-fg-soft flex items-center gap-2 text-[13px]"
                     >
-                        <span
-                            class="text-fg min-w-0 text-sm font-semibold [overflow-wrap:anywhere]"
-                            >{{
-                                comment.authorName || t('common.noName')
-                            }}</span
+                        <div
+                            class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2"
                         >
-                        <time :datetime="comment.createdAt">{{
-                            formatWhen(comment.createdAt)
-                        }}</time>
+                            <span
+                                class="text-fg min-w-0 text-sm font-semibold [overflow-wrap:anywhere]"
+                                >{{
+                                    comment.authorName || t('common.noName')
+                                }}</span
+                            >
+                            <time :datetime="comment.createdAt">{{
+                                formatWhen(comment.createdAt)
+                            }}</time>
+                        </div>
                         <Button
                             v-if="comment.canDelete"
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            class="ml-auto"
+                            class="flex-none"
                             :disabled="processing"
                             :aria-label="t('list.comments.delete')"
                             @click="askDelete(comment)"

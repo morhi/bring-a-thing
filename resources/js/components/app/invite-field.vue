@@ -204,7 +204,8 @@ function onKey(event: KeyboardEvent): void {
     }
 
     if (event.key === 'Escape') {
-        if (!open.value) {
+        // Focus alone sets `open`, so without visible suggestions Escape belongs to the surrounding dialog
+        if (!expanded.value) {
             return;
         }
 
@@ -226,7 +227,11 @@ function onKey(event: KeyboardEvent): void {
 
     // Enter never submits the surrounding form from this input; it adds the active suggestion instead.
     event.preventDefault();
-    const row = rows.value[active.value];
+    // Enter must not add a suggestion the person cannot see, while a typed comma always means "add this"
+    const row =
+        event.key === ',' || expanded.value
+            ? rows.value[active.value]
+            : undefined;
 
     if (!row) {
         return;

@@ -48,17 +48,20 @@ const amount = computed(() => {
         data-feature="F-15"
     >
         <UserAvatar :name="name" size="sm" aria-hidden="true" />
-        <span class="min-w-0 flex-1 break-words">
-            {{ displayName }}
-            <span v-if="isOwn" class="text-fg-soft"
-                >({{ t('group.member.you') }})</span
+        <!-- A long amount moves below the name instead of squeezing it until words break -->
+        <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5">
+            <span class="min-w-0 break-words">
+                {{ displayName }}
+                <span v-if="isOwn" class="text-fg-soft"
+                    >({{ t('group.member.you') }})</span
+                >
+            </span>
+            <span
+                v-if="amount"
+                class="ml-auto max-w-full text-right font-semibold [overflow-wrap:anywhere] tabular-nums"
+                >{{ amount }}</span
             >
         </span>
-        <span
-            v-if="amount"
-            class="max-w-[60%] text-right font-semibold [overflow-wrap:anywhere] tabular-nums"
-            >{{ amount }}</span
-        >
         <Button
             v-if="canRemove"
             type="button"

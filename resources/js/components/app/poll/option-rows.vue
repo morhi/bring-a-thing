@@ -98,7 +98,8 @@ function applyTimeToAll(source: OptionDraft): void {
 </script>
 
 <template>
-    <div class="flex flex-col gap-2" data-feature="F-06">
+    <!-- Rows size by their own width: the form column can be narrow on a wide screen -->
+    <div class="@container flex flex-col gap-2" data-feature="F-06">
         <p v-if="!modelValue.length" class="text-fg-muted text-sm">
             {{ t('newPoll.noOptions') }}
         </p>
@@ -113,7 +114,7 @@ function applyTimeToAll(source: OptionDraft): void {
                     cn(
                         'bg-surface-muted grid items-center gap-2 rounded-lg px-2 pt-4 pb-0',
                         mode === 'slots'
-                            ? 'grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[11rem_auto_minmax(0,1fr)_auto_auto]'
+                            ? 'grid-cols-[minmax(0,1fr)_auto_auto] @[60rem]:grid-cols-[11rem_auto_minmax(0,1fr)_auto_auto]'
                             : 'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[11rem_minmax(0,1fr)_auto_auto]',
                     )
                 "
@@ -142,9 +143,9 @@ function applyTimeToAll(source: OptionDraft): void {
                 </span>
                 <div
                     v-if="mode === 'slots'"
-                    class="col-span-2 flex flex-col items-start gap-1.5 max-lg:order-1 lg:col-span-1 lg:mt-3.5 lg:flex-row lg:items-center lg:gap-3 lg:self-start"
+                    class="col-span-3 flex flex-col items-start gap-1.5 @max-[60rem]:order-1 @[60rem]:col-span-1 @[60rem]:mt-3.5 @[60rem]:flex-row @[60rem]:items-center @[60rem]:gap-3 @[60rem]:self-start"
                 >
-                    <!-- Below md start and end stack with visible captions; from md up the range stays on one line, and from lg up it shares the row with the label -->
+                    <!-- Below md start and end stack with visible captions; from md up the range stays on one line, and in wide rows it shares the row with the label -->
                     <div
                         class="flex flex-col gap-1.5 md:flex-row md:flex-nowrap md:items-center md:gap-2"
                     >
@@ -188,7 +189,7 @@ function applyTimeToAll(source: OptionDraft): void {
                             />
                         </div>
                     </div>
-                    <!-- Sits beside the range from lg up and below it on narrower screens, always inside the row -->
+                    <!-- Sits beside the range in wide rows and below it in narrower ones, always inside the row -->
                     <button
                         v-if="canApplyToAll(option)"
                         type="button"
@@ -204,7 +205,7 @@ function applyTimeToAll(source: OptionDraft): void {
                             'flex min-w-0 flex-col gap-1',
                             mode === 'day'
                                 ? 'order-1 col-span-2 sm:order-none sm:col-span-1'
-                                : 'max-lg:order-2',
+                                : '@max-[60rem]:order-2 @max-[60rem]:col-span-2',
                         )
                     "
                 >
@@ -233,7 +234,7 @@ function applyTimeToAll(source: OptionDraft): void {
                         cn(
                             'text-fg-muted flex items-center gap-1.5 text-xs whitespace-nowrap',
                             mode === 'slots'
-                                ? 'max-lg:hidden'
+                                ? '@max-[40rem]:hidden'
                                 : 'max-sm:hidden',
                         )
                     "
@@ -248,7 +249,9 @@ function applyTimeToAll(source: OptionDraft): void {
                 <span
                     v-else
                     :class="
-                        mode === 'slots' ? 'max-lg:hidden' : 'max-sm:hidden'
+                        mode === 'slots'
+                            ? '@max-[60rem]:hidden'
+                            : 'max-sm:hidden'
                     "
                     aria-hidden="true"
                 />
@@ -256,7 +259,12 @@ function applyTimeToAll(source: OptionDraft): void {
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    class="justify-self-end"
+                    :class="
+                        cn(
+                            'justify-self-end',
+                            mode === 'slots' && '@max-[60rem]:col-start-3',
+                        )
+                    "
                     :disabled="disabled || !!option.fixed"
                     :aria-label="`${t('newPoll.removeOption')}: ${describeOption(option, locale)}`"
                     @click="remove(index)"

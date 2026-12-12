@@ -440,6 +440,11 @@ const hours = Array.from(
 );
 const gridHeight = (HOUR_END - HOUR_START) * HOUR_HEIGHT;
 
+/** Whether the slot block is too low to hold its two times on two lines. */
+function isLow(start: string | null, end: string | null): boolean {
+    return !!start && !!end && toMinutes(end) - toMinutes(start) < 45;
+}
+
 function shiftWeek(delta: number): void {
     weekCursor.value = addDays(weekCursor.value, delta * visibleDayCount.value);
 }
@@ -1001,12 +1006,19 @@ function gridPointerUp(): void {
                                     aria-hidden="true"
                                 />
                             </template>
+                            <!-- Wraps after the dash, so narrow day columns still show both times; a slot too low for two lines ends in an ellipsis instead -->
                             <span
-                                class="flex items-center gap-1 truncate font-bold tabular-nums"
+                                :class="[
+                                    'flex items-start gap-1 font-bold tabular-nums',
+                                    isLow(
+                                        entry.option.start,
+                                        entry.option.end,
+                                    ) && 'truncate',
+                                ]"
                             >
                                 <Lock
                                     v-if="isFrozen(entry.option)"
-                                    class="size-2.5 flex-none"
+                                    class="mt-0.5 size-2.5 flex-none"
                                     aria-hidden="true"
                                 />
                                 {{ entry.option.start }}–{{ entry.option.end }}
@@ -1030,7 +1042,11 @@ function gridPointerUp(): void {
                             class="border-primary bg-primary/20 text-primary-soft-fg pointer-events-none absolute inset-x-[3px] flex flex-col overflow-hidden rounded-lg border border-l-4 border-dashed px-1.5 py-[3px] text-[11px] leading-tight"
                             :style="slotStyle(draft.start, draft.end)"
                         >
-                            <span class="truncate font-bold tabular-nums"
+                            <span
+                                :class="[
+                                    'font-bold tabular-nums',
+                                    isLow(draft.start, draft.end) && 'truncate',
+                                ]"
                                 >{{ draft.start }}–{{ draft.end }}</span
                             >
                         </div>
