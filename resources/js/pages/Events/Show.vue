@@ -28,9 +28,7 @@ import {
 } from '@/actions/App/Http/Controllers/EventController';
 import { create as createFollowUpPoll } from '@/actions/App/Http/Controllers/EventFollowUpPollController';
 import {
-    destroy as removeParticipant,
     update as updateOwnParticipation,
-    updateFor as updateParticipation,
     withdraw as withdrawFromEvent,
 } from '@/actions/App/Http/Controllers/EventParticipationController';
 import {
@@ -47,6 +45,7 @@ import ActionBar from '@/components/app/action-bar.vue';
 import ChatDock from '@/components/app/chat-dock.vue';
 import ChatPanel from '@/components/app/chat-panel.vue';
 import EmptyState from '@/components/app/empty-state.vue';
+import ParticipantsDialog from '@/components/app/participants-dialog.vue';
 import RoleLine from '@/components/app/role-line.vue';
 import EventRow from '@/components/app/event-row.vue';
 import ListRow from '@/components/app/list-row.vue';
@@ -78,16 +77,13 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-    NativeSelect,
-    NativeSelectOption,
-} from '@/components/ui/native-select';
 import LinkifiedText from '@/components/app/linkified-text.vue';
 import { useChatPanel } from '@/composables/use-chat-panel';
 import { useI18n } from '@/composables/use-i18n';
 import { useHeldReload } from '@/composables/use-held-reload';
 import { useRoleSaving } from '@/composables/use-role-saving';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { participationStatusLabel } from '@/lib/participation';
 import { dashboard } from '@/routes';
 import { show as showWithoutGroup } from '@/routes/without-group';
 
@@ -151,12 +147,6 @@ const group = computed(() => {
         href: props.page.is_own_standalone ? showWithoutGroup().url : null,
     };
 });
-
-const statusLabel: Record<App.Enums.ParticipationStatus, string> = {
-    accepted: 'event.accepted',
-    pending: 'event.pending',
-    declined: 'event.declined',
-};
 
 // Only a given answer shows as a chip; without one the Accept and Decline buttons stay (F-11)
 const ownChip = computed(() => {
@@ -239,7 +229,7 @@ function personName(name: string | null): string {
 
 // Participation (F-11)
 
-const managing = ref(false);
+const manageOpen = ref(false);
 const canManage = computed(
     () =>
         !event.value.is_past &&
@@ -250,33 +240,20 @@ const canRespond = computed(
     () => permissions.value.can_respond && !event.value.is_past,
 );
 
-const columns = computed(() => {
-    const groups: {
-        status: App.Enums.ParticipationStatus | null;
-        label: string;
-        people: App.Data.ParticipationData[];
-    }[] = (['accepted', 'pending', 'declined'] as const).map((status) => ({
+const columns = computed(() =>
+    (['accepted', 'pending', 'declined', null] as const).map((status) => ({
         status,
-        label: t(statusLabel[status]),
+        label: t(status ? participationStatusLabel[status] : 'event.noStatus'),
         people: props.page.participants.filter(
             (person) => person.status === status,
         ),
-    }));
-    const withoutStatus = props.page.participants.filter(
-        (person) => person.status === null,
-    );
-
-    // People without a status only matter to those who can set one
-    if (managing.value && withoutStatus.length) {
-        groups.push({
-            status: null,
-            label: t('event.noStatus'),
-            people: withoutStatus,
-        });
-    }
-
-    return groups;
-});
+    })),
+);
+const otherParticipants = computed(() =>
+    props.page.participants.filter(
+        (person) => person.user_id !== currentUserId.value,
+    ),
+);
 
 // Everyone sets their own role, managers of the topmost event or poll anyone's (F-35)
 const canEditRole = (person: App.Data.ParticipationData): boolean =>
@@ -362,45 +339,6 @@ function claimLabel(claim: App.Data.EventClaimData): string {
     return claim.unit
         ? `${claim.quantity} ${claim.unit}`
         : String(claim.quantity);
-}
-
-function setStatus(person: App.Data.ParticipationData, status: unknown): void {
-    if (
-        status !== 'accepted' &&
-        status !== 'pending' &&
-        status !== 'declined'
-    ) {
-        return;
-    }
-
-    router.put(
-        updateParticipation([event.value.slug, person.user_id]).url,
-        { status },
-        { preserveScroll: true, onError: showError },
-    );
-}
-
-const removeTarget = ref<App.Data.ParticipationData | null>(null);
-const removeOpen = ref(false);
-
-function askRemove(person: App.Data.ParticipationData): void {
-    removeTarget.value = person;
-    removeOpen.value = true;
-}
-
-function confirmRemove(): void {
-    if (!removeTarget.value) {
-        return;
-    }
-
-    router.delete(
-        removeParticipant([event.value.slug, removeTarget.value.user_id]).url,
-        {
-            preserveScroll: true,
-            onError: showError,
-        },
-    );
-    removeOpen.value = false;
 }
 
 // Withdraw (F-11): removes the own participation and releases the own claims
@@ -719,14 +657,10 @@ const emptyText = computed(() => {
                             variant="ghost"
                             size="sm"
                             class="text-fg-muted hover:text-fg"
-                            :aria-pressed="managing"
-                            @click="managing = !managing"
+                            aria-haspopup="dialog"
+                            @click="manageOpen = true"
                         >
-                            {{
-                                managing
-                                    ? t('event.manageDone')
-                                    : t('event.manage')
-                            }}
+                            {{ t('event.manage') }}
                         </Button>
                     </span>
                 </template>
@@ -842,67 +776,6 @@ const emptyText = computed(() => {
                                             heldReload.hold('role', $event)
                                         "
                                     />
-                                </span>
-                                <span
-                                    v-if="
-                                        managing &&
-                                        person.user_id !== currentUserId
-                                    "
-                                    class="flex flex-none items-center gap-1"
-                                >
-                                    <NativeSelect
-                                        v-if="
-                                            permissions.can_set_status_for_others
-                                        "
-                                        size="sm"
-                                        class="w-[124px]"
-                                        :model-value="person.status ?? ''"
-                                        :aria-label="
-                                            t('event.setStatus', {
-                                                name: personName(person.name),
-                                            })
-                                        "
-                                        @update:model-value="
-                                            setStatus(person, $event)
-                                        "
-                                    >
-                                        <NativeSelectOption
-                                            v-if="person.status === null"
-                                            value=""
-                                            disabled
-                                            >{{
-                                                t('event.noStatus')
-                                            }}</NativeSelectOption
-                                        >
-                                        <NativeSelectOption
-                                            v-for="status in [
-                                                'accepted',
-                                                'pending',
-                                                'declined',
-                                            ] as const"
-                                            :key="status"
-                                            :value="status"
-                                            >{{
-                                                t(statusLabel[status])
-                                            }}</NativeSelectOption
-                                        >
-                                    </NativeSelect>
-                                    <Button
-                                        v-if="
-                                            permissions.can_remove_participants &&
-                                            person.status !== null
-                                        "
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        :aria-label="
-                                            t('event.remove', {
-                                                name: personName(person.name),
-                                            })
-                                        "
-                                        @click="askRemove(person)"
-                                    >
-                                        <X aria-hidden="true" />
-                                    </Button>
                                 </span>
                             </li>
                         </ul>
@@ -1090,30 +963,14 @@ const emptyText = computed(() => {
                 </AlertDialogContent>
             </AlertDialog>
 
-            <AlertDialog v-model:open="removeOpen">
-                <AlertDialogContent v-if="removeTarget">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{{
-                            t('event.removeTitle', {
-                                name: personName(removeTarget.name),
-                            })
-                        }}</AlertDialogTitle>
-                        <AlertDialogDescription>{{
-                            t('event.removeText')
-                        }}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{{
-                            t('dialog.cancel')
-                        }}</AlertDialogCancel>
-                        <AlertDialogAction
-                            variant="destructive"
-                            @click="confirmRemove"
-                            >{{ t('event.removeConfirm') }}</AlertDialogAction
-                        >
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ParticipantsDialog
+                v-if="canManage"
+                v-model:open="manageOpen"
+                :event-slug="event.slug"
+                :people="otherParticipants"
+                :can-set-status="permissions.can_set_status_for_others"
+                :can-remove="permissions.can_remove_participants"
+            />
         </div>
 
         <template #panel>

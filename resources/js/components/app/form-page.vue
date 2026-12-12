@@ -52,5 +52,7 @@ const backClasses =
         >
             <slot name="actions" />
         </div>
+        <!-- Cards that act on their own, so they sit outside what the save bar covers -->
+        <slot name="after" />
     </div>
 </template>

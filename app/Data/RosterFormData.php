@@ -28,6 +28,7 @@ class RosterFormData extends Data
         public bool $can_manage_fields,
         public bool $from_all = false,
         public bool $from_without_group = false,
+        public ?RosterDeleteCountsData $delete_counts = null,
     ) {}
 
     /**
@@ -68,6 +69,7 @@ class RosterFormData extends Data
     {
         $roster->loadMissing('customFields');
         $data = RosterData::forUser($roster, $user);
+        $canDelete = $user->can('delete', $roster);
 
         return new self(
             roster: $data,
@@ -76,9 +78,10 @@ class RosterFormData extends Data
             event: $data->event,
             custom_fields: $roster->customFields->map(fn (CustomField $field) => CustomFieldData::fromField($field))->all(),
             attendance_options: AttendanceOptionData::forGroup($roster->group, $user),
-            can_delete: $user->can('delete', $roster),
+            can_delete: $canDelete,
             can_duplicate: $user->can('duplicate', $roster),
             can_manage_fields: $user->can('create', [CustomField::class, $roster]),
+            delete_counts: $canDelete ? RosterDeleteCountsData::fromRoster($roster) : null,
         );
     }
 }

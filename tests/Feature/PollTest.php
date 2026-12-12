@@ -646,3 +646,23 @@ it('F-06: stores a description on create, shows it on the poll page and changes 
     $this->actingAs($owner)->patch(route('polls.update', $poll), ['title' => 'Rehearsals', 'description' => str_repeat('a', 5001)])
         ->assertSessionHasErrors('description');
 });
+
+it('F-08: the poll edit page counts the fixed events that survive deleting the poll', function (int $fixedCount) {
+    [$group, $owner] = createGroupWithMembers();
+    $poll = Poll::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id]);
+    $otherPoll = Poll::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id]);
+    $events = PollOption::factory()->count($fixedCount)->create(['poll_id' => $poll->id])
+        ->map(fn (PollOption $option) => Event::factory()->create(['group_id' => $group->id, 'origin_poll_option_id' => $option->id]));
+
+    if ($fixedCount > 0) {
+        Event::factory()->create(['group_id' => $group->id, 'origin_poll_option_id' => PollOption::factory()->create(['poll_id' => $otherPoll->id])->id]);
+    }
+
+    $this->actingAs($owner)->get(route('polls.edit', $poll))
+        ->assertInertia(fn (Assert $page) => $page->where('form.delete_counts.fixed_events', $fixedCount));
+
+    $this->actingAs($owner)->delete(route('polls.destroy', $poll))->assertRedirect();
+
+    $this->assertModelMissing($poll);
+    $events->each(fn (Event $event) => $this->assertModelExists($event));
+})->with(['no fixed event' => 0, 'two fixed events' => 2]);

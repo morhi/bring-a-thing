@@ -97,11 +97,6 @@ const emit = defineEmits<{
     needsNote: [optionId: PollKey, participantId?: PollKey];
 }>();
 
-defineSlots<{
-    // Controls under the own name, like "fill open"
-    'own-actions'?: () => unknown;
-}>();
-
 const { t, locale } = useI18n();
 
 const bestIds = computed(() => new Set(props.bestOptionIds.map(String)));
@@ -854,16 +849,6 @@ function cellTint(column: {
                                     />
                                 </span>
                             </span>
-                            <div
-                                v-if="
-                                    isCurrent(participant) &&
-                                    !ownDone &&
-                                    $slots['own-actions']
-                                "
-                                :class="cn('mt-1.5', nameContentClass)"
-                            >
-                                <slot name="own-actions" />
-                            </div>
                         </th>
                         <td
                             v-for="column in columns"

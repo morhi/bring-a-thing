@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Enums\ParticipationStatus;
 use App\Models\Event;
 use App\Models\EventParticipation;
@@ -218,3 +219,17 @@ it('F-11: organizer, owner and admins set the status for others, but only for gr
         ->put(route('events.participants.update', [$event, User::factory()->create()]), ['status' => 'accepted'])
         ->assertSessionHasErrors('status');
 });
+
+it('F-11: everyone who may open the event gets the people without an answer', function (string $viewer) {
+    [$event, $group] = eventWithAcceptedMember();
+    $newcomer = User::factory()->create();
+    $group->addMember($newcomer, GroupRole::Member, now());
+    $guest = User::factory()->create();
+    grantOn($event, $guest);
+
+    $response = $this->actingAs($viewer === 'plain member' ? $newcomer : $guest)->get(route('events.show', $event))->assertOk();
+    $statuses = collect($response->inertiaProps('page.participants'))->pluck('status', 'user_id');
+
+    expect($group->members_can_set_status)->toBeFalsy();
+    expect($statuses->only([$newcomer->id, $guest->id])->all())->toBe([$newcomer->id => null, $guest->id => null]);
+})->with(['plain member', 'link guest']);

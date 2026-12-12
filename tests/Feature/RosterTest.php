@@ -5,7 +5,9 @@ use App\Models\CustomField;
 use App\Models\Group;
 use App\Models\Roster;
 use App\Models\RosterItem;
+use App\Models\RosterItemClaim;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 
 it('creates a standalone roster owned by the requesting user', function () {
     $user = User::factory()->create();
@@ -245,3 +247,20 @@ it('F-13: deleting an event list whose event the person may not open skips the e
 
     $this->actingAs($listOwner)->delete(route('rosters.destroy', $roster))->assertRedirect(route('dashboard'));
 });
+
+it('F-13: the list edit page counts the items and claims that go with the list', function (int $itemCount, int $claimCount) {
+    $owner = User::factory()->create();
+    $roster = Roster::factory()->create(['owner_id' => $owner->id]);
+    $items = RosterItem::factory()->count($itemCount)->create(['roster_id' => $roster->id, 'quantity' => 4]);
+
+    if ($claimCount > 0) {
+        RosterItemClaim::factory()->count(2)->create(['roster_item_id' => $items[0]->id, 'quantity' => 1]);
+        RosterItemClaim::factory()->create(['roster_item_id' => $items[1]->id, 'quantity' => 1]);
+        RosterItemClaim::factory()->create(['roster_item_id' => RosterItem::factory()->create()->id]);
+    }
+
+    $this->actingAs($owner)->get(route('rosters.edit', $roster))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('form.delete_counts.items', $itemCount)
+            ->where('form.delete_counts.claims', $claimCount));
+})->with(['empty list' => [0, 0], 'items with claims' => [3, 3]]);

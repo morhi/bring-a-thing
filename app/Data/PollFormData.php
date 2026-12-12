@@ -31,6 +31,7 @@ class PollFormData extends Data
         public ?array $groups = null,
         public bool $from_all = false,
         public bool $from_without_group = false,
+        public ?PollDeleteCountsData $delete_counts = null,
     ) {}
 
     /**
@@ -52,6 +53,7 @@ class PollFormData extends Data
             group_name: $group?->name,
             source_event: $data?->source_event,
             poll: $data,
+            delete_counts: $data && $user->can('delete', $poll) ? PollDeleteCountsData::fromPoll($poll) : null,
         );
     }
 

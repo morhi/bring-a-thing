@@ -109,6 +109,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - The group has the option "Members can set the participation status for others", off by default. Only the owner switches it. Owners and admins can always set the status themselves.
 - A new group is created on its own page with name and invitations (F-04). Inviting can be skipped and done later.
 - Deleting a group deletes all its polls, events and lists after a confirmation. The delete action sits only in the group settings, never in the group page header.
+- Groups, events, polls and lists are deleted the same way: a section "Delete group", "Delete event", "Delete poll" or "Delete list" on their settings or edit page, and a confirmation titled "Delete group?", "Delete event?", "Delete poll?" or "Delete list?" that names the item and counts what goes with it, leaving out counts of zero. The group counts members, polls, events and lists, including the lists of its events.
 - The group page shows its polls, then its events, then its lists (F-22). The lists are the group lists and the lists of the group's events, each row naming its event; past lists come last. A section shows only when it has entries; there are no empty panels per section. Everyone who may create finds "New poll", "New event" and "New list" in the action bar below the header. A group without any poll, event or list shows a single group-level empty state in place of the sections.
 - Members and admins leave a group with "Leave group" in the group page header, after a confirmation. The owner cannot leave. Leaving ends the membership only; participations, claims and responses stay.
 - A guest of the group (F-26, F-27) asks for regular membership with "Request membership" in the group page header. The button then shows "Request sent" and cannot be used again. The owner gets a bell notification (F-23) and accepts or declines the request in the group settings. Accepting makes the guest a member; declining removes the request and the guest stays a guest. Only the owner resolves requests.
@@ -118,6 +119,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - An admin sees no action to delete the group and no action to change roles, and cannot switch the group option.
 - After deleting a group, its lists are no longer reachable.
 - The group page header shows no delete action; the owner finds it in the group settings.
+- The delete confirmation of a group with one group list, one list on an event and one list on a sub-event counts three lists.
 - A member or admin who leaves a group lands on the dashboard with a confirmation message and no longer reaches the group.
 - The owner and a link guest see no "Leave group" action, and leaving is refused for them.
 - A guest who requests membership sees "Request sent"; a second request is refused and stores nothing. A member sees no request action.
@@ -136,7 +138,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - One invite field takes an email address or a name. It suggests matching friends by name or email, and an email that matches a friend selects that friend. Text that is neither a friend nor an email address offers no invitation. Selected people appear as removable chips. The same component is used when creating a group, on the group page and in group settings.
 - Owners and admins remove members. Admins cannot remove the owner.
 - Removing a member ends the membership only. Participations, claims and responses stay.
-- The group page header carries a "Share" button that opens a dialog. The dialog shows the invite link with "Copy". Owners and admins create one invite link per group in this dialog, copy it and share it through any messenger, and they revoke or regenerate it there. The page has no separate invite link section.
+- The group page header carries a "Share" button that opens a dialog. The dialog shows the invite link with "Copy". Owners and admins create one invite link per group in this dialog, copy it and share it through any messenger, and they revoke or regenerate it there. The page has no separate invite link section. Every invite link is created with "Create invite link" and turned off with "Revoke".
 - Members without the admin role see no "Share" button, because only owners and admins manage and copy the group invite link.
 - The join page shows the regular login (F-01): email with login link, password or passkey. A guest logs in before joining; the link has no name-only join. After a password or passkey login, an account with a verified email joins at once and lands on the group; otherwise the join page asks for the missing email step. A logged-in account with a verified email joins with one click. The member is labeled "Joined via link".
 - A person who joins through the link has the same access as any other member.
@@ -180,11 +182,11 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - The note of a maybe answer can be changed and cannot be removed while the answer is maybe. The note dialog then offers no "Remove".
 - A legend directly above the table or calendar of date finder and attendance polls explains the answers, showing labels with their icons only and no hint lines: yes "I'm in", maybe "I still need to check something", no "I'm not coming".
 - Answering works by keyboard: each option is one tab stop, and the arrow keys move between yes, maybe and no and save the selected answer right away. On an option without a note, the arrow keys move onto maybe without saving it or opening a dialog, so the previous answer stays and the next arrow key moves on. A hint names the keys, and Enter or Space opens the note dialog, which returns the focus to the option when it closes.
-- "Fill open" sets yes, maybe or no on every option the person has not answered yet, in one step. Existing answers stay, so the person marks the exceptions first and fills the rest afterwards. In the table view it is a compact button under the own name, in the calendar view it sits in the toolbar next to the view toggle. The control is disabled once every option has an answer. It works in the table and the calendar view and is refused on a closed poll and for people outside the audience, like a single answer. With maybe it asks for one note and puts it on every filled option without a note; existing notes stay. It asks for none when every open option already has a note.
-- The answers area of the poll page is a plain toolbar with a single card below it. The toolbar carries the title, the count, the response count, "Fill open" (calendar view only), the view toggle styled as tabs, then "Mark as done" or "Edit my answers" (table view only), then "Edit answers", then "Fix date" (F-09); the grid or the calendar is the only card, because wide grids need the width. In fix mode, a second card with the event preview follows below the table (F-09). "Edit answers" and "Fix date" are two modes that exclude each other, so at most one is active; both stay available whether the own row is done or not. All three buttons share one look and height. An inactive mode button is an outline button with its icon and label. The active one is a filled primary button, marked as pressed, whose label names the way out: "Done" with a check icon ends "Edit answers", "Cancel" with a cross icon ends fix mode, which clears the selection and returns focus to the button. While a mode is active, the other mode button and "Mark as done" or "Edit my answers" are disabled. "Mark as done" or "Edit my answers" is no mode: it stays an outline button in every state, and entering or leaving a mode saves nothing and leaves the own done state unchanged.
+- "Fill open" sets yes, maybe or no on every option the person has not answered yet, in one step. Existing answers stay, so the person marks the exceptions first and fills the rest afterwards. The button sits in the toolbar in both views and is hidden while the own row is marked done. The control is disabled once every option has an answer and while fix mode is active. It works in the table and the calendar view and is refused on a closed poll and for people outside the audience, like a single answer. With maybe it asks for one note and puts it on every filled option without a note; existing notes stay. It asks for none when every open option already has a note.
+- The answers area of the poll page is a plain toolbar with a single card below it. The toolbar is the same in the table and the calendar view: it carries the title, the count, the response count, the view toggle styled as tabs, then "Fill open", then "Mark as done" or "Edit my answers", then "Edit answers", then "Fix date" (F-09); the grid or the calendar is the only card, because wide grids need the width. In fix mode, a second card with the event preview follows below the table (F-09). "Edit answers" and "Fix date" are two modes that exclude each other, so at most one is active; both stay available whether the own row is done or not. All three buttons share one look and height. An inactive mode button is an outline button with its icon and label. The active one is a filled primary button, marked as pressed, whose label names the way out: "Done" with a check icon ends "Edit answers", "Cancel" with a cross icon ends fix mode, which clears the selection and returns focus to the button. While a mode is active, the other mode button and "Mark as done" or "Edit my answers" are disabled. "Mark as done" or "Edit my answers" is no mode: it stays an outline button in every state, and entering or leaving a mode saves nothing and leaves the own done state unchanged.
 - In the table view, each person resizes the name column by dragging its right edge with mouse or touch, or with the left and right arrow keys on the focused edge. The browser saves one width in local storage for all poll tables (date finder and attendance polls), and resizing works without storage until the next reload. Without a saved width the column follows its content. The width has a minimum and a maximum; on a narrow screen the table shows a smaller width that leaves date columns visible and keeps the saved one. Long names truncate, and resizing changes no row height.
 - The view shows a grid with all responses. In the table view, the options with the most yes answers carry the label "Best option". On a tie in yes answers, only the options with the fewest no answers keep the label. Options still tied all carry the label. The calendar view shows each option's yes count and no "Best option" label.
-- The table uses compact columns with a month header row above the day columns. The person's own cell, unless the row is done or the poll is closed, and every cell in "Edit answers" show the vertical answer group (yes, maybe, no) with the note button as fourth button. Other people's answers show as plain icons. The own name cell is top-aligned and carries "Fill open" as a compact button under the name; in the calendar view it stays in the toolbar. The total row sits directly under the date header. The name column, the date header, the total row and the selection row (F-09) stay sticky. In date finder and attendance polls, each name shows the person's role (F-35). The best options carry a tinted column with a star. Saturday and Sunday columns carry a faint background tint, weaker than the highlight of best and fixed options.
+- The table uses compact columns with a month header row above the day columns. The person's own cell, unless the row is done or the poll is closed, and every cell in "Edit answers" show the vertical answer group (yes, maybe, no) with the note button as fourth button. Other people's answers show as plain icons. The own name cell is top-aligned. The total row sits directly under the date header. The name column, the date header, the total row and the selection row (F-09) stay sticky. In date finder and attendance polls, each name shows the person's role (F-35). The best options carry a tinted column with a star. Saturday and Sunday columns carry a faint background tint, weaker than the highlight of best and fixed options.
 - In the calendar view (week blocks, month cells and day panel) the own answer group has the same four buttons including the note button as in the table. A block or cell too small for the group falls back to the day panel.
 - Both calendar views share one card. Its title shows the month or the week range in bold and the year in regular weight, separated by a space. Previous and next controls sit beside it, with a "go to first option" icon button between them that is disabled while the earliest option is shown. Weekday names are right-aligned, and the grid runs edge to edge inside the card.
 - Month cells show the day number at the top right and the answer totals and the note badge at the top left. On mobile, a month cell gets a border in the colour of the person's own answer.
@@ -194,7 +196,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - Organizer, owner and admins switch the table to "Edit answers". It lets them set yes, maybe or no per person and option, until they leave the mode with "Done". A maybe for a person without a note on the option asks the editor for one and saves it as that person's note; a note the person already has stays. It is refused on a closed poll and for everyone else.
 - The poll saves one row order that every viewer sees, in date finder and attendance polls. People without a saved position follow the placed ones, sorted by name. Organizer, owner and admins, the people who may edit the poll, move person rows with a drag handle or with the arrow keys on the focused handle, on open and closed polls. Nothing is hidden; only the pinned own row sits outside moves and keeps its place. Everyone else gets no handle, and reordering is refused for them. A live update that arrives during a drag applies after the drop.
 - The own row stays first until the person marks it done. A done row takes its place in the shared order. On a closed poll the own row always takes its shared place.
-- Everyone who can answer marks their own row with "Mark as done", saved per person and poll. A done own row shows plain icons like other rows, without answer buttons, note buttons or "Fill open" under the name. Marking works with unanswered options, changes no answers and stays when options are added, and nobody else sees the state. "Edit my answers" reopens the row. The button shows in the table view only and not on closed polls, and the change is refused there. The calendar view is the same for done and not done rows, and in "Edit answers" a done row is editable like all others. In fix mode (F-09) the own row is read-only, without answer buttons, note buttons or "Fill open" under the name, and keeps its position; leaving the mode restores its previous state.
+- Everyone who can answer marks their own row with "Mark as done", saved per person and poll. A done own row shows plain icons like other rows, without answer buttons or note buttons, and the toolbar offers no "Fill open". Marking works with unanswered options, changes no answers and stays when options are added, and nobody else sees the state. "Edit my answers" reopens the row. The button shows in both views and not on closed polls, and the change is refused there. The calendar view is the same for done and not done rows, and in "Edit answers" a done row is editable like all others. In fix mode (F-09) the own row is read-only, without answer buttons or note buttons, and keeps its position; leaving the mode restores its previous state.
 - Withdrawing from the poll (F-08) removes the person's done state and position.
 - Every audience member has a row in the table, including people without any answer; their cells show the empty placeholder. A new member without a saved position appears among the unplaced rows. When nobody has answered yet, the empty state shows below the grid.
 - The mode (by day or time slots) cannot change after creation.
@@ -248,7 +250,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **User goal:** Adjust a poll afterwards and stop responses.
 
 **Rules:**
-- Organizer, owner and admins rename the poll, change its description, add options, remove options together with their responses and delete the poll. The delete action sits only on the poll edit page, never in the poll header.
+- Organizer, owner and admins rename the poll, change its description, add options, remove options together with their responses and delete the poll. The delete action sits only on the poll edit page, never in the poll header. Its confirmation (F-03) counts the answers that go with the poll and says how many events fixed from it stay.
 - An option that has answers keeps its date and time. Removing it, together with its answers, is the only way to change them, and asks for a confirmation.
 - They close the poll and reopen it with "Close poll" and "Reopen poll" in the poll header, the only place for both. A closed poll accepts no responses and allows no changes to options. On an open date finder without a fixed option the header offers no "Close poll" and says instead that the poll closes when dates are fixed.
 - The poll editor has an optional answer deadline (date and time). The app stores it in UTC and shows it in the viewer's time zone in the poll header and in the row of every open poll (F-22). After the deadline the header and the row show "Deadline passed" and answers stay possible.
@@ -261,6 +263,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - A response to a closed poll is rejected with the message "This poll is closed."
 - A member without the admin role sees no edit actions on other people's polls.
 - The poll header shows no delete action; organizer, owner and admins find it on the poll edit page.
+- The delete confirmation of a poll with two events fixed from it says that two events stay, and both exist after the deletion.
 - After reopening a fixed poll, its events still exist.
 - On an option with answers, the date and time fields are disabled; on an option without answers they can be edited.
 - A member who withdraws from an open poll lands on the dashboard with a confirmation message; their responses are gone, the totals and best option no longer count them, and the poll is missing from their dashboard.
@@ -313,7 +316,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - An event belongs to a group, or is standalone without one (F-29), and has a title, description, location, start (date, optional time) and end (end date, optional end time). The end date is required and defaults to the start date, so a time range on one day needs only the times. An event fixed from a poll (F-09) gets the option's date as end date.
 - An event results from fixing a date (F-09) or is created directly: a member creates it and thereby asks all group members to accept or decline. This replaces a poll with only one date.
 - For a directly created event, every member starts as "pending". The organizer is "accepted". A standalone event starts with the organizer alone as "accepted"; others join through its invite link (F-26). Only its organizer manages it, and nobody else sets statuses for others.
-- Organizer, owner and admins edit and delete the event. The delete action sits only on the event edit page, never in the event header. Deleting removes its lists, follow-up polls and child events after a confirmation. The confirmation counts everything that goes with the event, including the lists and follow-up polls of its child events, and leaves out kinds with nothing to delete.
+- Organizer, owner and admins edit and delete the event. The delete action sits only on the event edit page, never in the event header. Deleting removes its lists, follow-up polls and child events after a confirmation. The confirmation (F-03) counts everything that goes with the event, including the lists and follow-up polls of its child events, and leaves out kinds with nothing to delete.
 - The source event is the parent of a sub-event. For a person who may open it, the back link of the sub-event page, cancel on "Add sub-event" and the page after deleting the sub-event, also when somebody else deletes it while the page is open, lead to the parent. Without a parent they lead to the group, or for a standalone event to the dashboard (F-29 for one's own). The app calls child events "Sub-events".
 - Cancel and back on "New event", "New poll" and "New list" opened from "All events", "All polls", "All lists" or "Without groups" return to that page.
 - Only a real change of the date or the start time can reset acceptances. Saving with an unchanged date and start time, for example after changing only the description, keeps all answers.
@@ -354,7 +357,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 
 **Rules:**
 - Every group member and every link guest of the event (F-26, F-27) accepts or declines while the event is not past, also without a previous participation status.
-- Organizer, owner and admins remove participants and set the status for others. Members can set the status for others only when the group option allows it (F-03). The per-person status controls appear after the "Manage" action on the participation block, for everyone who may use them.
+- Organizer, owner and admins remove participants and set the status for others. Members can set the status for others only when the group option allows it (F-03). Everyone who may use these sets them in a dialog that the "Manage" action on the participation block opens, for every person but themselves; changes apply immediately, and removing asks for a confirmation. The block itself has no inline edit mode. Each person's role (F-35) stays editable in the block.
+- The participation block shows the groups "Accepted", "Pending", "Declined" and "No answer" with their counts, to everyone who may open the event.
 - While a person has no participation status or "pending", the participation block shows "Accept" and "Decline" buttons. Once they have "accepted" or "declined", the block header shows the own status as a chip ("You're in" / "You declined") with a menu that offers the other status, and the buttons disappear.
 - Every switch of the own status through the menu asks for a confirmation. A decline lists the person's claimed items in that confirmation and releases them after confirming. The first answer from no status or "pending" needs no confirmation.
 - A status set for someone else, and removing a participant, never releases their claims. Only the person's own decline does.
@@ -366,6 +370,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - An accepted person sees the chip "You're in" and no "Accept" or "Decline" buttons.
 - Switching from "accepted" to "declined" and back to "accepted" each needs a confirmation.
 - A person without a participation status sees both buttons.
+- A plain member and a link guest see the people without a participation status under "No answer".
 - When an admin sets a member to "declined", the member's claims stay.
 - A member who declined still sees the event's lists and follow-up polls.
 - A past event allows no accepting or declining.
@@ -408,7 +413,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - A list has a title, a description and an optional date. It is standalone, belongs to a group or belongs to an event.
 - A standalone list is visible only to its owner, to people with a share link (F-19) and to people with claims. A group list is visible to all members. An event list is visible to everyone who may open the event, whatever their participation status (F-11, F-26).
 - A list has no status of its own. It is past when its date has passed. An event list without a date shows the event's date and is past once the event has started.
-- List owner, group owner and group admins edit and delete the list. The delete action sits only on the list edit page, never in the list header.
+- List owner, group owner and group admins edit and delete the list. The delete action sits only on the list edit page, never in the list header. Its confirmation (F-03) counts the items and claims that go with the list.
+- "New list" asks first where the list lives, like "New poll" and "New event". It says that custom fields (F-16), and for a group list also the attendance day (F-18), can be added after creating the list.
 - The event is the parent of an event list. The list header names it as a linked "For <event>", and for a person who may open it the back link, cancel and the page after deleting the list lead there.
 
 **Acceptance criteria:**
@@ -416,6 +422,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - A list row says whether the list is past or shared and shows the list's own date, else the event's.
 - An event list appears for an accepted person, a person who declined and a group member without participation.
 - The list header shows no delete action; list owner, group owner and admins find it on the list edit page.
+- The delete confirmation of a list with three items and three claims counts three items and three claims; an empty list shows no count.
 - A person who may not open the event of a list sees neither its title nor a link to it, and deleting the list does not lead there.
 
 #### F-14 Items (Core)
@@ -440,7 +447,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **Rules:**
 - For an item with a quantity, several people each claim a partial quantity. The total may not exceed the quantity.
 - Every person changes and removes their own claim.
-- List owner, group owner and admins claim for another person who can see the list, and remove other people's claims.
+- List owner, group owner and admins claim for another person who can see the list, and remove other people's claims after a confirmation that names the person.
+- The own claim has one remove control, "Remove my claim", and needs no confirmation.
 - On event lists everyone who sees the list claims, whatever their participation status in the event.
 - The item shows who claimed how much and what is still missing.
 
@@ -457,6 +465,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **Rules:**
 - The list owner creates, renames and deletes text fields per list. Every item shows the fields with their values.
 - Deleting a field removes its values after a confirmation.
+- On the list edit page the custom fields sit in their own section, outside the form with "Save" and "Cancel", which says that changes are saved immediately.
 
 **Acceptance criteria:**
 - A field "Allergens" appears in the form of every item of the list and not in other lists.
@@ -492,7 +501,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **User goal:** Let people outside the group take on items without adding them to the group.
 
 **Rules:**
-- The list page header carries a "Share" button that opens a dialog. The dialog shows the share link with "Copy". The list owner enables, regenerates or disables the share link there, and regenerating invalidates the old link. The page has no separate share link section. Other people see the dialog only where they may copy an existing link, and today that is the list owner alone.
+- The list page header carries a "Share" button that opens a dialog. The dialog shows the share link with "Copy". The list owner creates it with "Create share link", regenerates it or turns it off with "Revoke" there, and regenerating invalidates the old link. The page has no separate share link section. Other people see the dialog only where they may copy an existing link, and today that is the list owner alone.
 - Anyone with the link sees the list without logging in. Other people's email addresses do not appear.
 - The shared list names the event or, without an event, the group of the list in a "For …" line with the title alone and no link.
 - The shared list shows the attendance days of list and items (F-18). A logged-in viewer is warned by their own answer and confirms a claim with "Claim anyway". Other people's answers never appear.
@@ -837,7 +846,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **User goal:** See own events and reserved poll dates in the personal calendar app.
 
 **Rules:**
-- In the settings, the person turns on a personal feed link, copies it or subscribes through a webcal link, regenerates it (the old link stops working) and turns it off.
+- In the settings, the person turns on a personal feed link, copies it or subscribes through a webcal link, regenerates it (the old link stops working) and revokes it.
 - The feed works without login. Anyone with the link reads its content, so the settings hint says to keep the link private.
 - Events the person can see with participation "accepted" appear as confirmed, and events with participation "pending" appear as tentative. Child events count like other events.
 - Each option of an open poll that the person answered "yes" or "maybe" appears as a tentative entry titled "Reserved: {poll title}" (German "Reserviert: {poll title}") as long as the option is not fixed. This applies to date finder and attendance polls. Closing the poll, fixing the option or withdrawing from the poll removes the entry.
@@ -900,7 +909,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - **Shared list:** view for guests with login on the same page (F-19).
 - **New poll:** title, description, type, granularity, option calendar and option rows; from a group or, as a follow-up, from an event (F-06, F-07, F-12).
 - **New event:** title, date, time, end date, end time, location, description (F-10).
-- **New list:** title, description, date, placement, add setting (F-13, F-14).
+- **New list:** placement, title, description, date, add setting (F-13, F-14).
 - **Settings** and **Friends:** F-02, F-05, language switch (F-24).
 - **Privacy policy** and **Legal notice:** public pages at /privacy and /legal-notice, linked from the site footer (F-33).
 
@@ -912,7 +921,7 @@ Editing items happens in a dialog. Creating a group, a poll, an event or a list 
 3. **Distribute tasks and things to bring:** open the event, "New list", enter items such as "PA system", "Extension reel" or "Drinks, 2 crates". Everyone who opens the event claims; the organizer assigns the remaining items.
 4. **Single date:** open the group, "New event" with date and time. Members accept or decline on the dashboard or in the event.
 5. **Decline after accepting:** open the event, open the status chip, "Decline…", confirmation with one's own claims, confirm. The items are free again.
-6. **Taking part from outside:** open the list, enable the share link and share it. A guest claims an item and logs in on the same page.
+6. **Taking part from outside:** open the list, create the share link and share it. A guest claims an item and logs in on the same page.
 
 ## 7. Data
 

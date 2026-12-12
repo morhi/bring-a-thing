@@ -90,6 +90,15 @@ function attendanceOptionLabel(
     return `${pollTitle}: ${attendanceDayLabel(option, locale.value)}`;
 }
 
+// The closed select cuts a long day off on narrow screens, so there it is repeated below in full
+const selectedAttendanceLabel = computed(() => {
+    const option = props.attendanceOptions.find(
+        (candidate) => candidate.id === form.attendance_poll_option_id,
+    );
+
+    return option ? attendanceOptionLabel(option.poll_title, option) : null;
+});
+
 // Filled on every opening, so a live reload never overwrites what is being typed
 watch(open, (isOpen) => {
     if (!isOpen) {
@@ -307,6 +316,12 @@ const inputClass =
                                 >
                             </NativeSelectOptGroup>
                         </NativeSelect>
+                        <span
+                            v-if="selectedAttendanceLabel"
+                            class="text-sm break-words sm:hidden"
+                            aria-hidden="true"
+                            >{{ selectedAttendanceLabel }}</span
+                        >
                     </template>
                 </FormField>
                 <p

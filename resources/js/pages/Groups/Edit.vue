@@ -15,6 +15,7 @@ import {
     accept as acceptMembershipRequest,
     decline as declineMembershipRequest,
 } from '@/actions/App/Http/Controllers/GroupMembershipRequestController';
+import DangerSection from '@/components/app/danger-section.vue';
 import FormField from '@/components/app/form-field.vue';
 import InviteField from '@/components/app/invite-field.vue';
 import type { InviteSelection } from '@/components/app/invite-field.vue';
@@ -46,7 +47,7 @@ defineOptions({ layout: AppLayout });
 
 const props = defineProps<{ page: App.Data.GroupSettingsData }>();
 
-const { t, tc } = useI18n();
+const { t } = useI18n();
 const currentUserId = computed(() => usePage().props.auth.user?.id ?? null);
 
 const roleLabel: Record<App.Enums.GroupRole, string> = {
@@ -103,7 +104,6 @@ type Confirmation = {
     title: string;
     text: string;
     action: string;
-    details?: string[];
     run: () => void;
 };
 
@@ -128,21 +128,9 @@ function confirmRemove(member: App.Data.GroupMemberData): void {
     });
 }
 
-function confirmDelete(): void {
-    ask({
-        title: t('groupSettings.deleteTitle', { group: props.page.name }),
-        text: t('groupSettings.deleteText'),
-        action: t('groupSettings.delete'),
-        details: [
-            tc('groupSettings.deleteMembers', props.page.members.length),
-            tc('groupSettings.deletePolls', props.page.poll_count),
-            tc('groupSettings.deleteEvents', props.page.event_count),
-            tc('groupSettings.deleteLists', props.page.list_count),
-        ],
-        run: () =>
-            router.delete(destroyGroup(props.page.slug).url, {
-                onError: showRequestError,
-            }),
+function deleteGroup(): void {
+    router.delete(destroyGroup(props.page.slug).url, {
+        onError: showRequestError,
     });
 }
 
@@ -511,29 +499,21 @@ const buttonClass = 'h-(--control-height) px-4';
             </SectionBoxItem>
         </SectionBox>
 
-        <SectionBox
+        <DangerSection
             v-if="page.permissions.can_delete"
-            id="gs-danger-title"
-            :title="t('groupSettings.danger')"
+            :title="t('groupSettings.delete')"
+            :hint="t('groupSettings.deleteHint')"
+            :dialog-title="t('groupSettings.deleteTitle')"
+            :dialog-text="t('groupSettings.deleteText', { name: page.name })"
+            :counts="[
+                ['groupSettings.deleteMembers', page.members.length],
+                ['groupSettings.deletePolls', page.poll_count],
+                ['groupSettings.deleteEvents', page.event_count],
+                ['groupSettings.deleteLists', page.list_count],
+            ]"
             data-feature="F-03"
-        >
-            <SectionBoxItem
-                class="border-danger/45! flex flex-col items-start gap-3 px-6 py-5 md:flex-row md:items-center md:justify-between md:gap-6"
-            >
-                <p class="text-fg-muted max-w-md">
-                    {{ t('groupSettings.deleteHint') }}
-                </p>
-                <Button
-                    type="button"
-                    variant="destructive"
-                    size="lg"
-                    :class="buttonClass"
-                    @click="confirmDelete"
-                >
-                    {{ t('groupSettings.delete') }}
-                </Button>
-            </SectionBoxItem>
-        </SectionBox>
+            @confirm="deleteGroup"
+        />
 
         <AlertDialog v-model:open="confirmOpen">
             <AlertDialogContent v-if="confirmation">
@@ -545,15 +525,6 @@ const buttonClass = 'h-(--control-height) px-4';
                         confirmation.text
                     }}</AlertDialogDescription>
                 </AlertDialogHeader>
-                <ul
-                    v-if="confirmation.details"
-                    class="flex flex-wrap gap-2"
-                    data-feature="F-03"
-                >
-                    <li v-for="detail in confirmation.details" :key="detail">
-                        <Badge variant="secondary">{{ detail }}</Badge>
-                    </li>
-                </ul>
                 <AlertDialogFooter>
                     <AlertDialogCancel>{{
                         t('dialog.cancel')

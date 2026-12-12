@@ -398,6 +398,9 @@ organizer_name: string | null,
 source_event: App.Data.EventSummaryData | null,
 options: App.Data.PollOptionData[],
 };
+export type PollDeleteCountsData = {
+fixed_events: number,
+};
 export type PollFormData = {
 group_slug: string | null,
 group_name: string | null,
@@ -409,6 +412,7 @@ default_slot_end: string,
 groups: App.Data.RosterParentData[] | null,
 from_all: boolean,
 from_without_group: boolean,
+delete_counts: App.Data.PollDeleteCountsData | null,
 };
 export type PollOptionData = {
 slug: string,
@@ -501,6 +505,10 @@ attendance_poll_option_id: number | null,
 attendance_day: App.Data.AttendanceDayData | null,
 share_url: string | null,
 };
+export type RosterDeleteCountsData = {
+items: number,
+claims: number,
+};
 export type RosterFormData = {
 roster: App.Data.RosterData | null,
 groups: App.Data.RosterParentData[],
@@ -513,6 +521,7 @@ can_duplicate: boolean,
 can_manage_fields: boolean,
 from_all: boolean,
 from_without_group: boolean,
+delete_counts: App.Data.RosterDeleteCountsData | null,
 };
 export type RosterItemData = {
 id: number,

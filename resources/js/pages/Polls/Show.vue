@@ -13,7 +13,6 @@ import {
     Table2,
     X,
 } from '@lucide/vue';
-import { createReusableTemplate } from '@vueuse/core';
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import { show as showEvent } from '@/actions/App/Http/Controllers/EventController';
@@ -405,16 +404,13 @@ const saving = ref(false);
 
 // A disabled button would drop the focus returned to it, so it stays focusable and only refuses to open
 const fillMenuOpen = ref(false);
-const isFillBlocked = computed(() => saving.value || !hasOpenOptions.value);
+const isFillBlocked = computed(
+    () => saving.value || fixMode.value || !hasOpenOptions.value,
+);
 
 function toggleFillMenu(open: boolean): void {
     fillMenuOpen.value = open && !isFillBlocked.value;
 }
-
-// The table shows "fill open" in the own name cell, the calendar in the toolbar; one template serves both
-const [DefineFillOpen, ReuseFillOpen] = createReusableTemplate<{
-    compact: boolean;
-}>();
 
 const fillChoices: { value: PollAnswer; swatch: string }[] = [
     { value: 'yes', swatch: 'bg-primary' },
@@ -1105,57 +1101,6 @@ const buttonClass = 'h-(--control-height) px-4';
 <template>
     <Head :title="poll.title" />
 
-    <DefineFillOpen v-slot="{ compact }">
-        <DropdownMenu
-            v-if="permissions.can_respond && isRespondent"
-            :open="fillMenuOpen"
-            @update:open="toggleFillMenu"
-        >
-            <DropdownMenuTrigger as-child>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    :class="[
-                        'aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
-                        compact
-                            ? 'h-7 max-w-full gap-1 px-2 text-xs font-semibold'
-                            : 'h-[38px] self-center px-3.5 text-[13px] font-semibold max-sm:w-full',
-                    ]"
-                    :aria-disabled="isFillBlocked || undefined"
-                >
-                    <span class="truncate">{{
-                        t('poll.answer.fillOpen')
-                    }}</span>
-                    <ChevronDown class="size-4" aria-hidden="true" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-                :align="compact ? 'start' : 'end'"
-                class="min-w-48"
-                @close-auto-focus="onFillMenuClosed"
-            >
-                <DropdownMenuLabel>{{
-                    t('poll.answer.fillOpenWith')
-                }}</DropdownMenuLabel>
-                <DropdownMenuItem
-                    v-for="choice in fillChoices"
-                    :key="choice.value"
-                    @select="fillOpenOptions(choice.value)"
-                >
-                    <span
-                        :class="[
-                            'size-2.5 shrink-0 rounded-full',
-                            choice.swatch,
-                        ]"
-                        aria-hidden="true"
-                    />
-                    {{ t(`poll.answer.${choice.value}`) }}
-                </DropdownMenuItem>
-            </DropdownMenuContent>
-        </DropdownMenu>
-    </DefineFillOpen>
-
     <ChatDock>
         <div class="flex flex-col gap-10">
             <EntityHeader
@@ -1359,17 +1304,57 @@ const buttonClass = 'h-(--control-height) px-4';
                     <div
                         class="flex flex-wrap gap-2.5 max-sm:w-full max-sm:flex-col"
                     >
-                        <ReuseFillOpen
-                            v-if="view === 'calendar'"
-                            :compact="false"
-                        />
+                        <DropdownMenu
+                            v-if="
+                                permissions.can_respond &&
+                                isRespondent &&
+                                !page.own_done
+                            "
+                            :open="fillMenuOpen"
+                            @update:open="toggleFillMenu"
+                        >
+                            <DropdownMenuTrigger as-child>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    class="h-[38px] self-center px-3.5 text-[13px] font-semibold aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-sm:w-full"
+                                    :aria-disabled="isFillBlocked || undefined"
+                                >
+                                    {{ t('poll.answer.fillOpen') }}
+                                    <ChevronDown
+                                        class="size-4"
+                                        aria-hidden="true"
+                                    />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                                align="end"
+                                class="min-w-48"
+                                @close-auto-focus="onFillMenuClosed"
+                            >
+                                <DropdownMenuLabel>{{
+                                    t('poll.answer.fillOpenWith')
+                                }}</DropdownMenuLabel>
+                                <DropdownMenuItem
+                                    v-for="choice in fillChoices"
+                                    :key="choice.value"
+                                    @select="fillOpenOptions(choice.value)"
+                                >
+                                    <span
+                                        :class="[
+                                            'size-2.5 shrink-0 rounded-full',
+                                            choice.swatch,
+                                        ]"
+                                        aria-hidden="true"
+                                    />
+                                    {{ t(`poll.answer.${choice.value}`) }}
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                         <!-- The own button is no mode: it keeps its outline and waits while another mode runs -->
                         <ToolbarModeButton
-                            v-if="
-                                view === 'table' &&
-                                permissions.can_respond &&
-                                isRespondent
-                            "
+                            v-if="permissions.can_respond && isRespondent"
                             :icon="page.own_done ? Pencil : CheckCheck"
                             :label="
                                 page.own_done
@@ -1473,14 +1458,7 @@ const buttonClass = 'h-(--control-height) px-4';
                     @needs-note="askNoteFor"
                     @edit-note="editNote"
                     @select-option="selectOption"
-                >
-                    <template
-                        v-if="permissions.can_respond && isRespondent"
-                        #own-actions
-                    >
-                        <ReuseFillOpen :compact="true" />
-                    </template>
-                </PollGrid>
+                />
                 <FixPreview
                     v-if="fixMode"
                     :id-prefix="`poll-${poll.slug}`"

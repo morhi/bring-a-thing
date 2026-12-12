@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\GroupRole;
+use App\Models\Event;
 use App\Models\Group;
 use App\Models\Roster;
 use App\Models\User;
@@ -97,4 +98,18 @@ it('F-03: shows a clear error when the owner saves an empty group name', functio
         ->assertInvalid(['name' => 'Give the group a name.']);
 
     expect($group->fresh()->name)->toBe($group->name);
+});
+
+it('F-03: the group delete confirmation counts the lists of its events too', function () {
+    [$group, $owner] = groupWithRoles();
+    $event = Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id]);
+    $subEvent = Event::factory()->create(['group_id' => $group->id, 'organizer_id' => $owner->id, 'parent_event_id' => $event->id]);
+    Roster::factory()->create(['owner_id' => $owner->id, 'group_id' => $group->id]);
+    Roster::factory()->create(['owner_id' => $owner->id, 'event_id' => $event->id]);
+    Roster::factory()->create(['owner_id' => $owner->id, 'event_id' => $subEvent->id]);
+    Roster::factory()->create(['owner_id' => $owner->id]);
+
+    $this->actingAs($owner)
+        ->get(route('groups.edit', $group))
+        ->assertInertia(fn (Assert $page) => $page->where('page.list_count', 3));
 });

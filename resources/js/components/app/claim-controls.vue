@@ -168,6 +168,25 @@ function closeForm() {
     localError.value = '';
 }
 
+// Kept after closing so the dialog text stays during the close animation
+const releaseTarget = ref<ClaimEntry | null>(null);
+const releaseOpen = ref(false);
+
+// F-15: only another person's claim asks, the own one is removed with its own button
+function askRelease(claim: ClaimEntry) {
+    releaseTarget.value = claim;
+    releaseOpen.value = true;
+}
+
+function confirmRelease() {
+    if (!releaseTarget.value) {
+        return;
+    }
+
+    emit('release', releaseTarget.value.id);
+    releaseOpen.value = false;
+}
+
 // Kept after closing so the dialog text stays during the close animation and the action handler order does not matter.
 const pendingConfirm = ref<{ request: ClaimRequest; text: string } | null>(
     null,
@@ -274,9 +293,9 @@ const formLabel = computed(() =>
                     :quantity="isTask ? null : claim.quantity"
                     :unit="unit"
                     :is-own="claim.isOwn"
-                    :can-remove="claim.canRemove"
+                    :can-remove="claim.canRemove && !claim.isOwn"
                     :disabled="processing"
-                    @remove="emit('release', claim.id)"
+                    @remove="askRelease(claim)"
                 />
             </li>
         </ul>
@@ -362,17 +381,17 @@ const formLabel = computed(() =>
                 >
                     {{ t('list.claim.change') }}
                 </Button>
-                <Button
-                    v-if="ownClaim"
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    :disabled="processing"
-                    @click="emit('release', ownClaim.id)"
-                >
-                    {{ t('list.claim.removeOwn') }}
-                </Button>
             </template>
+            <Button
+                v-if="ownClaim?.canRemove"
+                type="button"
+                variant="ghost"
+                size="sm"
+                :disabled="processing"
+                @click="emit('release', ownClaim.id)"
+            >
+                {{ t('list.claim.removeOwn') }}
+            </Button>
 
             <DropdownMenu v-if="showClaimFor">
                 <DropdownMenuTrigger as-child>
@@ -413,6 +432,31 @@ const formLabel = computed(() =>
             <span class="flex-1" aria-hidden="true" />
             <slot name="actions" />
         </div>
+
+        <AlertDialog v-model:open="releaseOpen">
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{{
+                        t('list.claim.releaseTitle', {
+                            name: releaseTarget?.name ?? t('common.noName'),
+                        })
+                    }}</AlertDialogTitle>
+                    <AlertDialogDescription>{{
+                        t('list.claim.releaseText')
+                    }}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>{{
+                        t('dialog.cancel')
+                    }}</AlertDialogCancel>
+                    <AlertDialogAction
+                        variant="destructive"
+                        @click="confirmRelease"
+                        >{{ t('list.claim.remove') }}</AlertDialogAction
+                    >
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
 
         <AlertDialog v-model:open="confirmOpen">
             <AlertDialogContent>

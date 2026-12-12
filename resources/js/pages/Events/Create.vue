@@ -14,6 +14,7 @@ import { index as eventsIndex } from '@/actions/App/Http/Controllers/EventsContr
 import { show as showGroup } from '@/actions/App/Http/Controllers/GroupController';
 import ChoiceGroup from '@/components/app/choice-group.vue';
 import type { ChoiceOption } from '@/components/app/choice-group.vue';
+import DangerSection from '@/components/app/danger-section.vue';
 import DatePicker from '@/components/app/date-picker.vue';
 import FormField from '@/components/app/form-field.vue';
 import FormPage from '@/components/app/form-page.vue';
@@ -29,7 +30,6 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -42,7 +42,7 @@ defineOptions({ layout: AppLayout });
 
 const props = defineProps<{ form: App.Data.EventFormData }>();
 
-const { t, tc } = useI18n();
+const { t } = useI18n();
 
 // The same page serves "New event" and, with an event, its edit mode (F-10)
 const editing = computed(() => props.form.event !== null);
@@ -184,29 +184,7 @@ function submit(): void {
 }
 
 // Delete lives here, never in the event header (F-10)
-const deleteOpen = ref(false);
-
-// Only what really goes with the event is listed, so no zero badges
-const deleteCounts = computed(() => {
-    const counts = props.form.delete_counts;
-
-    if (!counts) {
-        return [];
-    }
-
-    return (
-        [
-            ['event.delete.lists', counts.lists],
-            ['event.delete.polls', counts.follow_up_polls],
-            ['event.delete.children', counts.child_events],
-        ] as const
-    )
-        .filter(([, count]) => count > 0)
-        .map(([key, count]) => tc(key, count));
-});
-
 function confirmDelete(): void {
-    deleteOpen.value = false;
     router.delete(destroyEvent(props.form.event!.slug).url, {
         onError: (errors) =>
             toast.error(Object.values(errors)[0] ?? t('group.requestFailed')),
@@ -429,29 +407,6 @@ const buttonClass = 'h-(--control-height) px-4';
             </div>
         </form>
 
-        <template v-if="editing && form.can_delete && form.delete_counts">
-            <hr class="border-border border-t" />
-            <section
-                class="flex flex-col items-start gap-2.5"
-                aria-labelledby="event-delete-title"
-                data-feature="F-10"
-            >
-                <h2 id="event-delete-title" class="text-h2">
-                    {{ t('event.delete') }}
-                </h2>
-                <p class="text-fg-muted max-w-md text-sm">
-                    {{ t('event.delete.text') }}
-                </p>
-                <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    @click="deleteOpen = true"
-                    >{{ t('event.delete') }}</Button
-                >
-            </section>
-        </template>
-
         <template #actions>
             <Button as-child variant="outline" size="lg" :class="buttonClass">
                 <Link :href="backHref">{{ t('dialog.cancel') }}</Link>
@@ -467,37 +422,26 @@ const buttonClass = 'h-(--control-height) px-4';
             </Button>
         </template>
 
-        <AlertDialog v-if="form.delete_counts" v-model:open="deleteOpen">
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>{{
-                        t('event.delete.title')
-                    }}</AlertDialogTitle>
-                    <AlertDialogDescription>{{
-                        t('event.delete.text')
-                    }}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <ul
-                    v-if="deleteCounts.length"
-                    class="flex flex-wrap gap-2"
-                    data-feature="F-10"
-                >
-                    <li v-for="label in deleteCounts" :key="label">
-                        <Badge variant="outline">{{ label }}</Badge>
-                    </li>
-                </ul>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>{{
-                        t('dialog.cancel')
-                    }}</AlertDialogCancel>
-                    <AlertDialogAction
-                        variant="destructive"
-                        @click="confirmDelete"
-                        >{{ t('event.delete.confirm') }}</AlertDialogAction
-                    >
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+        <template
+            v-if="form.event && form.can_delete && form.delete_counts"
+            #after
+        >
+            <DangerSection
+                :title="t('event.delete')"
+                :hint="t('event.delete.hint')"
+                :dialog-title="t('event.delete.title')"
+                :dialog-text="
+                    t('event.delete.text', { title: form.event.title })
+                "
+                :counts="[
+                    ['event.delete.lists', form.delete_counts.lists],
+                    ['event.delete.polls', form.delete_counts.follow_up_polls],
+                    ['event.delete.children', form.delete_counts.child_events],
+                ]"
+                data-feature="F-10"
+                @confirm="confirmDelete"
+            />
+        </template>
 
         <AlertDialog v-model:open="choiceOpen">
             <AlertDialogContent class="data-[size=default]:sm:max-w-lg">

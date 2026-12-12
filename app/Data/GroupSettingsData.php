@@ -4,6 +4,7 @@ namespace App\Data;
 
 use App\Models\Group;
 use App\Models\GroupMembershipRequest;
+use App\Models\Roster;
 use App\Models\User;
 use Spatie\LaravelData\Data;
 
@@ -35,7 +36,7 @@ class GroupSettingsData extends Data
      */
     public static function forUser(Group $group, User $user): self
     {
-        $group->load('members')->loadCount(['polls', 'events', 'rosters']);
+        $group->load('members')->loadCount(['polls', 'events']);
 
         return new self(
             slug: $group->slug,
@@ -47,8 +48,19 @@ class GroupSettingsData extends Data
             membership_requests: self::requestRows($group, $user),
             poll_count: (int) $group->polls_count,
             event_count: (int) $group->events_count,
-            list_count: (int) $group->rosters_count,
+            list_count: self::listCount($group),
         );
+    }
+
+    /**
+     * Count the group lists and the lists of the group's events, which go with the group (F-03).
+     */
+    private static function listCount(Group $group): int
+    {
+        return Roster::query()
+            ->where('group_id', $group->getKey())
+            ->orWhereIn('event_id', $group->events()->select('id'))
+            ->count();
     }
 
     /**

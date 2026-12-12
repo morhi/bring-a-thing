@@ -14,6 +14,7 @@ import {
     update as updatePoll,
 } from '@/actions/App/Http/Controllers/PollController';
 import ChoiceGroup from '@/components/app/choice-group.vue';
+import DangerSection from '@/components/app/danger-section.vue';
 import DatePicker from '@/components/app/date-picker.vue';
 import type { ChoiceOption } from '@/components/app/choice-group.vue';
 import FormField from '@/components/app/form-field.vue';
@@ -386,7 +387,6 @@ const totalAnswers = computed(() =>
         0,
     ),
 );
-const deleteOpen = ref(false);
 
 function deletePoll(current: App.Data.PollData): void {
     router.delete(destroyPoll(current.slug).url, { onError: showRequestError });
@@ -620,24 +620,26 @@ const inputClass =
             </FormField>
         </form>
 
-        <template v-if="poll">
-            <hr class="border-border border-t" />
-            <section
-                class="flex flex-col items-start gap-2.5"
-                aria-labelledby="poll-delete-title"
+        <template v-if="poll && form.delete_counts" #after>
+            <DangerSection
+                :title="t('poll.settings.delete')"
+                :hint="t('poll.settings.deleteHint')"
+                :dialog-title="t('poll.settings.deleteTitle')"
+                :dialog-text="
+                    t('poll.settings.deleteText', { title: poll.title })
+                "
+                :counts="[['poll.settings.deleteAnswers', totalAnswers]]"
+                :note="
+                    form.delete_counts.fixed_events
+                        ? tc(
+                              'poll.settings.deleteFixed',
+                              form.delete_counts.fixed_events,
+                          )
+                        : null
+                "
                 data-feature="F-08"
-            >
-                <h2 id="poll-delete-title" class="text-h2">
-                    {{ t('poll.settings.delete') }}
-                </h2>
-                <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    @click="deleteOpen = true"
-                    >{{ t('poll.settings.delete') }}</Button
-                >
-            </section>
+                @confirm="deletePoll(poll)"
+            />
         </template>
 
         <template #actions>
@@ -677,29 +679,6 @@ const inputClass =
                     variant="destructive"
                     @click="confirmRemove"
                     >{{ t('poll.settings.remove') }}</AlertDialogAction
-                >
-            </AlertDialogFooter>
-        </AlertDialogContent>
-    </AlertDialog>
-
-    <AlertDialog v-if="poll" v-model:open="deleteOpen">
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>{{
-                    t('poll.settings.delete')
-                }}</AlertDialogTitle>
-                <AlertDialogDescription>{{
-                    tc('poll.settings.deleteConfirm', totalAnswers, {
-                        title: poll.title,
-                    })
-                }}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>{{ t('dialog.cancel') }}</AlertDialogCancel>
-                <AlertDialogAction
-                    variant="destructive"
-                    @click="deletePoll(poll)"
-                    >{{ t('poll.settings.delete') }}</AlertDialogAction
                 >
             </AlertDialogFooter>
         </AlertDialogContent>

@@ -20,9 +20,11 @@ import {
 } from '@/actions/App/Http/Controllers/RosterController';
 import ChoiceGroup from '@/components/app/choice-group.vue';
 import type { ChoiceOption } from '@/components/app/choice-group.vue';
+import DangerSection from '@/components/app/danger-section.vue';
 import DatePicker from '@/components/app/date-picker.vue';
 import FormField from '@/components/app/form-field.vue';
 import FormPage from '@/components/app/form-page.vue';
+import SectionBox from '@/components/app/section-box.vue';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -41,7 +43,6 @@ import {
     NativeSelectOptGroup,
     NativeSelectOption,
 } from '@/components/ui/native-select';
-import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/composables/use-i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -268,13 +269,12 @@ function renameField(field: App.Data.CustomFieldData, event: Event): void {
     );
 }
 
-// Confirmations: removing a field, regenerating or disabling the link and deleting the list
+// Removing a field asks first
 
 type Confirmation = {
     title: string;
     text: string;
     action: string;
-    danger: boolean;
     run: () => void;
 };
 const confirmation = ref<Confirmation | null>(null);
@@ -295,7 +295,6 @@ function askRemoveField(field: App.Data.CustomFieldData): void {
         title: t('list.fields.remove'),
         text: t('list.fields.confirmPlain', { name: field.name }),
         action: t('list.fields.confirmButton'),
-        danger: true,
         run: () =>
             router.delete(destroyField([roster.value!.slug, field.slug]).url, {
                 preserveScroll: true,
@@ -314,16 +313,9 @@ function duplicate(): void {
     );
 }
 
-function askDelete(): void {
-    ask({
-        title: t('list.settings.deleteTitle'),
-        text: t('list.settings.deleteText', { title: roster.value!.title }),
-        action: t('list.settings.delete'),
-        danger: true,
-        run: () =>
-            router.delete(destroyRoster(roster.value!.slug).url, {
-                onError: showError,
-            }),
+function deleteList(): void {
+    router.delete(destroyRoster(roster.value!.slug).url, {
+        onError: showError,
     });
 }
 
@@ -349,6 +341,21 @@ const smallInputClass =
             data-feature="F-13"
             @submit.prevent="save"
         >
+            <FormField
+                v-if="!editing && placementOptions.length > 1"
+                :label="t('newList.where')"
+                control="list-where"
+                group
+                :error="placementError"
+            >
+                <ChoiceGroup
+                    v-model="listForm.placement"
+                    name="list-where"
+                    :aria-label="t('newList.where')"
+                    :options="placementOptions"
+                    :invalid="!!placementError"
+                />
+            </FormField>
             <FormField
                 :label="t('newList.name')"
                 control="list-title"
@@ -399,21 +406,6 @@ const smallInputClass =
                         :invalid="invalid"
                     />
                 </template>
-            </FormField>
-            <FormField
-                v-if="!editing && placementOptions.length > 1"
-                :label="t('newList.where')"
-                control="list-where"
-                group
-                :error="placementError"
-            >
-                <ChoiceGroup
-                    v-model="listForm.placement"
-                    name="list-where"
-                    :aria-label="t('newList.where')"
-                    :options="placementOptions"
-                    :invalid="!!placementError"
-                />
             </FormField>
             <div class="flex items-start gap-3" data-feature="F-14">
                 <Checkbox
@@ -469,19 +461,49 @@ const smallInputClass =
                     </NativeSelect>
                 </template>
             </FormField>
+            <p v-if="!editing" class="text-fg-muted text-sm">
+                {{
+                    listForm.placement.startsWith('group')
+                        ? t('newList.laterWithAttendance')
+                        : t('newList.later')
+                }}
+            </p>
         </form>
 
-        <template v-if="roster">
-            <template v-if="form.can_manage_fields">
-                <Separator />
-                <section
-                    class="flex flex-col items-start gap-2.5"
-                    aria-labelledby="fields-title"
-                    data-feature="F-16"
-                >
-                    <h2 id="fields-title" class="text-h2">
-                        {{ t('list.fields.title') }}
-                    </h2>
+        <AlertDialog v-model:open="confirmOpen">
+            <AlertDialogContent v-if="confirmation">
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{{
+                        confirmation.title
+                    }}</AlertDialogTitle>
+                    <AlertDialogDescription>{{
+                        confirmation.text
+                    }}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>{{
+                        t('dialog.cancel')
+                    }}</AlertDialogCancel>
+                    <AlertDialogAction variant="destructive" @click="confirm">{{
+                        confirmation.action
+                    }}</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
+        <template v-if="roster" #after>
+            <SectionBox
+                v-if="form.can_manage_fields"
+                id="fields-title"
+                :title="t('list.fields.title')"
+                data-feature="F-16"
+            >
+                <template #action>
+                    <p class="text-fg-soft text-sm">
+                        {{ t('common.savesImmediately') }}
+                    </p>
+                </template>
+                <div class="flex flex-col items-start gap-2.5">
                     <p class="text-fg-muted text-sm">
                         {{ t('list.fields.hint') }}
                     </p>
@@ -552,80 +574,45 @@ const smallInputClass =
                     >
                         {{ fieldForm.errors.name }}
                     </p>
-                </section>
-            </template>
+                </div>
+            </SectionBox>
 
-            <template v-if="form.can_duplicate">
-                <Separator />
-                <section
-                    class="flex flex-col items-start gap-2.5"
-                    aria-labelledby="duplicate-title"
-                    data-feature="F-17"
-                >
-                    <h2 id="duplicate-title" class="text-h2">
-                        {{ t('list.settings.duplicate') }}
-                    </h2>
+            <SectionBox
+                v-if="form.can_duplicate"
+                id="duplicate-title"
+                :title="t('list.settings.duplicate')"
+                data-feature="F-17"
+            >
+                <div class="flex flex-col items-start gap-2.5">
                     <p class="text-fg-muted text-sm">
                         {{ t('list.settings.duplicateHint') }}
                     </p>
                     <Button
                         type="button"
-                        variant="secondary"
+                        variant="outline"
                         size="sm"
                         @click="duplicate"
                         >{{ t('list.settings.duplicate') }}</Button
                     >
-                </section>
-            </template>
+                </div>
+            </SectionBox>
 
-            <template v-if="form.can_delete">
-                <Separator />
-                <section
-                    class="flex flex-col items-start gap-2.5"
-                    aria-labelledby="delete-title"
-                    data-feature="F-13"
-                >
-                    <h2 id="delete-title" class="text-h2">
-                        {{ t('list.settings.delete') }}
-                    </h2>
-                    <p class="text-fg-muted text-sm">
-                        {{ t('list.settings.deleteHint') }}
-                    </p>
-                    <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        @click="askDelete"
-                        >{{ t('list.settings.delete') }}</Button
-                    >
-                </section>
-            </template>
+            <DangerSection
+                v-if="form.delete_counts"
+                :title="t('list.settings.delete')"
+                :hint="t('list.settings.deleteHint')"
+                :dialog-title="t('list.settings.deleteTitle')"
+                :dialog-text="
+                    t('list.settings.deleteText', { title: roster.title })
+                "
+                :counts="[
+                    ['list.settings.deleteItems', form.delete_counts.items],
+                    ['list.settings.deleteClaims', form.delete_counts.claims],
+                ]"
+                data-feature="F-13"
+                @confirm="deleteList"
+            />
         </template>
-
-        <AlertDialog v-model:open="confirmOpen">
-            <AlertDialogContent v-if="confirmation">
-                <AlertDialogHeader>
-                    <AlertDialogTitle>{{
-                        confirmation.title
-                    }}</AlertDialogTitle>
-                    <AlertDialogDescription>{{
-                        confirmation.text
-                    }}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>{{
-                        t('dialog.cancel')
-                    }}</AlertDialogCancel>
-                    <AlertDialogAction
-                        :variant="
-                            confirmation.danger ? 'destructive' : 'default'
-                        "
-                        @click="confirm"
-                        >{{ confirmation.action }}</AlertDialogAction
-                    >
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
 
         <template #actions>
             <Button
