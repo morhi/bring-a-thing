@@ -58,6 +58,7 @@ function parentReference(parent: App.Data.EventSummaryData): string {
         :href="showEvent(event.slug).url"
         :icon="CalendarDays"
         :past="event.is_past"
+        :no-context="!context"
         count-class="w-[6rem]"
         data-feature="F-10"
     >

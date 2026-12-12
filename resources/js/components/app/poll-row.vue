@@ -24,6 +24,16 @@ const statusClass: Record<App.Enums.DashboardPollStatus, string> = {
     answered: 'border-transparent bg-success-soft text-success',
 };
 
+const context = computed(() => {
+    if (!props.poll.group_name) {
+        return t('newList.standalone');
+    }
+
+    return props.poll.group_name === props.pageGroup
+        ? null
+        : props.poll.group_name;
+});
+
 const feature = computed(() => {
     if (props.poll.source_event) {
         return 'F-12';
@@ -43,6 +53,7 @@ const feature = computed(() => {
                 : t('group.polls.dateFinder')
         "
         count-class="w-[9rem]"
+        :no-context="!context"
         :data-feature="feature"
     >
         <template #title>
@@ -55,14 +66,7 @@ const feature = computed(() => {
                 t('group.polls.followUp', { event: poll.source_event.title })
             }}</template
         >
-        <template #context>
-            <template v-if="!poll.group_name">{{
-                t('newList.standalone')
-            }}</template>
-            <template v-else-if="poll.group_name !== pageGroup">{{
-                poll.group_name
-            }}</template>
-        </template>
+        <template #context>{{ context }}</template>
         <template v-if="!poll.is_closed && poll.answer_deadline" #date>
             <span v-if="poll.deadline_passed" class="text-warning">{{
                 t('poll.deadlinePassed')

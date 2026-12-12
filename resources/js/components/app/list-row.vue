@@ -40,6 +40,7 @@ const context = computed(() => {
         :href="showList(list.slug).url"
         :icon="ListChecks"
         :past="list.is_past"
+        :no-context="!context"
         count-class="w-[3.5rem]"
         data-feature="F-13"
     >
