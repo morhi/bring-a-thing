@@ -22,8 +22,13 @@ web_extra_daemons:
     - name: "reverb"
       command: "php artisan reverb:start"
       directory: /var/www/html
+    # The loop outlasts code that fails to boot, which would otherwise make supervisor give up on the daemon.
     - name: "queue"
-      command: "php artisan queue:work --sleep=1 --tries=1"
+      command: "while true; do php artisan queue:work --sleep=1 --tries=1; sleep 2; done"
+      directory: /var/www/html
+    # Reloads the queue worker 5 seconds after the last code change; it finishes its current job first.
+    - name: "queue-watch"
+      command: "nodemon --watch app --watch bootstrap/app.php --watch bootstrap/providers.php --watch config --watch routes --watch database --watch resources --watch lang --watch .env --watch composer.lock --ext php,env,lock,json --delay 5 --exec 'php artisan queue:restart'"
       directory: /var/www/html
 
 # Key features of DDEV's config.yaml:

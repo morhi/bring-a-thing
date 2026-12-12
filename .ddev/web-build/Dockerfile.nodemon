@@ -1,0 +1,2 @@
+# Install nodemon for the queue-watch daemon in config.yaml
+RUN npm install --global nodemon@3
