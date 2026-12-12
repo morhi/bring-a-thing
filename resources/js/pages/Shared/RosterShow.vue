@@ -26,7 +26,7 @@ import ItemFormDialog from '@/components/app/item-form-dialog.vue';
 import ItemRow from '@/components/app/item-row.vue';
 import LoginForm from '@/components/app/login-form.vue';
 import type { LoginPendingClaim } from '@/components/app/login-form.vue';
-import { formatDate } from '@/components/app/poll/dates';
+import { formatLongDate } from '@/components/app/poll/dates';
 import ProgressBar from '@/components/app/progress-bar.vue';
 import SectionBox from '@/components/app/section-box.vue';
 import SectionBoxItem from '@/components/app/section-box-item.vue';
@@ -67,14 +67,7 @@ const grouped = computed(
     () => groups.value.length > 1 || groups.value[0]?.key !== 'all',
 );
 const listDate = computed(() =>
-    props.roster.date
-        ? formatDate(props.roster.date, locale.value, {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-          })
-        : null,
+    props.roster.date ? formatLongDate(props.roster.date, locale.value) : null,
 );
 
 function claimsOf(item: App.Data.RosterItemData): ClaimEntry[] {

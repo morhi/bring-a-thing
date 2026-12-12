@@ -9,7 +9,7 @@ import { useI18n } from '@/composables/use-i18n';
 /**
  * Show an event page with its follow-up poll and the rehearsals fixed from it (F-10, F-12).
  */
-const { t } = useI18n();
+const { t, tc } = useI18n();
 </script>
 
 <template>
@@ -22,7 +22,7 @@ const { t } = useI18n();
                     >{{ t('welcome.mini.event') }}</span
                 >
                 <span class="text-fg-muted"
-                    >19:00 · {{ t('dash.upcoming.going', { n: 9 }) }}</span
+                    >19:00 · {{ t('group.events.accepted', { n: 9 }) }}</span
                 >
             </span>
         </div>
@@ -30,7 +30,7 @@ const { t } = useI18n();
         <DemoRow
             :icon="Vote"
             :title="t('welcome.showcase.followUp.poll')"
-            :meta="t('dash.polls.answered', { answered: 8, total: 9 })"
+            :meta="tc('polls.row.people', 9, { answered: 8, total: 9 })"
         />
         <DemoHeading>{{ t('event.children') }}</DemoHeading>
         <DemoRow

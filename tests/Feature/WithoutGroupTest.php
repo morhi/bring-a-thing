@@ -24,7 +24,7 @@ it('F-29: a guest is sent to the login', function () {
     $this->get(route('without-group.show'))->assertRedirect(route('login'));
 });
 
-it('F-29: a person without own standalone lists, polls and events sees the empty state', function () {
+it('F-29: a person without own standalone items gets no entries, for the one empty state below the action bar', function () {
     $this->actingAs(User::factory()->create())->get(route('without-group.show'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('WithoutGroup/Show')
         ->has('lists', 0)
@@ -150,3 +150,29 @@ it('F-29: only an own standalone item links to "Without groups"', function (stri
         'own list of a standalone event' => ['rosters.show', fn (User $user) => dashboardList($user, ['event_id' => dashboardEvent(null, $user)->id]), false],
     ];
 });
+
+it('F-29: Without groups sorts upcoming events soonest first and past events latest first', function () {
+    $user = User::factory()->create();
+    $event = fn (int $days) => dashboardEvent(null, $user, attributes: ['date' => now()->addDays($days)->toDateString(), 'starts_at' => null])->slug;
+    $later = $event(20);
+    $soon = $event(5);
+    $recent = $event(-3);
+    $old = $event(-30);
+
+    $events = $this->actingAs($user)->get(route('without-group.show'))->assertOk()->inertiaProps('events');
+
+    expect(collect($events)->pluck('slug')->all())->toBe([$soon, $later, $recent, $old]);
+});
+
+it('F-29: a create page opened from "Without groups" is marked to return there', function (string $route) {
+    $user = User::factory()->create();
+
+    foreach ([['from' => 'without-group'], ['from' => 'all'], []] as $query) {
+        $this->actingAs($user)->get(route($route, $query))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('form.from_without_group', ($query['from'] ?? null) === 'without-group'));
+    }
+})->with([
+    'event' => ['events.create-any'],
+    'poll' => ['polls.create-any'],
+    'list' => ['rosters.create'],
+]);

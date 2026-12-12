@@ -109,7 +109,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - The group has the option "Members can set the participation status for others", off by default. Only the owner switches it. Owners and admins can always set the status themselves.
 - A new group is created on its own page with name and invitations (F-04). Inviting can be skipped and done later.
 - Deleting a group deletes all its polls, events and lists after a confirmation. The delete action sits only in the group settings, never in the group page header.
-- The group page shows its polls, then its events, then its lists (F-22). A section shows only when it has entries; there are no empty panels per section. Everyone who may create finds "New poll", "New event" and "New list" in the action bar below the header. A group without any poll, event or list shows a single group-level empty state in place of the sections.
+- The group page shows its polls, then its events, then its lists (F-22). The lists are the group lists and the lists of the group's events, each row naming its event; past lists come last. A section shows only when it has entries; there are no empty panels per section. Everyone who may create finds "New poll", "New event" and "New list" in the action bar below the header. A group without any poll, event or list shows a single group-level empty state in place of the sections.
 - Members and admins leave a group with "Leave group" in the group page header, after a confirmation. The owner cannot leave. Leaving ends the membership only; participations, claims and responses stay.
 - A guest of the group (F-26, F-27) asks for regular membership with "Request membership" in the group page header. The button then shows "Request sent" and cannot be used again. The owner gets a bell notification (F-23) and accepts or declines the request in the group settings. Accepting makes the guest a member; declining removes the request and the guest stays a guest. Only the owner resolves requests.
 - While requests are pending, the "Settings" button in the group page header carries their number for the owner. Nobody else sees a number.
@@ -124,6 +124,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - The owner sees the pending requests in the group settings and accepts or declines each; an admin cannot resolve them. An accepted guest is a member and the request is gone.
 - With two pending requests the group page badges "Settings" with 2 for the owner; an admin, a member and a link guest get no number.
 - A member of a group without polls, events and lists sees no poll, event or list section, and may create all three from the action bar.
+- The group page lists include the lists of the group's events, past and sub-events too, and no other list; the group card counts as many active lists as the page shows lists that are not past.
 
 #### F-04 Inviting members (Core)
 
@@ -202,6 +203,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 
 **Acceptance criteria:**
 - A poll with three time slots on the same date shows three separate columns.
+- The people count of a poll row (F-22) counts each audience person with an answer once and leaves out former members and people who withdrew.
 - When a person changes their answer from no to yes, the grid shows one yes answer and no additional row.
 - Two options with three yes and one no answer each both carry "Best option". Of two options with three yes answers, the one with fewer no answers alone carries it.
 - The calendar view shows the yes count on each option and no "Best option" label.
@@ -249,7 +251,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - Organizer, owner and admins rename the poll, change its description, add options, remove options together with their responses and delete the poll. The delete action sits only on the poll edit page, never in the poll header.
 - An option that has answers keeps its date and time. Removing it, together with its answers, is the only way to change them, and asks for a confirmation.
 - They close the poll and reopen it with "Close poll" and "Reopen poll" in the poll header, the only place for both. A closed poll accepts no responses and allows no changes to options. On an open date finder without a fixed option the header offers no "Close poll" and says instead that the poll closes when dates are fixed.
-- The poll editor has an optional answer deadline (date and time). The app stores it in UTC and shows it in the viewer's time zone in the poll header, on the dashboard poll rows (F-22) and on "All polls" (F-31). After the deadline the header shows "Deadline passed" and answers stay possible.
+- The poll editor has an optional answer deadline (date and time). The app stores it in UTC and shows it in the viewer's time zone in the poll header and in the row of every open poll (F-22). After the deadline the header and the row show "Deadline passed" and answers stay possible.
 - The option "Close automatically at the deadline" closes the poll when the deadline passes. On a date finder, fixing dates stays possible afterwards, also when some options are fixed already. Reopening a poll whose deadline has passed turns auto-close off.
 - A date finder poll closes by fixing dates (F-09), unless the organizer fixes without closing. An attendance poll closes without a selection.
 - Reopening keeps events that were already created.
@@ -313,13 +315,14 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - For a directly created event, every member starts as "pending". The organizer is "accepted". A standalone event starts with the organizer alone as "accepted"; others join through its invite link (F-26). Only its organizer manages it, and nobody else sets statuses for others.
 - Organizer, owner and admins edit and delete the event. The delete action sits only on the event edit page, never in the event header. Deleting removes its lists, follow-up polls and child events after a confirmation. The confirmation counts everything that goes with the event, including the lists and follow-up polls of its child events, and leaves out kinds with nothing to delete.
 - The source event is the parent of a sub-event. For a person who may open it, the back link of the sub-event page, cancel on "Add sub-event" and the page after deleting the sub-event, also when somebody else deletes it while the page is open, lead to the parent. Without a parent they lead to the group, or for a standalone event to the dashboard (F-29 for one's own). The app calls child events "Sub-events".
-- Cancel and back on "New event", "New poll" and "New list" opened from "All events", "All polls" or "All lists" return to that page.
+- Cancel and back on "New event", "New poll" and "New list" opened from "All events", "All polls", "All lists" or "Without groups" return to that page.
 - Only a real change of the date or the start time can reset acceptances. Saving with an unchanged date and start time, for example after changing only the description, keeps all answers.
 - When the date or start time changes, the edit form asks before saving whether to reset all acceptances to "pending", because the acceptance applied to the old date, or to keep them.
 - The event shows acceptances, pending responses and declines with counts, then its follow-up polls, its child events and its lists, in this order (F-22). Each name in these lists shows the person's role (F-35).
 - Organizer, owner and admins of an event add a sub-event directly under it with "Add sub-event", without a follow-up poll. The sub-event is an event of the same group, or standalone under a standalone event, with the source event as parent. Its participants start as the source event's participants ("accepted" and "pending") with "pending", and the organizer is "accepted". A child event has no sub-events of its own.
-- On the group page, a child event shows a quiet line under its date and location: a branch icon and "Part of: <parent event>, <parent date>", with the parent's time when it has one, for example "Part of: Wedding, Sat, 16 Jan 2027, 14:00". Several parents can share a title, so the date is always part of it. The line is plain text, not a badge and not a separate link. A top-level event shows none. On the restricted group page (F-26) the line appears only when the parent event is listed there too, so the page never names a parent the guest cannot open.
-- Every event date the app shows includes the year: event rows and tiles, the date block, the parent reference, the event page and its child events, the events fixed from a poll, the dashboard rows and "All events" (F-22, F-32). Poll option headers and calendar grids are not event dates and keep their format.
+- In event rows (F-22), a child event shows a quiet line under its title: a branch icon and "Part of: <parent event>, <parent date>", with the parent's time when it has one, for example "Part of: Wedding, Sat, 16 Jan 2027, 14:00". Several parents can share a title, so the date is always part of it. The line is plain text, not a badge and not a separate link. A top-level event shows none. The line appears only for a person who may open the parent, so no page names a parent the viewer cannot open.
+- The event page shows only the sections that have entries, and one empty state like the group page when it has no follow-up poll, sub-event or list. Its text names only what the viewer can create, and there is none when the viewer can create nothing. The action bar below the header offers "New follow-up poll" (F-12), "Add sub-event" and "New list" (F-13), each only to people who may use it.
+- Every event date the app shows includes the year: event rows and tiles, the date block, the parent reference, the event page and its child events, the events fixed from a poll, the dashboard rows and "All events" (F-22, F-32). Rows write a date in one short form with weekday and year ("Sat, 16 Jan 2027"), page headers in one long form ("Saturday, 16 January 2027"). Poll option headers and calendar grids are not event dates and keep their format.
 - An event whose start has passed counts as past. There is no other status.
 - An event can also be created from outside a group ("New event" at /events/new): the placement picker offers "Standalone" and the user's own groups, and the event is created in the chosen group or standalone. A group the person is not a member of is refused.
 
@@ -342,6 +345,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - The "Add sub-event" page knows its parent event, so cancel returns there.
 - "New event", "New poll" and "New list" are marked to return to their "All ..." page only when opened from it.
 - The group page names the parent event with the parent's date, and its time when it has one, on a child event and on no top-level event; the restricted group page carries no parent title or date the guest may not open.
+- An event without follow-up polls, sub-events and lists shows none of the three sections, and its organizer may create all three.
+- A member without participation, a declined member and a link guest without participation see no create action on the event page.
 
 #### F-11 Participation (Core)
 
@@ -402,12 +407,13 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **Rules:**
 - A list has a title, a description and an optional date. It is standalone, belongs to a group or belongs to an event.
 - A standalone list is visible only to its owner, to people with a share link (F-19) and to people with claims. A group list is visible to all members. An event list is visible to everyone who may open the event, whatever their participation status (F-11, F-26).
-- A list has no status of its own. It is past when its date has passed.
+- A list has no status of its own. It is past when its date has passed. An event list without a date shows the event's date and is past once the event has started.
 - List owner, group owner and group admins edit and delete the list. The delete action sits only on the list edit page, never in the list header.
 - The event is the parent of an event list. The list header names it as a linked "For <event>", and for a person who may open it the back link, cancel and the page after deleting the list lead there.
 
 **Acceptance criteria:**
 - A group member does not see another member's standalone list.
+- A list row says whether the list is past or shared and shows the list's own date, else the event's.
 - An event list appears for an accepted person, a person who declined and a group member without participation.
 - The list header shows no delete action; list owner, group owner and admins find it on the list edit page.
 - A person who may not open the event of a list sees neither its title nor a link to it, and deleting the list does not lead there.
@@ -552,22 +558,27 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
   1. "Waiting for you": open polls without a complete response and events with the status "pending".
   2. "Polls": open polls the person may see, each with the own status "answered", "partly answered" or "not answered", plus a "Show all" link to "All polls" (F-31) and a "Create" button "New poll" that leads to the placement picker ("Standalone" or one of the own groups) for a new poll.
   3. "Übernahmen": one's own claims (things and tasks) on upcoming lists.
-  4. "Events": upcoming events the person accepted, full width, one compact row each in the same design as the poll and list rows (event icon, title, group or "Standalone", date with year and time, "N going", a badge with the days until the event, chevron) and without a status label, plus a "Show all" link to "All events" (F-32) and a "Create" button "New event" that leads to the placement picker ("Standalone" or one of the own groups) for a new event.
+  4. "Events": upcoming events the person accepted, full width, one event row each with a badge for the days until the event instead of the own status, plus a "Show all" link to "All events" (F-32) and a "Create" button "New event" that leads to the placement picker ("Standalone" or one of the own groups) for a new event.
   5. "Lists": active lists the person may open, plus a "Show all" link to "All lists" (F-28) and a "Create" button "New list". Past lists are missing; event lists show only while the event is not past.
   6. Groups: the groups the person is a member of, the guest groups, and the card "Without groups" (F-29). A guest group is a group whose items the person reached only through an event or poll invite link (F-26, F-27). It carries a guest mark and shows only counts of the polls, events and lists the person may open; it opens the restricted group page (F-26). A person who is a member of the group sees it as a normal group. "Without groups" appears only when the person owns at least one poll, event or list without a group.
 - A collapsed section box opens from a click anywhere on the box. Controls inside it keep their own action.
 - Every section has the same structure: a title, an icon-only collapse toggle to the left of the title and, where applicable, a "Show all" link and a "Create" button.
 - A section without content starts collapsed and a section with content starts expanded. A section that gains or loses content through a live update (F-21) switches to that state.
-- Every section without content shows the same empty state, modelled on the empty state of "Waiting for you": a check icon, a short heading and a short text.
+- Every section without content shows the same empty state, modelled on the empty state of "Waiting for you": an icon, a short heading and a short text. "Waiting for you" shows a check icon, every other section the icon of its type.
+- One row per kind: polls, events and lists each have one compact row, the same on the dashboard, the "All ..." pages, the group page, "Without groups", the event page and the fixed dates of the poll page. The whole row opens the item and ends in a chevron. Past events and lists are dimmed and marked "Past".
+- A poll row shows the icon of its type (the same as in search, F-25), the title, the group or "Standalone", the answer deadline of an open poll, the own progress with its unit ("You: 3 of 8 dates", for time slots "options"), the people who answered ("4 of 7 people"), the status "Open", "Fixed" or "Closed" and, while open, the own status. The poll header shows the same status.
+- An event row shows the title, the parent of a sub-event (F-10), the group or "Standalone" with the location, date with year and time, the accepted and pending counts, "From a poll", "Past" and the own status ("You're in", "Your answer is open", "You declined"). Pending counts and the own status show only for upcoming events.
+- A list row shows the title, the event, else the group, else "Standalone", the date, the claim progress, "Past" and "Shared by link".
+- The claims on the dashboard use the same compact row (item, "for <list>", date, quantity or "Task").
 - Wherever polls, events and lists appear together, they appear in the order polls, then events, then lists. This applies to the dashboard sections and the counts on group cards, the group page, the restricted group page, the "Without groups" page, the event page (follow-up polls, then child events, then lists) and search results (F-25).
 - The sections show the person's own standalone polls and events (F-29) like those of a group, without a group name.
-- Poll rows show the answer deadline (F-08) when one is set.
 - The row of a follow-up poll names its source event ("Follow-up for <event>") when the person may open it.
 - "Polls" also shows follow-up polls (F-12) to the people who see them. Accepted child events get no rows of their own; they appear on their parent event page. A child event with the status "pending" shows in "Waiting for you", and its tile names the parent event with the parent's date, and its time when it has one ("Part of: <parent event>, <parent date>"), when the person may open the parent.
 - Past events and lists are missing from the dashboard and stay reachable through group and event.
 - A poll the person withdrew from (F-08) is missing from every section and from the open poll count of its group card. An event they withdrew from (F-11) is missing from "Waiting for you" and the upcoming events.
 
 **Acceptance criteria:**
+- A poll, an event and a list each send the same row to every page that shows them.
 - An open poll in which a person answered two of five options appears under "Waiting for you" and, with the status "partly answered", under the current polls.
 - After accepting, the event disappears from "Waiting for you" and appears under the upcoming events.
 - With nothing waiting, "Waiting for you" shows the empty state with a check icon, a heading and a text.
@@ -583,6 +594,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - A group with three polls of which the person may open one shows the poll count 1 on the guest card.
 - After the person joins the group as a member (F-04), the guest mark disappears from its card and the group shows its full counts.
 - Without an own poll, event or list without a group, the card "Without groups" is missing.
+- The card "Without groups" counts only open polls, upcoming events and active lists.
 - An own standalone poll and event appear under "Polls" and "Events" for the organizer and for nobody outside its link.
 - After withdrawing from a poll, it is missing from "Waiting for you", from the current polls and from the open poll count of its group card.
 
@@ -626,7 +638,7 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **Rules:**
 - The header carries a search field in the middle; on narrow screens it shows as a search icon. Cmd+K on Mac and Ctrl+K elsewhere opens and closes the palette, Esc closes it.
 - Without input, the palette shows the quick actions "New group", "New list", "Dashboard", "Settings" and "Friends". Typing filters them.
-- From two letters on, the palette also searches the titles of groups, polls, events and lists, grouped by type with a heading in this order (F-22). Each type shows at most five results.
+- From two letters on, the palette also searches the titles of groups, polls, events and lists, grouped by type with a heading in this order (F-22). Each type shows at most five results. A poll carries the icon of its type, and an event its date in the short row form.
 - Results only contain records the person may open: their groups, the polls and events of those groups by the rules of F-06, F-10 and F-12, their own standalone polls and events (F-29), the events and polls reached through an invite link (F-26, F-27) with their group as guest group, and the lists by the rules of F-13.
 - The arrow keys move through the entries and Enter opens the selected one. While searching, the palette shows a loading state; without results it says so.
 
@@ -701,13 +713,13 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **User goal:** Find any list one may open, also past ones, in one place.
 
 **Rules:**
-- The page "All lists", reached from the dashboard link (F-22), shows a table of all lists the person may open by the rules of F-13, active and past.
-- Filters: "My lists only" (the person owns the list or has a claim on it), "Tasks only", and a switch between active and all lists. The default is active.
+- The page "All lists", reached from the dashboard link (F-22), shows the list rows (F-22) of all lists the person may open by the rules of F-13, active and past. A row names no event the person may not open. The empty page offers "New list".
+- Filters: "Owned or claimed by me" (the person owns the list or has a claim on it), "Tasks only", and a switch between active and all lists. The default is active.
 - Lists the person may not open never appear.
 
 **Acceptance criteria:**
 - A past list appears only after switching to "all".
-- "My lists only" hides a list that the person neither owns nor has a claim on.
+- "Owned or claimed by me" hides a list that the person neither owns nor has a claim on.
 - "Tasks only" hides a list without tasks.
 - A list of a group the person is not a member of never appears.
 
@@ -718,6 +730,8 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 **Rules:**
 - Polls, events and lists can be standalone, without a group. A standalone poll or event is visible only to its organizer and to people who joined through its invite link (F-26, F-27); only the organizer manages it. The follow-up polls and lists of a standalone event open to the same people, whatever their participation status.
 - The dashboard shows the virtual group "Without groups" as a card in the groups section (F-22). It appears only when the person owns at least one poll, event or list without a group. It appears nowhere else: the placement picker when creating a poll, event or list offers "Standalone", not "Without groups".
+- The card counts open polls, upcoming events and active lists. It stays when only closed or past items are left, since its page is the way back to them.
+- Its page has an action bar with "New poll", "New event" and "New list" and shows one empty state like the group page when it has no item. Upcoming events come soonest first, past events latest first.
 - Its page lists only the person's own standalone polls, events and lists, in this order (F-22), follow-up polls and child events excluded. Items reached through invite links (F-26, F-27) do not appear there, also not standalone ones of other people.
 - Deleting a standalone poll or event returns to the dashboard.
 - On a person's own poll, event or list that has no group and no parent event, the label "Standalone" links to "Without groups", and the back link leads there.
@@ -727,6 +741,9 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 - An own standalone poll and event appear on the page "Without groups"; a standalone poll or event of another person joined through its link does not.
 - A list of the person without a group appears on the page "Without groups"; a list of another person does not.
 - The page "Without groups" shows polls before events and events before lists.
+- The page "Without groups" shows upcoming events soonest first, then past events latest first.
+- "New event", "New poll" and "New list" opened from "Without groups" are marked to return there, and only then.
+- The card "Without groups" stays with counts of zero when only a closed poll, a past event or a past list is left.
 - Without an own poll, event or list without a group, the dashboard shows no card "Without groups".
 - After joining an event through its link, the event does not appear on the page "Without groups".
 - The placement picker when creating a poll, event or list offers "Standalone" and the person's own groups, never "Without groups".
@@ -761,16 +778,17 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 
 **Rules:**
 - The page "Polls" shows the polls the person may open by the rules of F-06 and F-22, including their own standalone polls (F-29) and the follow-up polls they see (F-12): polls they withdrew from (F-08) are left out. The default is open polls.
-- Filters: "Unanswered" (the person answered none or only some options), "My polls only" (the person organizes the poll), and a switch between open and all polls, which adds closed ones.
-- Filters combine. The page has a button "New poll" that leads to the placement picker ("Standalone" or one of the own groups) for a new poll.
-- The row of a follow-up poll names its source event as on the dashboard (F-22).
+- Filters: "Unanswered" (the person answered none or only some options), "Organized by me" (the person organizes the poll), and a switch between open and all polls, which adds closed ones.
+- Filters combine. The page has a button "New poll" that leads to the placement picker ("Standalone" or one of the own groups) for a new poll, and the empty page offers it too.
+- The page shows the poll rows of F-22; the row of a follow-up poll names its source event when the person may open it.
 - Polls the person may not open never appear.
-- Rows show the answer deadline (F-08) when one is set.
 
 **Acceptance criteria:**
 - A closed poll appears only after switching to "all".
+- A poll row carries its type, whether it has a fixed date, the own progress and the source event, and says whether its answer deadline has passed.
+- A row and the fixed dates of a poll name no parent or source event the viewer cannot open.
 - "Unanswered" shows a poll with no or partial answers and hides a fully answered one.
-- "My polls only" hides a poll that another person organizes.
+- "Organized by me" hides a poll that another person organizes.
 - A poll of a group the person is not a member of and a poll the person withdrew from never appear.
 - A follow-up poll appears for a member of its group, whatever their participation in the event.
 - Active filters combine with AND.
@@ -782,13 +800,15 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 
 **Rules:**
 - The page "All events" shows the events the person may open by the rules of F-22 (events of their groups, their own standalone events (F-29) and events reached through an invite link) and where their participation is "accepted" or "pending". Withdrawn and declined events and child events do not appear.
-- Filters: "My events only" (the person accepted), and a switch between upcoming and all events. The default is upcoming.
-- The button "New event" leads to the placement picker ("Standalone" or one of the own groups) for creating an event.
+- Filters: "Accepted only" (the person accepted), and a switch between upcoming and all events. The default is upcoming.
+- The button "New event" leads to the placement picker ("Standalone" or one of the own groups) for creating an event, and the empty page offers it too.
+- The page shows the event rows of F-22 with the own status, past events dimmed and marked.
 
 **Acceptance criteria:**
 - Events of a group the person is not a member of never appear.
+- Every row carries the own status, and a past event is marked.
 - A past event appears only after switching to "all".
-- "My events only" hides an event the person has not accepted yet.
+- "Accepted only" hides an event the person has not accepted yet.
 - An event the person declined or withdrew from, and a child event, does not appear.
 - An own standalone event appears; a standalone event of another person without a link does not.
 
@@ -857,21 +877,23 @@ Bring a Thing connects these steps in one chain: find a date, fix it, determine 
 
 **Navigation:** header with logo (leads to the dashboard), search and quick actions (F-25), notifications (F-23) and user menu (settings, friends, logout). There is no permanent sidebar; groups, events and lists link to each other on their pages.
 
-**Detail page header:** the group, event, poll and list pages share one header: back link, date block (events), status badges, title, linked parent, one line with details, group and organizer (events and polls), description and the actions. The actions have one size and style and keep this order: "Chat", "Share", "Edit" (groups: "Settings"), the page's main action ("Add sub-event", "Close poll" or "Reopen poll", "Add item", "Request membership"), then "Withdraw" or "Leave group". Each page shows the actions it has and the person may use.
+**Detail page header:** the group, event, poll and list pages share one header: back link, date block (events), status badges, title, linked parent, one line with details, group and organizer (events and polls), description and the actions. The actions have one size and style and keep this order: "Chat", "Share", "Edit" (groups: "Settings"), the page's main action ("Close poll" or "Reopen poll", "Add item", "Request membership"), then "Withdraw" or "Leave group". Each page shows the actions it has and the person may use.
+
+**Action bar:** the group, event and "Without groups" pages share one bar of create actions below the header, with one style: "New poll", "New event" and "New list", on events "New follow-up poll", "Add sub-event" and "New list". It holds only what the person may create. Sections carry no create buttons of their own.
 
 **Pages:**
 - **Start page:** public page with login form (F-01) and language switch (F-24). The heading reads "Find dates, organize events and share bring lists." (German "Termine finden, Events organisieren und Bringlisten teilen."), followed by a subtitle on finding dates, follow-up dates, tasks and the personal calendar (F-34). A fixed illustration shows the chain in three steps: "Find a date" (poll table with roles, row order and the fix selection row, F-06, F-09, F-35), "Create the event" (editable event title, acceptances, calendar entry, F-09, F-34) and "Take on a task" (list with claims, F-15). Below, a feature showcase presents one card each, with a headline and a short text on what the person achieves, for the calendar feed (F-34), big groups (F-06, F-35), the calendar view (F-06), the attendance poll (F-07), follow-up polls (F-12), groups (F-03, F-23) and lists (F-13 to F-15). Every card carries a small static demo shaped like the real screen: a subscribed calendar, a poll table with roles and totals, the poll week view next to a separate mock agenda that the app does not read, an attendance poll with daily totals, an event with its follow-up poll and child events, a group with a notification, and list items with claims. A maybe answer in a demo always carries a note badge. The demos make no requests, take no focus and are hidden from screen readers.
 - **Dashboard:** F-22, actions "New group", "New poll", "New event" and "New list", links "All polls", "All events" and "All lists".
 - **All polls:** list of all polls the person may open, with filters and the button "New poll" (F-31).
 - **All events:** list of all events the person may open, with filters and the button "New event" (F-32).
-- **All lists:** table of all lists the person may open, with filters (F-28).
-- **Without groups:** virtual group page with the person's own polls, events and lists without group (F-29).
+- **All lists:** rows of all lists the person may open, with filters (F-28).
+- **Without groups:** virtual group page with the action bar and the person's own polls, events and lists without group (F-29).
 - **New group:** name and invitations (F-03, F-04).
-- **Group:** header action bar with "Share" (F-04), members with invite (F-04), polls, upcoming and past events, group lists, actions "New poll", "New event" and "New list". Link guests see a restricted version with the group name and only the items they may open, without members, settings, "Share" and create actions (F-26, F-27).
+- **Group:** header action bar with "Share" (F-04), members with invite (F-04), action bar, polls, upcoming and past events, group and event lists. Link guests see a restricted version with the group name and only the items they may open, without members, settings, "Share" and create actions (F-26, F-27).
 - **Group settings:** name, option, membership requests, roles, delete (F-03, F-04).
 - **Poll:** description, response grid with row order and "Mark as done", best option, "Fix date" in the answers toolbar, "Chat" button, "Share" in the header action bar (F-06, F-07, F-09, F-27).
 - **Poll edit:** the "New poll" page in edit mode with the same components: title, description, options, delete (F-08).
-- **Event:** key details, participation with one's own accept or decline, follow-up polls, child events, lists, "Share" in the header action bar, edit (F-10 to F-12, F-26).
+- **Event:** key details, action bar, participation with one's own accept or decline, follow-up polls, child events, lists, "Share" in the header action bar, edit (F-10 to F-12, F-26).
 - **Event edit:** the "New event" page in edit mode with the same components, delete (F-10).
 - **List:** items with claims, comments, "Chat" button, attendance day, "Share" in the header action bar (F-13 to F-15, F-18 to F-20).
 - **List edit:** the "New list" page in edit mode with the same components: title, description, date, add setting, custom fields, attendance link, duplicate, delete (F-14, F-16 to F-18).

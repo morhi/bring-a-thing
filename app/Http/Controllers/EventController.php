@@ -62,7 +62,7 @@ class EventController extends Controller
         }
 
         return Inertia::render('Events/Create', [
-            'form' => EventFormData::forCreate($request->user(), $request->query('from') === 'all'),
+            'form' => EventFormData::forCreate($request->user(), $request->query('from') === 'all', $request->query('from') === 'without-group'),
         ]);
     }
 

@@ -58,7 +58,7 @@ import EmptyState from '@/components/app/empty-state.vue';
 import EntityHeader from '@/components/app/entity-header.vue';
 import ItemFormDialog from '@/components/app/item-form-dialog.vue';
 import ItemRow from '@/components/app/item-row.vue';
-import { formatDate } from '@/components/app/poll/dates';
+import { formatLongDate } from '@/components/app/poll/dates';
 import ProgressBar from '@/components/app/progress-bar.vue';
 import SectionBox from '@/components/app/section-box.vue';
 import SectionBoxItem from '@/components/app/section-box-item.vue';
@@ -153,14 +153,7 @@ const group = computed(() => {
 });
 
 const listDate = computed(() =>
-    roster.value.date
-        ? formatDate(roster.value.date, locale.value, {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-          })
-        : null,
+    roster.value.date ? formatLongDate(roster.value.date, locale.value) : null,
 );
 
 function showError(errors: Record<string, string>): void {

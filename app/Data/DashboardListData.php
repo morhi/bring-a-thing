@@ -2,18 +2,16 @@
 
 namespace App\Data;
 
+use App\Models\Event;
 use App\Models\Roster;
 use App\Models\RosterItem;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Spatie\LaravelData\Data;
 
 class DashboardListData extends Data
 {
-    /**
-     * The relations fromRoster() reads, to load them up front.
-     */
-    public const RELATIONS = ['items.claims', 'group', 'event'];
-
     public function __construct(
         public string $slug,
         public string $title,
@@ -28,13 +26,34 @@ class DashboardListData extends Data
     ) {}
 
     /**
-     * Build a list row with its claim progress and placement (F-22, F-28, F-29).
+     * Build the list rows every page shows, in the given order (F-13, F-22).
      *
-     * Expects RELATIONS to be loaded; an item counts as claimed once its
-     * quantity is covered, or at the first claim without one. An event list
-     * without its own date shows the event's date.
+     * A row names its event only when the viewer may open it, which an owner
+     * of the list may not; the check runs once for all lists.
+     *
+     * @param  EloquentCollection<int, Roster>  $rosters
+     * @return array<int, self>
      */
-    public static function fromRoster(Roster $roster): self
+    public static function rowsFor(EloquentCollection $rosters, User $viewer): array
+    {
+        $rosters->loadMissing('items.claims', 'group', 'event');
+        $eventIds = $rosters->pluck('event_id')->filter()->unique()->values()->all();
+        $openable = $eventIds === [] ? collect() : Event::query()->visibleTo($viewer)->whereKey($eventIds)->pluck('id');
+
+        return $rosters->toBase()
+            ->map(fn (Roster $roster) => self::fromRoster($roster, $openable->contains($roster->event_id)))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Build one list row with its claim progress and placement (F-22, F-28, F-29).
+     *
+     * An item counts as claimed once its quantity is covered, or at the first
+     * claim without one. An event list without its own date shows the event's
+     * date.
+     */
+    private static function fromRoster(Roster $roster, bool $namesEvent): self
     {
         return new self(
             slug: $roster->slug,
@@ -45,8 +64,8 @@ class DashboardListData extends Data
             is_shared: $roster->share_token !== null,
             is_past: $roster->isPast() || ($roster->event?->isPast() ?? false),
             group_name: $roster->group?->name,
-            event_title: $roster->event?->title,
-            event_slug: $roster->event?->slug,
+            event_title: $namesEvent ? $roster->event?->title : null,
+            event_slug: $namesEvent ? $roster->event?->slug : null,
         );
     }
 

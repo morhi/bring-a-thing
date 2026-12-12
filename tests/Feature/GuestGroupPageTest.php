@@ -67,16 +67,14 @@ it('F-26: the restricted page names a parent event only when the guest may open 
     $response->assertInertia(fn (Assert $page) => $page
         ->has('page.events', 1)
         ->where('page.events.0.title', 'Opened child')
-        ->where('page.events.0.parent_event_title', null)
-        ->where('page.events.0.parent_event_date', null)
-        ->where('page.events.0.parent_event_starts_at', null));
+        ->where('page.events.0.parent_event', null));
     expect(guestPageJson($response))->not->toContain('Hidden parent');
 
     grantOn($parent, $guest);
 
     $this->actingAs($guest)->get(route('groups.show', $group))->assertInertia(fn (Assert $page) => $page
         ->has('page.events', 2)
-        ->where('page.events', fn ($events) => collect($events)->firstWhere('title', 'Opened child')['parent_event_title'] === 'Hidden parent'));
+        ->where('page.events', fn ($events) => collect($events)->firstWhere('title', 'Opened child')['parent_event']['title'] === 'Hidden parent'));
 });
 
 it('F-26: after a real join through the child event link the page names the parent event', function () {
@@ -89,7 +87,7 @@ it('F-26: after a real join through the child event link the page names the pare
 
     $this->get(route('groups.show', $group))->assertInertia(fn (Assert $page) => $page
         ->has('page.events', 2)
-        ->where('page.events', fn ($events) => collect($events)->firstWhere('title', 'Opened child')['parent_event_title'] === 'Parent event'));
+        ->where('page.events', fn ($events) => collect($events)->firstWhere('title', 'Opened child')['parent_event']['title'] === 'Parent event'));
 });
 
 it('F-27: a poll link guest sees the poll, its fixed event and that event\'s child event', function () {

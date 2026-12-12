@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\GroupRole;
 use App\Enums\ParticipationStatus;
 use App\Enums\PollResponseStatus;
 use App\Models\Event;
@@ -141,15 +142,59 @@ it('F-31: the page returns the applied filters', function () {
         ->assertInertia(fn (Assert $page) => $page->where('filters', ['unanswered' => true, 'mine' => false, 'all' => true]));
 });
 
-it('F-31: rows carry the answer deadline when one is set', function () {
+it('F-31: a poll row says whether its answer deadline has passed', function (?string $deadline, ?string $expected, bool $passed) {
+    $this->travelTo('2026-12-10 12:00:00');
     [$group, $owner, $member] = dashboardGroup();
-    $poll = dashboardPoll($group, $owner, 2, attributes: ['answer_deadline' => '2026-12-20 17:00:00']);
-    dashboardPoll($group, $owner, 2);
+    dashboardPoll($group, $owner, 2, attributes: ['answer_deadline' => $deadline]);
 
     $this->actingAs($member)->get(route('polls.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('polls.0.slug', $poll->slug)
-        ->where('polls.0.answer_deadline', '2026-12-20T17:00:00Z')
-        ->where('polls.1.answer_deadline', null));
+        ->where('polls.0.answer_deadline', $expected)
+        ->where('polls.0.deadline_passed', $passed));
+})->with([
+    'no deadline' => [null, null, false],
+    'future deadline' => ['2026-12-20 17:00:00', '2026-12-20T17:00:00Z', false],
+    'past deadline' => ['2026-12-01 17:00:00', '2026-12-01T17:00:00Z', true],
+]);
+
+it('F-31: a poll row carries type, fixed flag, own progress and source event', function (Closure $setup, array $expected) {
+    [$group, $owner, $member] = dashboardGroup();
+    $source = dashboardEvent($group, $owner);
+    $setup($group, $owner, $member, $source);
+    $expected['source_event'] = $expected['source_event'] ? ['slug' => $source->slug, 'title' => $source->title] : null;
+
+    $row = $this->actingAs($member)->get(route('polls.index'))->assertOk()->inertiaProps('polls.0');
+
+    expect(collect($row)->only(array_keys($expected))->all())->toEqual($expected);
+})->with([
+    'follow-up date finder with a fixed option' => [
+        function ($group, User $owner, User $member, $source) {
+            $poll = dashboardPoll($group, $owner, 3, $member, 0, ['event_id' => $source->id, 'type' => 'date_finder']);
+            [$fixed, $open] = $poll->options()->get()->all();
+            answerOption($open, [$member], PollResponseStatus::Yes);
+            dashboardEvent($group, $owner, attributes: ['origin_poll_option_id' => $fixed->id, 'parent_event_id' => $source->id]);
+        },
+        ['type' => 'date_finder', 'is_fixed' => true, 'is_closed' => false, 'answered' => 1, 'total' => 2, 'source_event' => true],
+    ],
+    'plain attendance poll without an answer' => [
+        fn ($group, User $owner) => dashboardPoll($group, $owner, 2, attributes: ['type' => 'attendance']),
+        ['type' => 'attendance', 'is_fixed' => false, 'is_closed' => false, 'answered' => 0, 'total' => 2, 'source_event' => false],
+    ],
+]);
+
+it('F-06: the people count of a poll row counts each audience person once', function () {
+    [$group, $owner, $answering] = dashboardGroup();
+    [$former, $guest, $withdrawn] = User::factory()->count(3)->create()->all();
+    $group->addMember($withdrawn, GroupRole::Member, now());
+    $poll = dashboardPoll($group, $owner, 2);
+    [$first, $second] = $poll->options()->get()->all();
+    grantOn($poll, $guest);
+    answerOption($first, [$answering, $former, $guest, $withdrawn], PollResponseStatus::Yes);
+    answerOption($second, [$answering], PollResponseStatus::No);
+    $poll->withdrawals()->create(['user_id' => $withdrawn->id]);
+
+    $this->actingAs($owner)->get(route('polls.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('polls.0.answered_count', 2)
+        ->where('polls.0.audience_count', 3));
 });
 
 it('F-22: a follow-up poll row on the dashboard and on "All polls" names its event', function (string $route) {

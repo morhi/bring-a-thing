@@ -42,15 +42,11 @@ class EventsIndexData extends Data
                 ->where('user_id', $user->getKey())
                 ->whereIn('status', $statuses))
             ->when(! $filters->all, fn (Builder $query) => $query->upcoming())
-            ->with([
-                'group',
-                'participations' => fn ($query) => $query->where('status', ParticipationStatus::Accepted)->with('user:id,name')->orderBy('id'),
-            ])
             ->chronological()
             ->get();
 
         return new self(
-            events: $events->map(fn (Event $event) => DashboardEventData::fromEvent($event))->all(),
+            events: DashboardEventData::rowsFor($events, $user),
             filters: $filters,
         );
     }

@@ -8,19 +8,18 @@ use App\Models\Group;
 use App\Models\Poll;
 use App\Models\Roster;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\LaravelData\Data;
 
 class GroupShowData extends Data
 {
-    private const array POLL_RELATIONS = ['event.originPollOption', 'event.parentEvent.originPollOption', 'options.responses', 'options.event', 'withdrawals'];
-
     /**
      * @param  array<int, GroupMemberData>  $members
-     * @param  array<int, GroupPollData>  $polls
-     * @param  array<int, GroupEventData>  $events
-     * @param  array<int, GroupListData>  $lists
+     * @param  array<int, DashboardPollData>  $polls
+     * @param  array<int, DashboardEventData>  $events
+     * @param  array<int, DashboardListData>  $lists
      * @param  array<int, InviteFriendData>  $friends
      */
     public function __construct(
@@ -42,7 +41,8 @@ class GroupShowData extends Data
      * Build the group page for a member (F-03, F-04, F-06, F-10, F-13).
      *
      * Polls: open first, newest first, follow-up polls included (F-12). Events: upcoming by start, then past with the most
-     * recent first. Lists: group lists only, event lists live in the event.
+     * recent first. Lists: group lists and the lists of the group's events,
+     * active ones before past ones.
      * Invite link, friend suggestions and other members' emails only reach
      * owners and admins. pending_request_count badges the settings button for
      * whoever resolves membership requests, and is 0 for everyone else (F-03).
@@ -53,11 +53,15 @@ class GroupShowData extends Data
             'members',
             'polls' => function (HasMany $polls) use ($user) {
                 /** @var HasMany<Poll, Group> $polls */
-                return $polls->visibleTo($user)->with(self::POLL_RELATIONS)->latest();
+                return $polls->visibleTo($user)->latest();
             },
-            'events' => fn (HasMany $events) => $events->with('participations'),
-            'rosters' => fn (HasMany $rosters) => $rosters->whereNull('event_id')->with('items.claims')->latest(),
+            'events',
         ]);
+        $lists = Roster::query()
+            ->where(fn (Builder $query) => $query
+                ->where(fn (Builder $query) => $query->where('group_id', $group->getKey())->whereNull('event_id'))
+                ->orWhereIn('event_id', $group->events->modelKeys()))
+            ->visibleTo($user);
 
         $canInvite = $user->can('invite', $group);
 
@@ -67,9 +71,9 @@ class GroupShowData extends Data
             is_guest: false,
             own_role: $group->members->firstWhere('id', $user->getKey())->pivot->role,
             members: GroupMemberData::listOf($group->members, $user),
-            polls: self::pollRows($group, $group->polls),
+            polls: self::pollRows($group, $group->polls, $user),
             events: self::eventRows($group->events, $user),
-            lists: $group->rosters->map(fn (Roster $roster) => GroupListData::fromRoster($roster))->all(),
+            lists: self::listRows($lists, $user),
             permissions: GroupPermissionsData::forUser($group, $user),
             invite_link: $user->can('manageInviteLink', $group) ? GroupInviteLinkData::fromGroup($group) : null,
             friends: $canInvite ? InviteFriendData::listFor($user) : [],
@@ -89,9 +93,9 @@ class GroupShowData extends Data
     public static function forGuest(Group $group, User $user): self
     {
         $group->load('members');
-        $polls = Poll::query()->whereBelongsTo($group)->reachableThroughGrants($user)->with(self::POLL_RELATIONS)->latest()->get();
-        $events = Event::query()->whereBelongsTo($group)->reachableThroughGrants($user)->with('participations')->get();
-        $lists = Roster::query()->whereIn('event_id', $events->modelKeys())->visibleTo($user)->with('items.claims')->latest()->get();
+        $polls = Poll::query()->whereBelongsTo($group)->reachableThroughGrants($user)->latest()->get();
+        $events = Event::query()->whereBelongsTo($group)->reachableThroughGrants($user)->get();
+        $lists = Roster::query()->whereIn('event_id', $events->modelKeys())->visibleTo($user);
 
         return new self(
             slug: $group->slug,
@@ -99,9 +103,9 @@ class GroupShowData extends Data
             is_guest: true,
             own_role: null,
             members: [],
-            polls: self::pollRows($group, $polls),
+            polls: self::pollRows($group, $polls, $user),
             events: self::eventRows($events, $user),
-            lists: $lists->map(fn (Roster $roster) => GroupListData::fromRoster($roster))->all(),
+            lists: self::listRows($lists, $user),
             permissions: GroupPermissionsData::forGuest($group, $user),
             invite_link: null,
             friends: [],
@@ -112,46 +116,43 @@ class GroupShowData extends Data
     /**
      * Order the poll rows: open first, newest first within each part.
      *
-     * The audience of every poll needs its guests, so the grants of all
-     * polls and their source events load in one query.
+     * Every poll gets the loaded group, so its members load only once.
      *
      * @param  Collection<int, Poll>  $polls
-     * @return array<int, GroupPollData>
+     * @return array<int, DashboardPollData>
      */
-    private static function pollRows(Group $group, Collection $polls): array
+    private static function pollRows(Group $group, Collection $polls, User $user): array
     {
-        $polls->each(fn (Poll $poll) => $poll->setRelation('group', $group)->event?->setRelation('group', $group));
-        $sourceEvents = $polls->pluck('event')->filter();
-        Poll::preloadGrantHolders($polls);
-        Event::preloadGrantHolders($sourceEvents);
+        $polls->each(fn (Poll $poll) => $poll->setRelation('group', $group));
 
-        return $polls
-            ->sortBy(fn (Poll $poll) => $poll->isClosed() ? 1 : 0)
-            ->map(fn (Poll $poll) => GroupPollData::fromPoll($poll))
-            ->values()
-            ->all();
+        return DashboardPollData::rowsFor($polls->sortBy(fn (Poll $poll) => $poll->isClosed() ? 1 : 0)->values(), $user);
     }
 
     /**
      * Order the event rows: upcoming by start, then past with the most recent first.
      *
-     * The parent comes from the listed events only, so a link guest
-     * never learns the title of a parent they cannot open (F-26) and no
-     * extra query runs.
-     *
      * @param  Collection<int, Event>  $events
-     * @return array<int, GroupEventData>
+     * @return array<int, DashboardEventData>
      */
     private static function eventRows(Collection $events, User $user): array
     {
         [$past, $upcoming] = $events->partition(fn (Event $event) => $event->isPast());
-        $listed = $events->keyBy('id');
         $startOf = fn (Event $event) => $event->startsAt()->getTimestamp();
 
-        return $upcoming->sortBy($startOf)
-            ->concat($past->sortByDesc($startOf))
-            ->map(fn (Event $event) => GroupEventData::forUser($event, $user, $listed->get($event->parent_event_id)))
-            ->values()
-            ->all();
+        return DashboardEventData::rowsFor($upcoming->sortBy($startOf)->concat($past->sortByDesc($startOf))->values(), $user);
+    }
+
+    /**
+     * Order the list rows by date, with the past lists last.
+     *
+     * @param  Builder<Roster>  $query
+     * @return array<int, DashboardListData>
+     */
+    private static function listRows(Builder $query, User $user): array
+    {
+        [$past, $active] = collect(DashboardListData::rowsFor(DashboardListData::ordered($query)->get(), $user))
+            ->partition(fn (DashboardListData $list) => $list->is_past);
+
+        return $active->concat($past)->values()->all();
     }
 }

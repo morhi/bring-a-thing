@@ -2,7 +2,6 @@
 
 namespace App\Data;
 
-use App\Enums\ParticipationStatus;
 use App\Models\Event;
 use App\Models\Poll;
 use App\Models\Roster;
@@ -28,57 +27,48 @@ class WithoutGroupData extends Data
      *
      * Holds the person's own standalone lists, polls and events. Past and
      * closed items stay on the page, since it is the only way back to them
-     * outside a group; open polls and upcoming events come first. Follow-up
+     * outside a group; open polls and upcoming events come first, upcoming
+     * events soonest first and past ones latest first. Follow-up
      * polls and child events live on their event page. Items reached through
      * invite links are not the person's own, so they never show here (F-26,
      * F-27).
      */
     public static function forUser(User $user): self
     {
-        $lists = DashboardListData::ordered(self::lists($user)->with(DashboardListData::RELATIONS))
-            ->get()
-            ->map(fn (Roster $roster) => DashboardListData::fromRoster($roster))
-            ->all();
+        $lists = DashboardListData::ordered(self::lists($user))->get();
 
         $polls = self::polls($user)
-            ->with(['group', 'options.event', 'options.responses' => fn ($query) => $query->where('user_id', $user->getKey())])
             ->orderByRaw('closed_at is not null')
             ->orderBy('id')
-            ->get()
-            ->map(fn (Poll $poll) => DashboardPollData::fromPoll($poll))
-            ->all();
+            ->get();
 
-        $events = self::events($user)
-            ->with([
-                'group',
-                'participations' => fn ($query) => $query->where('status', ParticipationStatus::Accepted)->with('user:id,name')->orderBy('id'),
-            ])
-            ->chronological('desc')
-            ->get()
-            ->sortBy(fn (Event $event) => $event->isPast() ? 1 : 0)
-            ->values()
-            ->map(fn (Event $event) => DashboardEventData::fromEvent($event))
-            ->all();
+        [$past, $upcoming] = self::events($user)->chronological()->get()->partition(fn (Event $event) => $event->isPast());
 
-        return new self(lists: $lists, polls: $polls, events: $events);
+        return new self(
+            lists: DashboardListData::rowsFor($lists, $user),
+            polls: DashboardPollData::rowsFor($polls, $user),
+            events: DashboardEventData::rowsFor($upcoming->concat($past->reverse())->values(), $user),
+        );
     }
 
     /**
      * The counts for the dashboard card, or null without an own standalone list, poll or event (F-22, F-29).
+     *
+     * The counts cover active lists, open polls and upcoming events, like
+     * those of a group card. The card stays while only past or closed items
+     * are left, since the page is the only way back to them.
      */
     public static function countsFor(User $user): ?DashboardWithoutGroupData
     {
-        $counts = new DashboardWithoutGroupData(
-            lists_count: self::lists($user)->count(),
-            polls_count: self::polls($user)->count(),
-            events_count: self::events($user)->count(),
-        );
-
-        if ($counts->lists_count + $counts->polls_count + $counts->events_count === 0) {
+        if (! self::lists($user)->exists() && ! self::polls($user)->exists() && ! self::events($user)->exists()) {
             return null;
         }
 
-        return $counts;
+        return new DashboardWithoutGroupData(
+            lists_count: self::lists($user)->active()->count(),
+            polls_count: self::polls($user)->whereNull('closed_at')->count(),
+            events_count: self::events($user)->upcoming()->count(),
+        );
     }
 
     /**

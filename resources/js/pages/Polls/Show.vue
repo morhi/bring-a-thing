@@ -6,7 +6,6 @@ import {
     Check,
     CheckCheck,
     ChevronDown,
-    ChevronRight,
     Clock,
     LogOut,
     Pencil,
@@ -53,7 +52,7 @@ import { show as showWithoutGroup } from '@/routes/without-group';
 import ChatDock from '@/components/app/chat-dock.vue';
 import ChatPanel from '@/components/app/chat-panel.vue';
 import AvatarStack from '@/components/app/avatar-stack.vue';
-import DateBlock from '@/components/app/date-block.vue';
+import EventRow from '@/components/app/event-row.vue';
 import EmptyState from '@/components/app/empty-state.vue';
 import EntityHeader from '@/components/app/entity-header.vue';
 import PollCalendar from '@/components/app/poll-calendar.vue';
@@ -62,11 +61,11 @@ import NoteDialog from '@/components/app/poll/note-dialog.vue';
 import MaybeNoteDialog from '@/components/app/poll/maybe-note-dialog.vue';
 import AnswerLegend from '@/components/app/poll/answer-legend.vue';
 import FixPreview from '@/components/app/poll/fix-preview.vue';
+import PollStatusBadge from '@/components/app/poll-status-badge.vue';
 import ToolbarModeButton from '@/components/app/poll/toolbar-mode-button.vue';
 import {
     dayOf,
     formatDate,
-    formatEventDate,
     formatInstant,
     timeOf,
 } from '@/components/app/poll/dates';
@@ -83,7 +82,6 @@ import type {
     PollRowMove,
 } from '@/components/app/poll/types';
 import SectionBox from '@/components/app/section-box.vue';
-import SectionBoxItem from '@/components/app/section-box-item.vue';
 import UserAvatar from '@/components/app/user-avatar.vue';
 import LinkifiedText from '@/components/app/linkified-text.vue';
 import {
@@ -199,17 +197,9 @@ const group = computed(() => {
     };
 });
 
-const status = computed(() => {
-    if (isOpen.value) {
-        return { label: t('group.polls.open'), variant: 'default' as const };
-    }
-
-    if (poll.value.options.some((option) => option.is_fixed)) {
-        return { label: t('group.polls.fixed'), variant: 'secondary' as const };
-    }
-
-    return { label: t('group.polls.closed'), variant: 'outline' as const };
-});
+const isFixed = computed(() =>
+    poll.value.options.some((option) => option.is_fixed),
+);
 
 const featureId = computed(() => {
     if (poll.value.source_event) {
@@ -1217,7 +1207,10 @@ const buttonClass = 'h-(--control-height) px-4';
                 @toggle-chat="chatOpen = !chatOpen"
             >
                 <template #badges>
-                    <Badge :variant="status.variant">{{ status.label }}</Badge>
+                    <PollStatusBadge
+                        :closed="poll.is_closed"
+                        :fixed="isFixed"
+                    />
                     <Badge variant="outline">{{
                         isDateFinder
                             ? t('group.polls.dateFinder')
@@ -1539,28 +1532,9 @@ const buttonClass = 'h-(--control-height) px-4';
                 :count="page.fixed_events.length"
                 data-feature="F-09"
             >
-                <ul class="flex flex-col gap-3">
+                <ul class="divide-border flex min-w-0 flex-col divide-y">
                     <li v-for="event in page.fixed_events" :key="event.slug">
-                        <SectionBoxItem
-                            :as="Link"
-                            :href="showEvent(event.slug).url"
-                            class="flex items-center gap-4 px-4 py-3.5 sm:px-[22px]"
-                        >
-                            <DateBlock :date="dayOf(event)" fixed />
-                            <span class="flex min-w-0 flex-1 flex-col gap-1">
-                                <span
-                                    class="font-display text-[17px] leading-tight font-[640] break-words"
-                                    >{{ event.title }}</span
-                                >
-                                <span class="text-fg-muted text-sm">{{
-                                    formatEventDate(event, locale)
-                                }}</span>
-                            </span>
-                            <ChevronRight
-                                class="text-fg-soft size-5 flex-none"
-                                aria-hidden="true"
-                            />
-                        </SectionBoxItem>
+                        <EventRow :event="event" />
                     </li>
                 </ul>
             </SectionBox>

@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { ArrowLeft, CalendarDays, ListChecks, Vote } from '@lucide/vue';
 import { computed } from 'vue';
+import { createWithoutGroup as createEvent } from '@/actions/App/Http/Controllers/EventController';
+import { createWithoutGroup as createPoll } from '@/actions/App/Http/Controllers/PollController';
+import { create as createList } from '@/actions/App/Http/Controllers/RosterController';
+import ActionBar from '@/components/app/action-bar.vue';
 import EmptyState from '@/components/app/empty-state.vue';
 import ListRow from '@/components/app/list-row.vue';
 import EventRow from '@/components/app/event-row.vue';
@@ -25,6 +29,27 @@ const isEmpty = computed(
 );
 
 const { t } = useI18n();
+
+const actions = computed(() => [
+    {
+        href: createPoll({ query: { from: 'without-group' } }).url,
+        label: t('group.new.poll'),
+        icon: Vote,
+        feature: 'F-06',
+    },
+    {
+        href: createEvent({ query: { from: 'without-group' } }).url,
+        label: t('group.new.event'),
+        icon: CalendarDays,
+        feature: 'F-10',
+    },
+    {
+        href: createList({ query: { from: 'without-group' } }).url,
+        label: t('group.new.list'),
+        icon: ListChecks,
+        feature: 'F-13',
+    },
+]);
 </script>
 
 <template>
@@ -43,6 +68,7 @@ const { t } = useI18n();
             <p class="text-fg-muted max-w-[60ch]">
                 {{ t('withoutGroup.lede') }}
             </p>
+            <ActionBar :actions="actions" class="mt-2" />
         </header>
 
         <SectionBox

@@ -64,7 +64,7 @@ class SharedRosterData extends Data
             description: $roster->description,
             date: $roster->date?->format('Y-m-d'),
             is_past: $roster->isPast(),
-            parent_title: $roster->event?->title ?? $roster->group?->name,
+            parent_title: $roster->event->title ?? $roster->group?->name,
             attendance_day: $roster->attendancePollOption ? AttendanceDayData::forShareLink($roster->attendancePollOption, $viewer) : null,
             can_add_items: $roster->canBeAddedToByShareLinkVisitor(),
             is_all_taken: $items->isNotEmpty() && $items->every(fn (RosterItemData $item) => $item->is_fully_claimed),

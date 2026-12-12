@@ -63,14 +63,16 @@ class DashboardData extends Data
         $listCounts = self::activeListCounts($user, $groupIds, $guestGroups->modelKeys());
 
         $openPolls = self::openPolls($user);
+        $polls = DashboardPollData::rowsFor($openPolls, $user);
+        // A waiting tile shows the same progress and source event as the poll row
+        $pollRows = collect($polls)->keyBy('slug');
         $waiting = [
-            ...self::pollsToAnswer($openPolls)->map(fn (Poll $poll) => DashboardWaitingData::fromPoll($poll))->all(),
+            ...self::pollsToAnswer($openPolls, $user)->map(fn (Poll $poll) => DashboardWaitingData::fromPoll($poll, $pollRows->get($poll->slug)))->all(),
             ...self::eventsWith($user, $groupIds, ParticipationStatus::Pending)->map(fn (Event $event) => DashboardWaitingData::fromEvent($event))->all(),
         ];
-        $upcoming = self::eventsWith($user, $groupIds, ParticipationStatus::Accepted)->map(fn (Event $event) => DashboardEventData::fromEvent($event))->all();
+        $upcoming = DashboardEventData::rowsFor(self::eventsWith($user, $groupIds, ParticipationStatus::Accepted), $user);
         $claims = self::upcomingClaims($user, $groupIds)->map(fn (RosterItemClaim $claim) => DashboardClaimData::fromClaim($claim))->all();
-        $polls = $openPolls->map(fn (Poll $poll) => DashboardPollData::fromPoll($poll))->values()->all();
-        $lists = self::activeLists($user)->map(fn (Roster $roster) => DashboardListData::fromRoster($roster))->all();
+        $lists = DashboardListData::rowsFor(self::activeLists($user), $user);
         $groupCards = $groups->toBase()
             ->map(fn (Group $group) => DashboardGroupData::fromGroup($group, $listCounts->get($group->getKey(), 0)))
             ->concat($guestGroups->map(fn (Group $group) => DashboardGroupData::forGuest($group, $listCounts->get($group->getKey(), 0))))
@@ -147,7 +149,7 @@ class DashboardData extends Data
     }
 
     /**
-     * The open polls the person may see, with their own responses (F-06, F-12, F-22).
+     * The open polls the person may see (F-06, F-12, F-22).
      *
      * Follow-up polls pass through Poll::visibleTo() like every other poll,
      * whatever the person's participation in the source event. The scope
@@ -160,12 +162,6 @@ class DashboardData extends Data
         return Poll::query()
             ->whereNull('closed_at')
             ->visibleTo($user)
-            ->with([
-                'group',
-                'event' => fn ($query) => $query->visibleTo($user),
-                'options.event',
-                'options.responses' => fn ($query) => $query->where('user_id', $user->getKey()),
-            ])
             ->orderBy('id')
             ->get();
     }
@@ -173,13 +169,15 @@ class DashboardData extends Data
     /**
      * The open polls the person has not answered for every unfixed option (F-06, F-09, F-12).
      *
+     * Expects the options with their responses and events to be loaded.
+     *
      * @param  \Illuminate\Database\Eloquent\Collection<int, Poll>  $openPolls
      * @return \Illuminate\Database\Eloquent\Collection<int, Poll>
      */
-    private static function pollsToAnswer($openPolls)
+    private static function pollsToAnswer($openPolls, User $user)
     {
         return $openPolls
-            ->filter(fn (Poll $poll) => $poll->options->contains(fn ($option) => ! $option->isFixed() && $option->responses->isEmpty()))
+            ->filter(fn (Poll $poll) => $poll->options->contains(fn ($option) => ! $option->isFixed() && ! $option->responses->contains('user_id', $user->getKey())))
             ->values();
     }
 
@@ -188,8 +186,7 @@ class DashboardData extends Data
      *
      * Includes own standalone events (F-29) and events reached through a
      * grant (F-26, F-27). A sub-event only counts while pending, because it
-     * needs an answer then. Loads the accepted participations, which fill the
-     * accepted count and names.
+     * needs an answer then. Loads the participations, which fill the counts.
      *
      * @param  array<int, int>  $groupIds
      * @return \Illuminate\Database\Eloquent\Collection<int, Event>
@@ -210,7 +207,7 @@ class DashboardData extends Data
                 'group',
                 // A grant may reach a sub-event only, so the parent is named only to those who may open it
                 'parentEvent' => fn ($query) => $query->visibleTo($user),
-                'participations' => fn ($query) => $query->where('status', ParticipationStatus::Accepted)->with('user:id,name')->orderBy('id'),
+                'participations',
             ])
             ->chronological()
             ->get();
@@ -264,6 +261,6 @@ class DashboardData extends Data
      */
     private static function activeLists(User $user)
     {
-        return DashboardListData::ordered(Roster::query()->visibleTo($user)->active()->with(DashboardListData::RELATIONS))->get();
+        return DashboardListData::ordered(Roster::query()->visibleTo($user)->active())->get();
     }
 }

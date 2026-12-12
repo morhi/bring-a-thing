@@ -3,8 +3,6 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     CalendarDays,
     ChevronRight,
-    CornerDownRight,
-    Grid3x3,
     ListChecks,
     LogOut,
     Send,
@@ -14,10 +12,7 @@ import {
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
-import {
-    create as createEvent,
-    show as showEvent,
-} from '@/actions/App/Http/Controllers/EventController';
+import { create as createEvent } from '@/actions/App/Http/Controllers/EventController';
 import {
     edit as editGroup,
     invite as inviteMembers,
@@ -29,27 +24,17 @@ import {
     store as storeInviteLink,
 } from '@/actions/App/Http/Controllers/GroupInviteLinkController';
 import { store as storeMembershipRequest } from '@/actions/App/Http/Controllers/GroupMembershipRequestController';
-import {
-    create as createPoll,
-    show as showPoll,
-} from '@/actions/App/Http/Controllers/PollController';
-import {
-    create as createList,
-    show as showList,
-} from '@/actions/App/Http/Controllers/RosterController';
-import DateBlock from '@/components/app/date-block.vue';
+import { create as createPoll } from '@/actions/App/Http/Controllers/PollController';
+import { create as createList } from '@/actions/App/Http/Controllers/RosterController';
+import ActionBar from '@/components/app/action-bar.vue';
 import EmptyState from '@/components/app/empty-state.vue';
 import EntityHeader from '@/components/app/entity-header.vue';
 import InviteField from '@/components/app/invite-field.vue';
 import type { InviteSelection } from '@/components/app/invite-field.vue';
-import {
-    dayOf,
-    formatDate,
-    formatEventDate,
-} from '@/components/app/poll/dates';
-import ProgressBar from '@/components/app/progress-bar.vue';
+import EventRow from '@/components/app/event-row.vue';
+import ListRow from '@/components/app/list-row.vue';
+import PollRow from '@/components/app/poll-row.vue';
 import SectionBox from '@/components/app/section-box.vue';
-import SectionBoxItem from '@/components/app/section-box-item.vue';
 import UserAvatar from '@/components/app/user-avatar.vue';
 import {
     AlertDialog,
@@ -71,7 +56,7 @@ defineOptions({ layout: AppLayout });
 
 const props = defineProps<{ page: App.Data.GroupShowData }>();
 
-const { t, tc, locale } = useI18n();
+const { t, tc } = useI18n();
 const currentUserId = computed(() => usePage().props.auth.user?.id ?? null);
 
 const openPolls = computed(() =>
@@ -118,65 +103,6 @@ const roleLabel: Record<App.Enums.GroupRole, string> = {
     admin: 'group.member.admin',
     member: 'group.member.member',
 };
-
-const ownStatus: Record<
-    App.Enums.ParticipationStatus,
-    { label: string; class: string }
-> = {
-    accepted: {
-        label: 'group.events.youAccepted',
-        class: 'bg-success-soft text-success',
-    },
-    pending: {
-        label: 'group.events.youPending',
-        class: 'bg-warning-soft text-warning',
-    },
-    declined: {
-        label: 'group.events.youDeclined',
-        class: 'bg-danger-soft text-danger',
-    },
-};
-
-function pollStatus(poll: App.Data.GroupPollData): {
-    label: string;
-    class: string;
-} {
-    if (!poll.is_closed) {
-        return {
-            label: t('group.polls.open'),
-            class: 'bg-primary-soft text-primary-soft-fg',
-        };
-    }
-
-    if (poll.is_fixed) {
-        return {
-            label: t('group.polls.fixed'),
-            class: 'bg-success-soft text-success',
-        };
-    }
-
-    return {
-        label: t('group.polls.closed'),
-        class: 'bg-surface-muted text-fg-muted',
-    };
-}
-
-// Parents can share a title, so the reference carries the parent's date and time too
-function parentReference(event: App.Data.GroupEventData): string {
-    const when = formatEventDate(
-        {
-            date: event.parent_event_date,
-            starts_at: event.parent_event_starts_at,
-        },
-        locale.value,
-    );
-
-    return t('event.partOf', {
-        event: when
-            ? `${event.parent_event_title}, ${when}`
-            : (event.parent_event_title ?? ''),
-    });
-}
 
 const invites = ref<InviteSelection[]>([]);
 const inviteForm = useForm({
@@ -237,9 +163,30 @@ function leave(): void {
     });
 }
 
-const buttonClass = 'h-(--control-height) px-4';
-const rowClass =
-    'flex items-center gap-3.5 sm:px-[22px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring max-[560px]:flex-wrap';
+const createActions = computed(() =>
+    props.page.permissions.can_create
+        ? [
+              {
+                  href: createPoll(props.page.slug).url,
+                  label: t('group.new.poll'),
+                  icon: Vote,
+                  feature: 'F-06',
+              },
+              {
+                  href: createEvent(props.page.slug).url,
+                  label: t('group.new.event'),
+                  icon: CalendarDays,
+                  feature: 'F-10',
+              },
+              {
+                  href: createList({ query: { group: props.page.slug } }).url,
+                  label: t('group.new.list'),
+                  icon: ListChecks,
+                  feature: 'F-13',
+              },
+          ]
+        : [],
+);
 </script>
 
 <template>
@@ -357,47 +304,7 @@ const rowClass =
                 </Button>
             </template>
 
-            <div
-                v-if="page.permissions.can_create"
-                class="flex flex-wrap gap-2.5"
-            >
-                <Button
-                    as-child
-                    size="lg"
-                    :class="buttonClass"
-                    data-feature="F-06"
-                >
-                    <Link :href="createPoll(page.slug).url">
-                        <Vote aria-hidden="true" /> {{ t('group.new.poll') }}
-                    </Link>
-                </Button>
-                <Button
-                    as-child
-                    size="lg"
-                    variant="outline"
-                    :class="buttonClass"
-                    data-feature="F-10"
-                >
-                    <Link :href="createEvent(page.slug).url">
-                        <CalendarDays aria-hidden="true" />
-                        {{ t('group.new.event') }}
-                    </Link>
-                </Button>
-                <Button
-                    as-child
-                    size="lg"
-                    variant="outline"
-                    :class="buttonClass"
-                    data-feature="F-13"
-                >
-                    <Link
-                        :href="createList({ query: { group: page.slug } }).url"
-                    >
-                        <ListChecks aria-hidden="true" />
-                        {{ t('group.new.list') }}
-                    </Link>
-                </Button>
-            </div>
+            <ActionBar :actions="createActions" />
         </EntityHeader>
 
         <!-- Guests get no members column, so the content takes the full width -->
@@ -482,119 +389,13 @@ const rowClass =
                             <ul
                                 v-if="section.visible && section.polls.length"
                                 :id="section.id"
-                                class="flex flex-col gap-2.5"
+                                class="divide-border flex min-w-0 flex-col divide-y"
                             >
                                 <li
                                     v-for="poll in section.polls"
                                     :key="poll.slug"
                                 >
-                                    <SectionBoxItem
-                                        :as="Link"
-                                        :href="showPoll(poll.slug).url"
-                                        :class="rowClass"
-                                        :data-feature="
-                                            poll.follow_up_event_title
-                                                ? 'F-12'
-                                                : poll.type === 'attendance'
-                                                  ? 'F-07'
-                                                  : 'F-06'
-                                        "
-                                    >
-                                        <span
-                                            class="grid size-11 flex-none place-items-center rounded-xl"
-                                            :class="
-                                                poll.is_closed
-                                                    ? 'bg-surface-muted text-fg-muted'
-                                                    : 'bg-primary-soft text-primary-soft-fg'
-                                            "
-                                        >
-                                            <Grid3x3
-                                                v-if="
-                                                    poll.type === 'attendance'
-                                                "
-                                                class="size-[22px]"
-                                                aria-hidden="true"
-                                            />
-                                            <Vote
-                                                v-else
-                                                class="size-[22px]"
-                                                aria-hidden="true"
-                                            />
-                                        </span>
-                                        <span
-                                            class="flex min-w-0 flex-1 flex-col gap-1"
-                                        >
-                                            <span
-                                                class="font-display text-[17px] leading-tight font-[640] break-words"
-                                                >{{ poll.title }}</span
-                                            >
-                                            <span
-                                                class="text-fg-muted flex flex-wrap gap-x-3 gap-y-1.5 text-sm"
-                                            >
-                                                <span>{{
-                                                    poll.type === 'attendance'
-                                                        ? t(
-                                                              'group.polls.attendance',
-                                                          )
-                                                        : t(
-                                                              'group.polls.dateFinder',
-                                                          )
-                                                }}</span>
-                                                <span>{{
-                                                    tc(
-                                                        'group.polls.options',
-                                                        poll.option_count,
-                                                    )
-                                                }}</span>
-                                                <Badge
-                                                    v-if="
-                                                        poll.follow_up_event_title
-                                                    "
-                                                    class="bg-primary-soft text-primary-soft-fg h-auto font-normal whitespace-normal"
-                                                    >{{
-                                                        t(
-                                                            'group.polls.followUp',
-                                                            {
-                                                                event: poll.follow_up_event_title,
-                                                            },
-                                                        )
-                                                    }}</Badge
-                                                >
-                                            </span>
-                                        </span>
-                                        <span
-                                            class="flex flex-none items-center gap-3 max-[560px]:basis-full max-[560px]:pl-[58px]"
-                                        >
-                                            <span
-                                                v-if="!poll.is_closed"
-                                                class="text-fg-muted inline-flex items-center gap-1.5 text-sm tabular-nums"
-                                            >
-                                                <ProgressBar
-                                                    class="w-16 flex-none"
-                                                    :done="poll.answered_count"
-                                                    :total="poll.audience_count"
-                                                    :label="
-                                                        t(
-                                                            'group.polls.responses',
-                                                            {
-                                                                n: poll.answered_count,
-                                                                total: poll.audience_count,
-                                                            },
-                                                        )
-                                                    "
-                                                />
-                                                {{ poll.answered_count }}/{{
-                                                    poll.audience_count
-                                                }}
-                                            </span>
-                                            <Badge
-                                                :class="pollStatus(poll).class"
-                                                >{{
-                                                    pollStatus(poll).label
-                                                }}</Badge
-                                            >
-                                        </span>
-                                    </SectionBoxItem>
+                                    <PollRow :poll="poll" />
                                 </li>
                             </ul>
                         </template>
@@ -631,107 +432,11 @@ const rowClass =
                             {{ block.label }}
                         </h3>
                         <ul
-                            class="flex flex-col gap-2.5"
+                            class="divide-border flex min-w-0 flex-col divide-y"
                             :aria-labelledby="`events-${block.key}`"
                         >
                             <li v-for="event in block.events" :key="event.slug">
-                                <SectionBoxItem
-                                    :as="Link"
-                                    :href="showEvent(event.slug).url"
-                                    :class="[
-                                        rowClass,
-                                        'gap-4 py-3.5 max-[560px]:gap-x-3.5 max-[560px]:gap-y-2.5',
-                                        event.is_past && 'opacity-[0.72]',
-                                    ]"
-                                >
-                                    <DateBlock
-                                        :date="dayOf(event)"
-                                        :fixed="
-                                            event.is_from_poll && !event.is_past
-                                        "
-                                    />
-                                    <span
-                                        class="flex min-w-0 flex-1 flex-col gap-1"
-                                    >
-                                        <span
-                                            class="font-display flex flex-wrap items-center gap-2 text-[17px] leading-tight font-[640] break-words"
-                                        >
-                                            {{ event.title }}
-                                            <Badge
-                                                v-if="event.is_from_poll"
-                                                variant="outline"
-                                                class="font-sans"
-                                                data-feature="F-09"
-                                                >{{
-                                                    t('group.events.fromPoll')
-                                                }}</Badge
-                                            >
-                                        </span>
-                                        <span
-                                            class="text-fg-muted flex flex-wrap gap-x-3 gap-y-1.5 text-sm"
-                                        >
-                                            <span>{{
-                                                formatEventDate(event, locale)
-                                            }}</span>
-                                            <span v-if="event.location">{{
-                                                event.location
-                                            }}</span>
-                                        </span>
-                                        <span
-                                            v-if="event.parent_event_title"
-                                            class="text-fg-muted flex items-start gap-1.5 text-sm"
-                                            data-feature="F-10"
-                                        >
-                                            <CornerDownRight
-                                                class="mt-0.5 size-3.5 flex-none"
-                                                aria-hidden="true"
-                                            />
-                                            <span class="min-w-0 break-words">{{
-                                                parentReference(event)
-                                            }}</span>
-                                        </span>
-                                        <span
-                                            class="text-fg-muted flex flex-wrap gap-x-3 gap-y-1.5 text-sm"
-                                        >
-                                            <span>{{
-                                                t('group.events.accepted', {
-                                                    n: event.accepted_count,
-                                                })
-                                            }}</span>
-                                            <span
-                                                v-if="
-                                                    event.pending_count &&
-                                                    !event.is_past
-                                                "
-                                                >{{
-                                                    t('group.events.pending', {
-                                                        n: event.pending_count,
-                                                    })
-                                                }}</span
-                                            >
-                                        </span>
-                                    </span>
-                                    <span
-                                        v-if="
-                                            event.own_status && !event.is_past
-                                        "
-                                        class="flex flex-none items-center max-[560px]:basis-full max-[560px]:pl-[68px]"
-                                        data-feature="F-11"
-                                    >
-                                        <Badge
-                                            :class="
-                                                ownStatus[event.own_status]
-                                                    .class
-                                            "
-                                            >{{
-                                                t(
-                                                    ownStatus[event.own_status]
-                                                        .label,
-                                                )
-                                            }}</Badge
-                                        >
-                                    </span>
-                                </SectionBoxItem>
+                                <EventRow :event="event" />
                             </li>
                         </ul>
                     </div>
@@ -744,64 +449,9 @@ const rowClass =
                     :count="page.lists.length"
                     data-feature="F-13"
                 >
-                    <template #action>
-                        <p class="text-fg-soft text-sm">
-                            {{ t('group.lists.eventLists') }}
-                        </p>
-                    </template>
-                    <ul class="grid gap-2.5 sm:grid-cols-2">
+                    <ul class="divide-border flex min-w-0 flex-col divide-y">
                         <li v-for="list in page.lists" :key="list.slug">
-                            <SectionBoxItem
-                                :as="Link"
-                                :href="showList(list.slug).url"
-                                :class="[rowClass, 'h-full items-start']"
-                            >
-                                <span
-                                    class="bg-primary-soft text-primary-soft-fg grid size-10 flex-none place-items-center rounded-xl"
-                                >
-                                    <ListChecks
-                                        class="size-5"
-                                        aria-hidden="true"
-                                    />
-                                </span>
-                                <span
-                                    class="flex min-w-0 flex-1 flex-col gap-1"
-                                >
-                                    <span
-                                        class="font-display text-[17px] leading-tight font-[640] break-words"
-                                        >{{ list.title }}</span
-                                    >
-                                    <span class="text-fg-muted text-sm">
-                                        <template v-if="list.date"
-                                            >{{
-                                                formatDate(list.date, locale, {
-                                                    day: 'numeric',
-                                                    month: 'short',
-                                                    year: 'numeric',
-                                                })
-                                            }}
-                                            ·
-                                        </template>
-                                        {{
-                                            t('dash.lists.claimed', {
-                                                done: list.claimed_count,
-                                                total: list.item_count,
-                                            })
-                                        }}
-                                    </span>
-                                    <ProgressBar
-                                        class="mt-1"
-                                        :done="list.claimed_count"
-                                        :total="list.item_count"
-                                        :label="
-                                            t('dash.lists.claimed', {
-                                                done: list.claimed_count,
-                                                total: list.item_count,
-                                            })
-                                        "
-                                    />
-                                </span>
-                            </SectionBoxItem>
+                            <ListRow :list="list" />
                         </li>
                     </ul>
                 </SectionBox>

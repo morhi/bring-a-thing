@@ -8,7 +8,7 @@ import { useI18n } from '@/composables/use-i18n';
 /**
  * Show a group page whose new poll reaches every member as a notification (F-03, F-23).
  */
-const { t } = useI18n();
+const { t, tc } = useI18n();
 
 // 24 members: six with an avatar, the rest behind the counter
 const shown = [
@@ -37,7 +37,7 @@ const memberCount = 24;
         <DemoRow
             :icon="Vote"
             :title="t('welcome.mini.poll')"
-            :meta="t('dash.polls.answered', { answered: 18, total: 24 })"
+            :meta="tc('polls.row.people', 24, { answered: 18, total: 24 })"
         />
         <DemoRow
             :icon="CalendarDays"

@@ -23,6 +23,7 @@ class EventFormData extends Data
         public ?EventDeleteCountsData $delete_counts = null,
         public ?string $parent_event_slug = null,
         public bool $from_all = false,
+        public bool $from_without_group = false,
     ) {}
 
     /**
@@ -55,8 +56,9 @@ class EventFormData extends Data
      * set as the group page's create buttons, or standalone without a group;
      * the form posts to events.store-any with an optional group_id.
      * from_all returns back and cancel to "All events" (F-10).
+     * from_without_group does the same for "Without groups" (F-29).
      */
-    public static function forCreate(User $user, bool $fromAll = false): self
+    public static function forCreate(User $user, bool $fromAll = false, bool $fromWithoutGroup = false): self
     {
         return new self(
             group_slug: '',
@@ -64,6 +66,7 @@ class EventFormData extends Data
             event: null,
             groups: RosterParentData::forGroups($user),
             from_all: $fromAll,
+            from_without_group: $fromWithoutGroup,
         );
     }
 }

@@ -165,7 +165,7 @@ it('F-11: every group member accepts, also without a previous participation stat
 
     $this->actingAs($members[0])
         ->put(route('events.participation.update', $event), ['status' => 'accepted'])
-        ->assertSessionHas('success', 'You are in');
+        ->assertSessionHas('success', 'You\'re in');
 
     expect($event->fresh()->statusOf($members[0]))->toBe(ParticipationStatus::Accepted);
 

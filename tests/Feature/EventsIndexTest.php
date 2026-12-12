@@ -144,3 +144,25 @@ it('F-10: a create page opened from an "All ..." page is marked to return there'
     'poll' => ['polls.create-any'],
     'list' => ['rosters.create'],
 ]);
+
+it('F-32: All events rows carry the own status', function (ParticipationStatus $status) {
+    [$group, $owner, $member] = dashboardGroup();
+    dashboardEvent($group, $owner, $member, $status);
+
+    $this->actingAs($member)->get(route('events.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('events.0.own_status', $status->value));
+})->with([
+    'accepted' => ParticipationStatus::Accepted,
+    'pending' => ParticipationStatus::Pending,
+]);
+
+it('F-32: All events marks past rows', function (string $date, bool $past) {
+    [$group, $owner, $member] = dashboardGroup();
+    dashboardEvent($group, $owner, $member, ParticipationStatus::Accepted, ['date' => $date, 'starts_at' => null]);
+
+    $this->actingAs($member)->get(route('events.index', ['all' => 1]))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('events.0.is_past', $past));
+})->with([
+    'past' => [fn () => now()->subWeek()->toDateString(), true],
+    'upcoming' => [fn () => now()->addWeek()->toDateString(), false],
+]);

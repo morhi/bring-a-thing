@@ -118,8 +118,7 @@ it('F-22: after accepting, the event leaves "Waiting for you" and appears under 
         ->has('waiting', 0)
         ->has('upcoming', 1)
         ->where('upcoming.0.slug', $event->slug)
-        ->where('upcoming.0.accepted_count', 1)
-        ->where('upcoming.0.accepted_names.0', $member->name));
+        ->where('upcoming.0.accepted_count', 1));
 });
 
 it('F-22: upcoming events are ordered by start and leave out declined, unanswered and past events', function () {
@@ -608,6 +607,17 @@ it('F-22: the card "Without groups" depends on own standalone lists, polls and e
         grantOn(dashboardPoll($group, $owner, 1), $person);
     }, ['lists_count' => 1, 'polls_count' => 0, 'events_count' => 0]],
     'foreign groupless list with only a claim' => [fn ($group, User $owner, User $person) => dashboardList($owner, [], $person), null],
+    'F-22: the card "Without groups" counts only open polls, upcoming events and active lists' => [function ($group, User $owner, User $person) {
+        dashboardPoll(null, $person, 1);
+        dashboardPoll(null, $person, 1, attributes: ['closed_at' => now()]);
+        dashboardEvent(null, $person, attributes: ['date' => now()->addWeek()->toDateString(), 'starts_at' => null]);
+        dashboardEvent(null, $person, attributes: ['date' => now()->subWeek()->toDateString(), 'starts_at' => null]);
+        dashboardList($person, ['date' => now()->toDateString()]);
+        dashboardList($person, ['date' => now()->subDay()->toDateString()]);
+    }, ['lists_count' => 1, 'polls_count' => 1, 'events_count' => 1]],
+    'F-29: the card "Without groups" stays with only a closed poll' => [fn ($group, User $owner, User $person) => dashboardPoll(null, $person, 1, attributes: ['closed_at' => now()]), ['lists_count' => 0, 'polls_count' => 0, 'events_count' => 0]],
+    'F-29: the card "Without groups" stays with only a past event' => [fn ($group, User $owner, User $person) => dashboardEvent(null, $person, attributes: ['date' => now()->subWeek()->toDateString(), 'starts_at' => null]), ['lists_count' => 0, 'polls_count' => 0, 'events_count' => 0]],
+    'F-29: the card "Without groups" stays with only a past list' => [fn ($group, User $owner, User $person) => dashboardList($person, ['date' => now()->subDay()->toDateString()]), ['lists_count' => 0, 'polls_count' => 0, 'events_count' => 0]],
 ]);
 
 it('F-22: the dashboard needs no additional queries for more groups, polls, events, claims and lists', function () {

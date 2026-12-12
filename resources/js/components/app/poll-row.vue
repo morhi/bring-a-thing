@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { Vote } from '@lucide/vue';
+import { computed } from 'vue';
 import { show as showPoll } from '@/actions/App/Http/Controllers/PollController';
 import DataRow from '@/components/app/data-row.vue';
-import { formatInstant } from '@/components/app/poll/dates';
+import { formatShortDate, localDay } from '@/components/app/poll/dates';
+import PollStatusBadge from '@/components/app/poll-status-badge.vue';
 import { Badge } from '@/components/ui/badge';
 import { useI18n } from '@/composables/use-i18n';
+import { ownProgressLabel, pollTypeIcon } from '@/lib/poll-row';
 
-defineProps<{
+const props = defineProps<{
     poll: App.Data.DashboardPollData;
 }>();
 
-const { t, locale } = useI18n();
+const { t, tc, locale } = useI18n();
 
 // Anything short of a complete answer still needs the person, so it shares the warning tone
 const statusClass: Record<App.Enums.DashboardPollStatus, string> = {
@@ -18,52 +20,75 @@ const statusClass: Record<App.Enums.DashboardPollStatus, string> = {
     partial: 'border-transparent bg-warning-soft text-warning',
     answered: 'border-transparent bg-success-soft text-success',
 };
+
+const feature = computed(() => {
+    if (props.poll.source_event) {
+        return 'F-12';
+    }
+
+    return props.poll.type === 'attendance' ? 'F-07' : 'F-06';
+});
 </script>
 
 <template>
     <DataRow
         :href="showPoll(poll.slug).url"
-        :icon="Vote"
-        count-class="w-[8.5rem]"
-        data-feature="F-06"
+        :icon="pollTypeIcon(poll.type)"
+        :icon-label="
+            poll.type === 'attendance'
+                ? t('group.polls.attendance')
+                : t('group.polls.dateFinder')
+        "
+        count-class="w-[9rem]"
+        :data-feature="feature"
     >
         <template #title>
             {{ poll.title }}
-            <span
-                v-if="poll.source_event"
-                class="text-fg-muted block text-sm font-normal"
-                data-feature="F-12"
-                >{{
-                    t('group.polls.followUp', {
-                        event: poll.source_event.title,
-                    })
-                }}</span
-            >
         </template>
+        <template v-if="poll.source_event" #sub>{{
+            t('group.polls.followUp', { event: poll.source_event.title })
+        }}</template>
         <template #context>{{
             poll.group_name ?? t('newList.standalone')
         }}</template>
-        <template v-if="poll.answer_deadline" #date>{{
-            t('dash.polls.until', {
-                date: formatInstant(poll.answer_deadline, locale, {
-                    day: 'numeric',
-                    month: 'short',
-                }),
-            })
-        }}</template>
-        <template #count>{{
-            t('dash.polls.answered', {
-                answered: poll.answered,
-                total: poll.total,
-            })
-        }}</template>
+        <template v-if="!poll.is_closed && poll.answer_deadline" #date>
+            <span v-if="poll.deadline_passed" class="text-warning">{{
+                t('poll.deadlinePassed')
+            }}</span>
+            <template v-else>{{
+                t('dash.polls.until', {
+                    date: formatShortDate(
+                        localDay(poll.answer_deadline),
+                        locale,
+                    ),
+                })
+            }}</template>
+        </template>
+        <template #count>
+            <span class="flex flex-col text-[13px] leading-4">
+                <span>{{
+                    ownProgressLabel(
+                        poll.answered,
+                        poll.total,
+                        poll.uses_time_slots,
+                    )
+                }}</span>
+                <span class="text-fg-soft">{{
+                    tc('polls.row.people', poll.audience_count, {
+                        answered: poll.answered_count,
+                        total: poll.audience_count,
+                    })
+                }}</span>
+            </span>
+        </template>
         <template #badges>
-            <Badge v-if="poll.is_closed" variant="outline">{{
-                t('group.polls.closed')
-            }}</Badge>
-            <Badge v-else variant="outline" :class="statusClass[poll.status]">{{
-                t(`dash.polls.status.${poll.status}`)
-            }}</Badge>
+            <PollStatusBadge :closed="poll.is_closed" :fixed="poll.is_fixed" />
+            <Badge
+                v-if="!poll.is_closed"
+                variant="outline"
+                :class="statusClass[poll.status]"
+                >{{ t(`dash.polls.status.${poll.status}`) }}</Badge
+            >
         </template>
     </DataRow>
 </template>

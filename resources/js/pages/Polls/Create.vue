@@ -50,6 +50,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/composables/use-i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { dashboard } from '@/routes';
+import { show as showWithoutGroup } from '@/routes/without-group';
 
 defineOptions({ layout: AppLayout });
 
@@ -178,6 +179,13 @@ const back = computed(() => {
         return {
             href: (poll.value ? showPoll : showEvent)(parent.slug).url,
             label: t('nav.backTo', { name: parent.title }),
+        };
+    }
+
+    if (props.form.from_without_group) {
+        return {
+            href: showWithoutGroup().url,
+            label: t('nav.backTo', { name: t('withoutGroup.title') }),
         };
     }
 

@@ -593,3 +593,39 @@ it('F-10: a sub-event names its parent only to who may open it', function (bool 
     'may open the parent' => [true],
     'may not open the parent' => [false],
 ]);
+
+it('F-10: an event without follow-up polls, sub-events and lists sends no entries and lets the manager create all three', function () {
+    [$group, , $member] = dashboardGroup();
+    $event = dashboardEvent($group, $member, $member, ParticipationStatus::Accepted);
+
+    $this->actingAs($member)->get(route('events.show', $event))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('page.follow_up_polls', 0)
+        ->has('page.child_events', 0)
+        ->has('page.lists', 0)
+        ->where('page.permissions.can_create_follow_up_poll', true)
+        ->where('page.permissions.can_create_sub_event', true)
+        ->where('page.permissions.can_create_list', true));
+});
+
+it('F-13: the event page offers no create action to someone who does not take part', function (Closure $viewer) {
+    [$group, $owner, $member] = dashboardGroup();
+    $event = dashboardEvent($group, $owner, $owner, ParticipationStatus::Accepted);
+
+    $this->actingAs($viewer($event, $member))->get(route('events.show', $event))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('page.permissions.can_create_follow_up_poll', false)
+        ->where('page.permissions.can_create_sub_event', false)
+        ->where('page.permissions.can_create_list', false));
+})->with([
+    'member without participation' => [fn ($event, User $member) => $member],
+    'declined member' => [function ($event, User $member) {
+        $event->participations()->create(['user_id' => $member->id, 'status' => ParticipationStatus::Declined]);
+
+        return $member;
+    }],
+    'link guest without participation' => [function ($event) {
+        $guest = User::factory()->create();
+        grantOn($event, $guest);
+
+        return $guest;
+    }],
+]);

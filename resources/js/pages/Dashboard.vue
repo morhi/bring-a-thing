@@ -4,10 +4,10 @@ import { useEcho, useEchoNotification } from '@laravel/echo-vue';
 import {
     ArrowRight,
     CalendarCheck,
-    Check,
-    ChevronRight,
+    CalendarDays,
     ListChecks,
     Plus,
+    Users,
     Vote,
 } from '@lucide/vue';
 import { computed, onBeforeUnmount } from 'vue';
@@ -31,12 +31,14 @@ import {
     show as showList,
 } from '@/actions/App/Http/Controllers/RosterController';
 import showWithoutGroup from '@/actions/App/Http/Controllers/WithoutGroupController';
+import DataRow from '@/components/app/data-row.vue';
 import EventRow from '@/components/app/event-row.vue';
 import EmptyState from '@/components/app/empty-state.vue';
 import ListRow from '@/components/app/list-row.vue';
 import {
     formatDate,
     formatEventDate,
+    formatShortDate,
     localDay,
 } from '@/components/app/poll/dates';
 import PollRow from '@/components/app/poll-row.vue';
@@ -47,8 +49,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/use-i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { ownProgressLabel, pollTypeIcon } from '@/lib/poll-row';
 import { formatAmount } from '@/lib/roster-items';
-import { rowLinkClass } from '@/lib/row-link';
 
 defineOptions({ layout: AppLayout });
 
@@ -144,18 +146,6 @@ const roleLabel: Record<App.Enums.GroupRole, string> = {
     member: 'group.member.member',
 };
 
-function shortDate(date: string | null): string {
-    if (!date) {
-        return '';
-    }
-
-    return formatDate(date, locale.value, {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-    });
-}
-
 // Guests see no member count; the rest is limited to what they reach (F-26, F-27)
 function groupCounts(
     group: App.Data.DashboardGroupData,
@@ -195,10 +185,11 @@ function waitingHref(item: App.Data.DashboardWaitingData): string {
 function waitingMeta(item: App.Data.DashboardWaitingData): string {
     if (item.kind === 'poll') {
         const answered = item.answered
-            ? t('dash.waiting.pollMeta', {
-                  answered: item.answered,
-                  total: item.total ?? 0,
-              })
+            ? ownProgressLabel(
+                  item.answered,
+                  item.total ?? 0,
+                  item.uses_time_slots ?? false,
+              )
             : t('dash.waiting.pollMetaNone');
 
         return `${item.group_name ?? t('newList.standalone')} · ${answered}`;
@@ -292,8 +283,9 @@ function waitingFeature(item: App.Data.DashboardWaitingData): string {
                             <span
                                 class="bg-primary-soft text-primary-soft-fg grid size-10 flex-none place-items-center rounded-xl"
                             >
-                                <Vote
-                                    v-if="item.kind === 'poll'"
+                                <component
+                                    :is="pollTypeIcon(item.poll_type)"
+                                    v-if="item.poll_type"
                                     class="size-5"
                                     aria-hidden="true"
                                 />
@@ -386,6 +378,7 @@ function waitingFeature(item: App.Data.DashboardWaitingData): string {
                 </ul>
                 <SectionEmptyState
                     v-else
+                    :icon="Vote"
                     :title="t('dash.polls.empty.title')"
                     :text="t('dash.polls.empty')"
                 />
@@ -407,56 +400,35 @@ function waitingFeature(item: App.Data.DashboardWaitingData): string {
                         v-for="(claim, index) in claims"
                         :key="`${claim.roster_slug}-${index}`"
                     >
-                        <Link
+                        <DataRow
                             :href="showList(claim.roster_slug).url"
-                            :class="[
-                                rowLinkClass,
-                                'flex items-center gap-3 py-3',
-                            ]"
+                            :icon="ListChecks"
+                            count-class="w-[6rem]"
                         >
-                            <span
-                                class="font-display text-primary min-w-12 text-[15px] font-bold tabular-nums"
-                            >
-                                <template v-if="claim.quantity !== null">{{
-                                    formatAmount(
-                                        claim.quantity,
-                                        claim.unit,
-                                        locale,
-                                    )
-                                }}</template>
-                                <Check
-                                    v-else
-                                    class="size-4"
-                                    aria-hidden="true"
-                                />
-                            </span>
-                            <span
-                                class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 gap-y-0.5"
-                            >
-                                <span
-                                    class="group-hover:text-primary font-semibold break-words"
-                                    >{{ claim.item_name }}</span
-                                >
-                                <span class="text-fg-muted text-sm break-words">
-                                    {{
-                                        t('dash.claims.for', {
-                                            list: claim.roster_title,
-                                        })
-                                    }}<template v-if="claim.date">
-                                        ·
-                                        {{ shortDate(claim.date) }}</template
-                                    >
-                                </span>
-                            </span>
-                            <ChevronRight
-                                class="text-fg-soft size-5 flex-none"
-                                aria-hidden="true"
-                            />
-                        </Link>
+                            <template #title>{{ claim.item_name }}</template>
+                            <template #context>{{
+                                t('dash.claims.for', {
+                                    list: claim.roster_title,
+                                })
+                            }}</template>
+                            <template v-if="claim.date" #date>{{
+                                formatShortDate(claim.date, locale)
+                            }}</template>
+                            <template #count>{{
+                                claim.quantity === null
+                                    ? t('list.item.task')
+                                    : formatAmount(
+                                          claim.quantity,
+                                          claim.unit,
+                                          locale,
+                                      )
+                            }}</template>
+                        </DataRow>
                     </li>
                 </ul>
                 <SectionEmptyState
                     v-else
+                    :icon="ListChecks"
                     :title="t('dash.claims.empty.title')"
                     :text="t('dash.claims.empty.text')"
                 />
@@ -499,6 +471,7 @@ function waitingFeature(item: App.Data.DashboardWaitingData): string {
                 </ul>
                 <SectionEmptyState
                     v-else
+                    :icon="CalendarDays"
                     :title="t('dash.upcoming.empty.title')"
                     :text="t('dash.upcoming.empty.text')"
                 />
@@ -541,6 +514,7 @@ function waitingFeature(item: App.Data.DashboardWaitingData): string {
                 </ul>
                 <SectionEmptyState
                     v-else
+                    :icon="ListChecks"
                     :title="t('dash.lists.empty.title')"
                     :text="t('dash.lists.empty')"
                 />
@@ -639,6 +613,7 @@ function waitingFeature(item: App.Data.DashboardWaitingData): string {
                 </ul>
                 <SectionEmptyState
                     v-else
+                    :icon="Users"
                     :title="t('dash.groups.empty.title')"
                     :text="t('dash.groups.empty.text')"
                 >

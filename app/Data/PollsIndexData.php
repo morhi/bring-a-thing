@@ -31,20 +31,14 @@ class PollsIndexData extends Data
             ->visibleTo($user)
             ->when($filters->mine, fn ($query) => $query->where('organizer_id', $user->getKey()))
             ->when(! $filters->all, fn ($query) => $query->whereNull('closed_at'))
-            ->with([
-                'group',
-                'event' => fn ($query) => $query->visibleTo($user),
-                'options.event',
-                'options.responses' => fn ($query) => $query->where('user_id', $user->getKey()),
-            ])
             ->orderByRaw('closed_at is not null')
             ->orderBy('id')
-            ->get()
-            ->map(fn (Poll $poll) => DashboardPollData::fromPoll($poll))
-            ->when($filters->unanswered, fn ($polls) => $polls->filter(fn (DashboardPollData $poll) => $poll->status !== DashboardPollStatus::Answered));
+            ->get();
+        $rows = collect(DashboardPollData::rowsFor($polls, $user))
+            ->when($filters->unanswered, fn ($rows) => $rows->filter(fn (DashboardPollData $poll) => $poll->status !== DashboardPollStatus::Answered));
 
         return new self(
-            polls: $polls->values()->all(),
+            polls: $rows->values()->all(),
             filters: $filters,
         );
     }

@@ -22,7 +22,7 @@ class PollShowData extends Data
      * @param  array<int, PollRespondentData>  $respondents
      * @param  array<string, PollResponseStatus>  $own_answers
      * @param  array<int, string>  $best_option_slugs
-     * @param  array<int, EventSummaryData>  $fixed_events
+     * @param  array<int, DashboardEventData>  $fixed_events
      * @param  array<int, CommentData>  $comments
      */
     public function __construct(
@@ -118,7 +118,7 @@ class PollShowData extends Data
             own_done: $poll->rows->firstWhere('user_id', $user->id)?->done_at !== null,
             best_option_slugs: $poll->bestOptions()->pluck('slug')->all(),
             show_no_counts: $poll->bestIsDecidedByNoAnswers(),
-            fixed_events: $poll->fixedEvents()->with('group')->get()->map(fn (Event $event) => EventSummaryData::fromEvent($event))->all(),
+            fixed_events: DashboardEventData::rowsFor($poll->fixedEvents()->get(), $user),
             permissions: $permissions,
             invite_link: $permissions->can_manage_invite_link ? EntityInviteLinkData::fromEntity($poll) : null,
             comments: $poll->comments->map(fn (Comment $comment) => CommentData::forUser($comment->setRelation('commentable', $poll), $user))->all(),

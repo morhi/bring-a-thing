@@ -8,7 +8,6 @@ use App\Models\Comment;
 use App\Models\Event;
 use App\Models\PersonRole;
 use App\Models\Poll;
-use App\Models\Roster;
 use App\Models\RosterItemClaim;
 use App\Models\ThreadRead;
 use App\Models\User;
@@ -19,9 +18,9 @@ class EventShowData extends Data
     /**
      * @param  array<int, ParticipationData>  $participants
      * @param  array<int, EventClaimData>  $own_claims
-     * @param  array<int, GroupListData>  $lists
-     * @param  array<int, GroupPollData>  $follow_up_polls
-     * @param  array<int, GroupEventData>  $child_events
+     * @param  array<int, DashboardListData>  $lists
+     * @param  array<int, DashboardPollData>  $follow_up_polls
+     * @param  array<int, DashboardEventData>  $child_events
      * @param  array<int, CommentData>  $comments
      */
     public function __construct(
@@ -84,9 +83,9 @@ class EventShowData extends Data
             declined_count: $event->participations->where('status', ParticipationStatus::Declined)->count(),
             participants: $participants->all(),
             own_claims: $event->claimsOf($user)->map(fn (RosterItemClaim $claim) => EventClaimData::fromClaim($claim))->all(),
-            lists: $event->rosters->map(fn (Roster $roster) => GroupListData::fromRoster($roster))->all(),
-            follow_up_polls: $followUpPolls->sortBy(fn (Poll $poll) => $poll->isClosed() ? 1 : 0)->map(fn (Poll $poll) => GroupPollData::fromPoll($poll))->values()->all(),
-            child_events: $event->childEvents->sortBy(fn (Event $child) => $child->startsAt()->getTimestamp())->map(fn (Event $child) => GroupEventData::forUser($child, $user))->values()->all(),
+            lists: DashboardListData::rowsFor($event->rosters, $user),
+            follow_up_polls: DashboardPollData::rowsFor($followUpPolls->sortBy(fn (Poll $poll) => $poll->isClosed() ? 1 : 0)->values(), $user),
+            child_events: DashboardEventData::rowsFor($event->childEvents->sortBy(fn (Event $child) => $child->startsAt()->getTimestamp())->values(), $user),
             comments: $event->comments->map(fn (Comment $comment) => CommentData::forUser($comment->setRelation('commentable', $event), $user))->all(),
             unread_count: ThreadRead::unreadCount($event, $user),
             permissions: $permissions,

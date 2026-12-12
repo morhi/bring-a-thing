@@ -37,7 +37,7 @@ class RosterController extends Controller
         }
 
         return Inertia::render('Rosters/Create', [
-            'form' => RosterFormData::forCreate($request->user(), $group, $event, $request->query('from') === 'all'),
+            'form' => RosterFormData::forCreate($request->user(), $group, $event, $request->query('from') === 'all', $request->query('from') === 'without-group'),
         ]);
     }
 

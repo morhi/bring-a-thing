@@ -30,6 +30,7 @@ class PollFormData extends Data
         public string $default_slot_end,
         public ?array $groups = null,
         public bool $from_all = false,
+        public bool $from_without_group = false,
     ) {}
 
     /**
@@ -61,8 +62,9 @@ class PollFormData extends Data
      * set as the group page's create buttons, or standalone without a group;
      * the form posts to polls.store-any with an optional group_id.
      * from_all returns back and cancel to "All polls" (F-31).
+     * from_without_group does the same for "Without groups" (F-29).
      */
-    public static function forCreate(User $user, bool $fromAll = false): self
+    public static function forCreate(User $user, bool $fromAll = false, bool $fromWithoutGroup = false): self
     {
         return new self(
             ...self::calendarDefaults(),
@@ -72,6 +74,7 @@ class PollFormData extends Data
             poll: null,
             groups: RosterParentData::forGroups($user),
             from_all: $fromAll,
+            from_without_group: $fromWithoutGroup,
         );
     }
 

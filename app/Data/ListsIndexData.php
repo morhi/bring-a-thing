@@ -27,13 +27,12 @@ class ListsIndexData extends Data
     {
         $query = Roster::query()
             ->visibleTo($user)
-            ->with(DashboardListData::RELATIONS)
             ->when($filters->mine, fn ($query) => $query->ownOrClaimedBy($user))
             ->when($filters->tasks, fn ($query) => $query->withTasks())
             ->when(! $filters->all, fn ($query) => $query->active());
 
         return new self(
-            lists: DashboardListData::ordered($query)->get()->map(fn (Roster $roster) => DashboardListData::fromRoster($roster))->all(),
+            lists: DashboardListData::rowsFor(DashboardListData::ordered($query)->get(), $user),
             filters: $filters,
         );
     }

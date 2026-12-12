@@ -1,18 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ArrowLeft, Check, Link2, ListChecks, Plus } from '@lucide/vue';
-import { show as showEvent } from '@/actions/App/Http/Controllers/EventController';
+import { ArrowLeft, Check, ListChecks, Plus } from '@lucide/vue';
 import { index as listsIndex } from '@/actions/App/Http/Controllers/ListsController';
-import {
-    create as createList,
-    show as showList,
-} from '@/actions/App/Http/Controllers/RosterController';
+import { create as createList } from '@/actions/App/Http/Controllers/RosterController';
 import EmptyState from '@/components/app/empty-state.vue';
 import ListRow from '@/components/app/list-row.vue';
-import { formatDate } from '@/components/app/poll/dates';
-import ProgressBar from '@/components/app/progress-bar.vue';
 import SectionBox from '@/components/app/section-box.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/use-i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -26,7 +19,7 @@ const props = defineProps<{
     filters: App.Data.ListsFiltersData;
 }>();
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 
 const filterControls: {
     key: keyof App.Data.ListsFiltersData;
@@ -53,14 +46,6 @@ function setFilter(key: keyof App.Data.ListsFiltersData, value: boolean): void {
         preserveState: true,
         preserveScroll: true,
         replace: true,
-    });
-}
-
-function shortDate(date: string): string {
-    return formatDate(date, locale.value, {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
     });
 }
 </script>
@@ -126,132 +111,29 @@ function shortDate(date: string): string {
                     </Button>
                 </div>
             </template>
-            <!-- Narrow cards stack the lists as rows; the table only shows where its columns fit -->
-            <div v-if="lists.length" class="@container min-w-0">
-                <ul
-                    class="divide-border flex min-w-0 flex-col divide-y @[720px]:hidden"
-                >
-                    <li v-for="list in lists" :key="list.slug">
-                        <ListRow :list="list" />
-                    </li>
-                </ul>
-                <table
-                    class="hidden w-full border-collapse text-sm @[720px]:table"
-                >
-                    <thead>
-                        <tr class="text-fg-muted text-left">
-                            <th scope="col" class="py-2 pr-4 font-semibold">
-                                {{ t('lists.column.list') }}
-                            </th>
-                            <th
-                                scope="col"
-                                class="w-56 min-w-40 py-2 pr-4 font-semibold"
-                            >
-                                {{ t('lists.column.placement') }}
-                            </th>
-                            <th scope="col" class="py-2 pr-4 font-semibold">
-                                {{ t('lists.column.date') }}
-                            </th>
-                            <th scope="col" class="py-2 font-semibold">
-                                {{ t('lists.column.progress') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-border divide-y">
-                        <tr
-                            v-for="list in lists"
-                            :key="list.slug"
-                            class="align-middle"
-                        >
-                            <td class="py-3 pr-4">
-                                <span class="flex min-w-0 flex-col gap-1">
-                                    <!-- Icon stays beside the title; only title and badges wrap -->
-                                    <span class="flex items-start gap-2">
-                                        <ListChecks
-                                            class="text-fg-soft mt-0.5 size-4 flex-none"
-                                            aria-hidden="true"
-                                        />
-                                        <span
-                                            class="flex min-w-0 flex-1 flex-wrap items-center gap-2"
-                                        >
-                                            <Link
-                                                :href="showList(list.slug).url"
-                                                class="text-fg hover:text-primary font-semibold break-words no-underline"
-                                                >{{ list.title }}</Link
-                                            >
-                                            <Badge
-                                                v-if="list.is_past"
-                                                variant="outline"
-                                                >{{ t('list.past') }}</Badge
-                                            >
-                                            <Badge
-                                                v-if="list.is_shared"
-                                                variant="outline"
-                                                data-feature="F-19"
-                                            >
-                                                <Link2 aria-hidden="true" />
-                                                {{ t('dash.lists.shared') }}
-                                            </Badge>
-                                        </span>
-                                    </span>
-                                </span>
-                            </td>
-                            <td class="text-fg-muted py-3 pr-4">
-                                <!-- Long labels end in an ellipsis instead of breaking, so rows keep one height -->
-                                <Link
-                                    v-if="list.event_slug"
-                                    :href="showEvent(list.event_slug).url"
-                                    :title="list.event_title ?? undefined"
-                                    class="text-fg-muted hover:text-fg block max-w-56 truncate break-normal whitespace-nowrap"
-                                    >{{ list.event_title }}</Link
-                                >
-                                <span
-                                    v-else
-                                    :title="
-                                        list.group_name ??
-                                        t('newList.standalone')
-                                    "
-                                    class="block max-w-56 truncate whitespace-nowrap"
-                                    >{{
-                                        list.group_name ??
-                                        t('newList.standalone')
-                                    }}</span
-                                >
-                            </td>
-                            <td
-                                class="text-fg-muted py-3 pr-4 whitespace-nowrap"
-                            >
-                                {{ list.date ? shortDate(list.date) : '' }}
-                            </td>
-                            <td class="w-44 py-3">
-                                <span class="flex items-center gap-2">
-                                    <ProgressBar
-                                        :done="list.claimed_count"
-                                        :total="list.item_count"
-                                        :label="
-                                            t('dash.lists.claimed', {
-                                                done: list.claimed_count,
-                                                total: list.item_count,
-                                            })
-                                        "
-                                    />
-                                    <span class="text-fg-muted tabular-nums"
-                                        >{{ list.claimed_count }}/{{
-                                            list.item_count
-                                        }}</span
-                                    >
-                                </span>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <ul
+                v-if="lists.length"
+                class="divide-border flex min-w-0 flex-col divide-y"
+            >
+                <li v-for="list in lists" :key="list.slug">
+                    <ListRow :list="list" />
+                </li>
+            </ul>
             <EmptyState
                 v-else
                 :icon="ListChecks"
                 :title="t('lists.empty.title')"
                 :text="t('lists.empty.text')"
-            />
+            >
+                <Button as-child>
+                    <Link
+                        :href="createList({ query: { from: 'all' } }).url"
+                        class="text-primary-fg hover:text-primary-fg no-underline"
+                        ><Plus aria-hidden="true" />
+                        {{ t('dash.lists.new') }}</Link
+                    >
+                </Button>
+            </EmptyState>
         </SectionBox>
     </div>
 </template>

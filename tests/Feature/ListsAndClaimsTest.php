@@ -804,3 +804,22 @@ it('F-12 lets a list editor with "pending" link a follow-up attendance day', fun
 
     expect($roster->fresh()->attendance_poll_option_id)->toBe($option->id);
 });
+
+it('F-13: a list row says past, shared and which date', function (int $eventDays, ?int $listDays, bool $shared, bool $past) {
+    [$group, $owner, $member] = dashboardGroup();
+    $event = dashboardEvent($group, $owner, attributes: ['date' => now()->addDays($eventDays)->toDateString(), 'starts_at' => null]);
+    $list = dashboardList($owner, ['event_id' => $event->id, 'date' => $listDays === null ? null : now()->addDays($listDays)->toDateString()]);
+
+    if ($shared) {
+        $list->enableSharing();
+    }
+
+    $this->actingAs($member)->get(route('events.show', $event))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('page.lists.0.is_past', $past)
+        ->where('page.lists.0.date', now()->addDays($listDays ?? $eventDays)->toDateString())
+        ->where('page.lists.0.is_shared', $shared));
+})->with([
+    'past event, list without date' => [-7, null, false, true],
+    'upcoming event, list with an own past date' => [7, -1, false, true],
+    'shared list with an own future date' => [7, 3, true, false],
+]);

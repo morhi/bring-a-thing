@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-    CalendarCheckIcon,
     CalendarIcon,
     HeartIcon,
     LayoutDashboardIcon,
@@ -9,6 +8,7 @@ import {
     SearchIcon,
     SettingsIcon,
     UsersIcon,
+    VoteIcon,
 } from '@lucide/vue';
 import { router } from '@inertiajs/vue3';
 import { useEventListener } from '@vueuse/core';
@@ -30,6 +30,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { useI18n } from '@/composables/use-i18n';
+import { pollTypeIcon } from '@/lib/poll-row';
 import { dashboard } from '@/routes';
 import { index as friendsIndex } from '@/routes/friends';
 import { create as groupsCreate } from '@/routes/groups';
@@ -61,7 +62,7 @@ const shortcutAria = isMac ? 'Meta+K' : 'Control+K';
 // Icons are presentation only; types without one fall back to the search icon
 const typeIcons: Record<string, Component> = {
     groups: UsersIcon,
-    polls: CalendarCheckIcon,
+    polls: VoteIcon,
     events: CalendarIcon,
     lists: ListChecksIcon,
 };
@@ -122,7 +123,9 @@ const recordGroups = computed(() =>
         label: section.label,
         entries: section.results.map((result): Entry => ({
             ...result,
-            icon: typeIcons[section.type] ?? SearchIcon,
+            icon: result.poll_type
+                ? pollTypeIcon(result.poll_type)
+                : (typeIcons[section.type] ?? SearchIcon),
         })),
     })),
 );

@@ -1,15 +1,10 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ArrowLeft, CalendarDays, Check, Plus } from '@lucide/vue';
-import {
-    createWithoutGroup as createEvent,
-    show as showEvent,
-} from '@/actions/App/Http/Controllers/EventController';
+import { createWithoutGroup as createEvent } from '@/actions/App/Http/Controllers/EventController';
 import { index as eventsIndex } from '@/actions/App/Http/Controllers/EventsController';
-import AvatarStack from '@/components/app/avatar-stack.vue';
-import type { AvatarStackPerson } from '@/components/app/avatar-stack.vue';
 import EmptyState from '@/components/app/empty-state.vue';
-import { formatEventDate, timeOf } from '@/components/app/poll/dates';
+import EventRow from '@/components/app/event-row.vue';
 import SectionBox from '@/components/app/section-box.vue';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/use-i18n';
@@ -24,7 +19,7 @@ const props = defineProps<{
     filters: App.Data.EventsFiltersData;
 }>();
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 
 const filterControls: {
     key: keyof App.Data.EventsFiltersData;
@@ -54,18 +49,6 @@ function setFilter(
         preserveScroll: true,
         replace: true,
     });
-}
-
-function acceptedPeople(
-    event: App.Data.DashboardEventData,
-): AvatarStackPerson[] {
-    return Array.from(
-        { length: Math.max(event.accepted_count, event.accepted_names.length) },
-        (_, index) => ({
-            id: index,
-            name: event.accepted_names[index] ?? null,
-        }),
-    );
 }
 </script>
 
@@ -129,123 +112,28 @@ function acceptedPeople(
                     </Button>
                 </div>
             </template>
-            <!-- Narrow cards stack the events as rows; the table only shows where its columns fit -->
-            <div v-if="events.length" class="@container min-w-0">
-                <ul
-                    class="divide-border flex min-w-0 flex-col divide-y @[720px]:hidden"
-                >
-                    <li v-for="event in events" :key="event.slug">
-                        <Link
-                            :href="showEvent(event.slug).url"
-                            class="flex min-w-0 flex-col gap-1 py-2.5 no-underline"
-                        >
-                            <span class="text-fg-muted text-sm tabular-nums">
-                                <span class="text-fg font-semibold">{{
-                                    formatEventDate(event, locale, {
-                                        time: false,
-                                    })
-                                }}</span>
-                                <template v-if="event.starts_at">
-                                    · {{ timeOf(event.starts_at) }}</template
-                                >
-                            </span>
-                            <span class="text-fg font-semibold break-words">{{
-                                event.title
-                            }}</span>
-                            <span class="text-fg-muted truncate text-sm"
-                                >{{ event.group_name ?? t('newList.standalone')
-                                }}<template v-if="event.location">
-                                    · {{ event.location }}</template
-                                ></span
-                            >
-                        </Link>
-                    </li>
-                </ul>
-                <table
-                    class="hidden w-full border-collapse text-sm @[720px]:table"
-                >
-                    <thead>
-                        <tr class="text-fg-muted text-left">
-                            <th scope="col" class="py-2 pr-4 font-semibold">
-                                {{ t('events.column.date') }}
-                            </th>
-                            <th scope="col" class="py-2 pr-4 font-semibold">
-                                {{ t('events.column.event') }}
-                            </th>
-                            <th scope="col" class="py-2 pr-4 font-semibold">
-                                {{ t('events.column.group') }}
-                            </th>
-                            <th scope="col" class="py-2 font-semibold">
-                                {{ t('events.column.going') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-border divide-y">
-                        <tr
-                            v-for="event in events"
-                            :key="event.slug"
-                            class="align-middle"
-                        >
-                            <td
-                                class="text-fg-muted py-3 pr-4 whitespace-nowrap tabular-nums"
-                            >
-                                <span class="text-fg font-semibold">{{
-                                    formatEventDate(event, locale, {
-                                        time: false,
-                                    })
-                                }}</span>
-                                <template v-if="event.starts_at">
-                                    · {{ timeOf(event.starts_at) }}</template
-                                >
-                            </td>
-                            <td class="py-3 pr-4">
-                                <Link
-                                    :href="showEvent(event.slug).url"
-                                    class="text-fg hover:text-primary font-semibold break-words no-underline"
-                                    >{{ event.title }}</Link
-                                >
-                            </td>
-                            <td class="text-fg-muted py-3 pr-4">
-                                <span
-                                    :title="
-                                        event.group_name ??
-                                        t('newList.standalone')
-                                    "
-                                    class="block max-w-56 truncate whitespace-nowrap"
-                                    >{{
-                                        event.group_name ??
-                                        t('newList.standalone')
-                                    }}<template v-if="event.location">
-                                        · {{ event.location }}</template
-                                    ></span
-                                >
-                            </td>
-                            <td class="py-3">
-                                <span
-                                    class="text-fg-muted flex items-center gap-2 tabular-nums"
-                                >
-                                    <AvatarStack
-                                        v-if="event.accepted_count"
-                                        :people="acceptedPeople(event)"
-                                        :max="4"
-                                    />
-                                    {{
-                                        t('dash.upcoming.going', {
-                                            n: event.accepted_count,
-                                        })
-                                    }}
-                                </span>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <ul
+                v-if="events.length"
+                class="divide-border flex min-w-0 flex-col divide-y"
+            >
+                <li v-for="event in events" :key="event.slug">
+                    <EventRow :event="event" />
+                </li>
+            </ul>
             <EmptyState
                 v-else
                 :icon="CalendarDays"
                 :title="t('events.empty.title')"
                 :text="t('events.empty.text')"
-            />
+            >
+                <Button as-child>
+                    <Link
+                        :href="createEvent({ query: { from: 'all' } }).url"
+                        class="text-primary-fg hover:text-primary-fg no-underline"
+                        ><Plus aria-hidden="true" /> {{ t('events.new') }}</Link
+                    >
+                </Button>
+            </EmptyState>
         </SectionBox>
     </div>
 </template>

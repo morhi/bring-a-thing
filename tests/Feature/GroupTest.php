@@ -176,13 +176,11 @@ it('F-10: a child event on the group page names its parent with the parent\'s da
         ->get(route('groups.show', $group))
         ->assertInertia(fn (Assert $page) => $page
             ->where('page.events.0.title', 'Probe')
-            ->where('page.events.0.parent_event_title', 'Hochzeit via Luca')
-            ->where('page.events.0.parent_event_date', $date)
-            ->where('page.events.0.parent_event_starts_at', $startsAt)
+            ->where('page.events.0.parent_event.title', 'Hochzeit via Luca')
+            ->where('page.events.0.parent_event.date', $date)
+            ->where('page.events.0.parent_event.starts_at', $startsAt)
             ->where('page.events.1.title', 'Hochzeit via Luca')
-            ->where('page.events.1.parent_event_title', null)
-            ->where('page.events.1.parent_event_date', null)
-            ->where('page.events.1.parent_event_starts_at', null));
+            ->where('page.events.1.parent_event', null));
 })->with([
     'parent with a time' => [['date' => null, 'starts_at' => '2027-01-16 13:00:00'], null, '2027-01-16T13:00:00Z'],
     'all-day parent' => [['date' => '2027-01-16', 'starts_at' => null], '2027-01-16', null],
@@ -248,3 +246,28 @@ it('F-03: the group page sends the pending membership request count only to who 
     'member' => ['member', 0],
     'link guest' => ['guest', 0],
 ]);
+
+it('F-13: the group page lists include the lists of the group\'s events', function () {
+    [$group, $owner, $member] = dashboardGroup();
+    $event = fn (array $attributes = []) => dashboardEvent($group, $owner, attributes: ['date' => now()->addWeek()->toDateString(), 'starts_at' => null, ...$attributes]);
+    $upcoming = $event(['title' => 'Upcoming gig']);
+    $past = $event(['date' => now()->subWeek()->toDateString(), 'title' => 'Past gig']);
+    $child = $event(['parent_event_id' => $upcoming->id, 'title' => 'Sub gig']);
+    $groupList = dashboardList($owner, ['group_id' => $group->id]);
+    $eventLists = collect([$upcoming, $past, $child])->mapWithKeys(fn ($item) => [dashboardList($owner, ['event_id' => $item->id])->slug => $item->title]);
+    [$otherGroup, $otherOwner] = dashboardGroup();
+    dashboardList($otherOwner, ['event_id' => dashboardEvent($otherGroup, $otherOwner)->id]);
+    dashboardList($owner, ['event_id' => dashboardEvent(null, $owner)->id]);
+
+    $rows = collect($this->actingAs($member)->get(route('groups.show', $group))->assertOk()->inertiaProps('page.lists'))->keyBy('slug');
+
+    expect($rows->keys()->all())->toEqualCanonicalizing([$groupList->slug, ...$eventLists->keys()->all()]);
+
+    foreach ($eventLists as $slug => $title) {
+        expect($rows[$slug]['event_title'])->toBe($title);
+    }
+
+    $cards = collect($this->actingAs($member)->get(route('dashboard'))->inertiaProps('groups'))->keyBy('slug');
+
+    expect($cards[$group->slug]['active_list_count'])->toBe($rows->where('is_past', false)->count());
+});

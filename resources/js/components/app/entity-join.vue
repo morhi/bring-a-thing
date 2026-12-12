@@ -4,7 +4,7 @@ import { CalendarDays, Check, LogIn, TriangleAlert, User } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import FormField from '@/components/app/form-field.vue';
 import LoginForm from '@/components/app/login-form.vue';
-import { dayOf, formatDate, timeOf } from '@/components/app/poll/dates';
+import { dayOf, formatLongDate, timeOf } from '@/components/app/poll/dates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/composables/use-i18n';
@@ -43,12 +43,7 @@ const whenText = computed(() => {
         return null;
     }
 
-    const day = formatDate(date, locale.value, {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-    });
+    const day = formatLongDate(date, locale.value);
 
     return props.join.starts_at
         ? `${day}, ${timeOf(props.join.starts_at)}`

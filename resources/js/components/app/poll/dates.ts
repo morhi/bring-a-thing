@@ -144,7 +144,31 @@ export function formatDate(
 }
 
 /**
- * Format when a dated event happens, always with the year: "Mi, 13. Jan. 2027, 19:00".
+ * The date format of rows, always with weekday and year: "Wed, 13 Jan 2027".
+ */
+export function formatShortDate(value: string, language: Locale): string {
+    return formatDate(value, language, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    });
+}
+
+/**
+ * The date format of page headers: "Wednesday, 13 January 2027".
+ */
+export function formatLongDate(value: string, language: Locale): string {
+    return formatDate(value, language, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    });
+}
+
+/**
+ * Format when a dated event happens, in the row format with its time: "Mi, 13. Jan. 2027, 19:00".
  *
  * Event titles repeat across years, so an event date never drops the year (section 9).
  * Returns an empty string for an undated value.
@@ -152,7 +176,6 @@ export function formatDate(
 export function formatEventDate(
     value: { date: string | null; starts_at: string | null },
     language: Locale,
-    { weekday = true, time = true }: { weekday?: boolean; time?: boolean } = {},
 ): string {
     const day = dayOf(value);
 
@@ -160,16 +183,9 @@ export function formatEventDate(
         return '';
     }
 
-    const date = formatDate(day, language, {
-        weekday: weekday ? 'short' : undefined,
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-    });
+    const date = formatShortDate(day, language);
 
-    return time && value.starts_at
-        ? `${date}, ${localTime(value.starts_at)}`
-        : date;
+    return value.starts_at ? `${date}, ${localTime(value.starts_at)}` : date;
 }
 
 /**

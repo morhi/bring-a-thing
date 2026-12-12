@@ -55,7 +55,7 @@ class PollController extends Controller
     public function createWithoutGroup(Request $request): Response
     {
         return Inertia::render('Polls/Create', [
-            'form' => PollFormData::forCreate($request->user(), $request->query('from') === 'all'),
+            'form' => PollFormData::forCreate($request->user(), $request->query('from') === 'all', $request->query('from') === 'without-group'),
         ]);
     }
 

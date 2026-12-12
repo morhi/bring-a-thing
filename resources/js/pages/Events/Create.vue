@@ -36,6 +36,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/composables/use-i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { dashboard } from '@/routes';
+import { show as showWithoutGroup } from '@/routes/without-group';
 
 defineOptions({ layout: AppLayout });
 
@@ -126,6 +127,10 @@ const backHref = computed(() => {
         return showEvent(props.form.parent_event_slug).url;
     }
 
+    if (props.form.from_without_group) {
+        return showWithoutGroup().url;
+    }
+
     if (props.form.from_all) {
         return eventsIndex().url;
     }
@@ -141,6 +146,10 @@ const backLabel = computed(() => {
 
     if (props.form.parent_event_title) {
         return t('nav.backTo', { name: props.form.parent_event_title });
+    }
+
+    if (props.form.from_without_group) {
+        return t('nav.backTo', { name: t('withoutGroup.title') });
     }
 
     if (props.form.from_all) {

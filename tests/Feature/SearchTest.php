@@ -70,7 +70,7 @@ it('F-25: finds groups, polls, events and lists by title with translated heading
         ->assertJsonPath('sections.0.label', 'Groups')
         ->assertJsonPath('sections.1.results.0.url', route('polls.show', $poll))
         ->assertJsonPath('sections.2.results.0.url', route('events.show', $event))
-        ->assertJsonPath('sections.2.results.0.context', '14 Mar 2027 · Summer gig crew')
+        ->assertJsonPath('sections.2.results.0.context', 'Sun, 14 Mar 2027 · Summer gig crew')
         ->assertJsonPath('sections.3.results.0.url', route('rosters.show', $roster));
 });
 

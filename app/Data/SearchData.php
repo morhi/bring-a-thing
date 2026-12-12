@@ -66,6 +66,7 @@ class SearchData extends Data
                 title: $poll->title,
                 context: $poll->group->name ?? __('ui.newList.standalone'),
                 url: route('polls.show', $poll),
+                poll_type: $poll->type,
             ))),
             self::section('events', self::events($user, $groupIds, $query)->map(fn (Event $event) => new SearchResultData(
                 id: 'event:'.$event->slug,
@@ -213,10 +214,15 @@ class SearchData extends Data
     }
 
     /**
-     * Format a date as "15.10.2026" in German and "15 Oct 2026" in English.
+     * Format a date like the rows do, with weekday and year: "Thu, 15 Oct 2026" or "Do, 15. Okt. 2026".
      */
     private static function formatDate(CarbonInterface $date, string $locale): string
     {
-        return $date->locale($locale)->translatedFormat($locale === 'de' ? 'd.m.Y' : 'j M Y');
+        $date = $date->locale($locale);
+
+        // German short weekdays carry a period, which the rows drop
+        return $locale === 'de'
+            ? rtrim($date->isoFormat('dd'), '.').', '.$date->isoFormat('D. MMM YYYY')
+            : $date->isoFormat('ddd, D MMM YYYY');
     }
 }
